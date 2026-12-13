@@ -26,8 +26,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           New-Item -ItemType Directory -Force -Path build-tools, downloads | Out-Null
-          Invoke-WebRequest -Uri "https://www.autohotkey.com/download/ahk-v2.zip" -OutFile downloads\ahk-v2.zip
-          Expand-Archive downloads\ahk-v2.zip -DestinationPath build-tools -Force
+          gh release download --repo AutoHotkey/AutoHotkey --pattern "AutoHotkey_2*.zip" --dir downloads --clobber
+          Get-ChildItem downloads\AutoHotkey_2*.zip | ForEach-Object { Expand-Archive $_.FullName -DestinationPath build-tools -Force }
           gh release download --repo AutoHotkey/Ahk2Exe --pattern "Ahk2Exe*.zip" --dir downloads --clobber
           Get-ChildItem downloads\Ahk2Exe*.zip | ForEach-Object { Expand-Archive $_.FullName -DestinationPath build-tools -Force }
           Get-ChildItem build-tools | Select-Object Name, Length

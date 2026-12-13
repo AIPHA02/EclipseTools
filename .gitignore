@@ -1,0 +1,6 @@
+Settings.ini
+*.exe
+dist/
+__pycache__/
+*.bak
+*.zip

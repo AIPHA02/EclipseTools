@@ -1,0 +1,241 @@
+; ============================================================================
+;  Subway Surfers (just a meme)
+;  Click it in the launcher and a small muted gameplay loop plays in the corner
+;  of the screen: always on top, no title bar. Drag it anywhere, right-click for
+;  options, click the launcher button again to close it.
+;  The clip is built into the program (assets/subway.mp4). It plays in a bare
+;  Windows Media Player control; if that isn't available, in an Edge / Chrome
+;  app window instead.
+; ============================================================================
+SUBWAY_VIDEO_FILE := TEMP_PREFIX "subway_v1.mp4"
+SUBWAY_PAGE_FILE  := TEMP_PREFIX "subway_v1.html"
+SUBWAY_SIZE       := [240, 520]       ; at 100% display scaling; the clip's shape (320x694)
+SUBWAY_MARGIN     := 12               ; distance from the screen corner
+
+WMP_PLAYING := 3, WMP_BUFFERING := 6, WMP_TRANSITIONING := 9
+
+subwayGui := ""                       ; the video window (Windows Media Player control)
+subwayPlayer := ""
+subwayMenu := ""
+subwayBrowser := 0                    ; window id of the Edge / Chrome fallback
+subwayStarting := false               ; the browser fallback is being started
+
+InitSubway() {
+    HotIf(MouseOverSubway)            ; drag with the left button, menu with the right one
+    Hotkey("~LButton", DragSubway, "On")
+    Hotkey("RButton", ShowSubwayMenu, "On")
+    HotIf()
+    OnExit(CloseSubwayOnExit)
+}
+
+CloseSubwayOnExit(*) {
+    StopSubway()
+}
+
+IsSubwayOpen() => IsObject(subwayGui) || (subwayBrowser && WinExist("ahk_id " subwayBrowser))
+
+ToggleSubway(*) {
+    if subwayStarting
+        return
+    if IsSubwayOpen()
+        StopSubway()
+    else
+        PlaySubway()
+}
+
+PlaySubway() {
+    try {
+        UnpackSubwayVideo()
+    } catch as err {
+        MsgBox("Couldn't unpack the video:`n" err.Message, "Subway Surfers", "Icon!")
+        return
+    }
+    if !FileExist(SUBWAY_VIDEO_FILE) {
+        ShowTip("This copy has no video built in (assets/subway.mp4).", 3500)
+        return
+    }
+    if !PlaySubwayInWindow()
+        PlaySubwayInBrowser()
+}
+
+StopSubway(*) {
+    global subwayGui, subwayPlayer, subwayBrowser
+    if IsObject(subwayGui) {
+        try subwayPlayer.close()
+        g := subwayGui
+        UntrackWindow(g)
+        subwayGui := ""
+        subwayPlayer := ""
+        g.Destroy()
+    }
+    if (subwayBrowser && WinExist("ahk_id " subwayBrowser))
+        try WinClose("ahk_id " subwayBrowser)
+    subwayBrowser := 0
+}
+
+UnpackSubwayVideo() {
+    if (FileExist(SUBWAY_VIDEO_FILE) && FileGetSize(SUBWAY_VIDEO_FILE) > 1000)
+        return
+    b64 := SubwayVideoB64()
+    if (b64 != "")
+        WriteBase64File(b64, SUBWAY_VIDEO_FILE)
+}
+
+; ============================================================================
+;  The video window
+; ============================================================================
+; Returns false when the Windows Media Player control can't be created.
+PlaySubwayInWindow() {
+    global subwayGui, subwayPlayer, subwayMenu
+
+    k := A_ScreenDPI / 96
+    w := Round(SUBWAY_SIZE[1] * k)
+    h := Round(SUBWAY_SIZE[2] * k)
+
+    g := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale", "Subway Surfers")
+    g.BackColor := "000000"
+    g.OnEvent("Close", StopSubway)
+    g.MarginX := 0, g.MarginY := 0
+    try {
+        ax := g.Add("ActiveX", Format("x0 y0 w{} h{}", w, h), "WMPlayer.OCX")
+        player := ax.Value
+        player.uiMode := "none"                   ; no buttons, no bars
+        player.settings.volume := 0
+        player.settings.mute := true
+        player.settings.setMode("loop", true)
+        player.stretchToFit := true               ; fill the window: no black edges
+        player.enableContextMenu := false
+        player.URL := SUBWAY_VIDEO_FILE
+    } catch {
+        g.Destroy()
+        return false
+    }
+
+    MonitorGetWorkArea(, , , &right, &bottom)
+    pos := SavedWindowPos("subway")               ; where you left it, else the bottom-right corner
+    x := IsObject(pos) ? pos[1] : right - w - SUBWAY_MARGIN
+    y := IsObject(pos) ? pos[2] : bottom - h - SUBWAY_MARGIN
+    subwayGui := g
+    subwayPlayer := player
+    g.Show(Format("x{} y{} w{} h{} NoActivate", x, y, w, h))
+    TrackWindow(g, "subway")
+
+    subwayMenu := Menu()
+    subwayMenu.Add("Always on top", ToggleSubwayTop)
+    subwayMenu.Check("Always on top")
+    subwayMenu.Add("Close", StopSubway)
+
+    SetTimer(CheckSubwayPlaying.Bind(1), -3000)   ; no picture (missing codec)? use the browser
+    return true
+}
+
+; Looks twice (a slow start is fine) before giving up on the player.
+CheckSubwayPlaying(attempt) {
+    if !IsObject(subwayGui)
+        return
+    try state := subwayPlayer.playState
+    catch
+        state := 0
+    if (state = WMP_PLAYING || state = WMP_BUFFERING || state = WMP_TRANSITIONING)
+        return
+    if (attempt < 2) {
+        SetTimer(CheckSubwayPlaying.Bind(attempt + 1), -3000)
+        return
+    }
+    StopSubway()
+    PlaySubwayInBrowser()
+}
+
+ToggleSubwayTop(*) {
+    if !IsObject(subwayGui)
+        return
+    WinSetAlwaysOnTop(-1, "ahk_id " subwayGui.Hwnd)
+    subwayMenu.ToggleCheck("Always on top")
+}
+
+; ---- mouse: the player swallows clicks, so these two hotkeys handle the window
+MouseOverSubway(*) {
+    if !IsObject(subwayGui)
+        return false
+    MouseGetPos(, , &win)
+    return win = subwayGui.Hwnd
+}
+
+DragSubway(*) {
+    PostMessage(0xA1, 2, 0, , "ahk_id " subwayGui.Hwnd)    ; WM_NCLBUTTONDOWN on the title area = drag
+}
+
+ShowSubwayMenu(*) {
+    subwayMenu.Show()
+}
+
+; ============================================================================
+;  Fallback: an Edge / Chrome app window showing the clip
+; ============================================================================
+BrowserPath() {
+    pf86 := EnvGet("ProgramFiles(x86)")
+    localApp := EnvGet("LocalAppData")
+    for p in [pf86 "\Microsoft\Edge\Application\msedge.exe", A_ProgramFiles "\Microsoft\Edge\Application\msedge.exe"
+            , A_ProgramFiles "\Google\Chrome\Application\chrome.exe", pf86 "\Google\Chrome\Application\chrome.exe"
+            , localApp "\Google\Chrome\Application\chrome.exe"] {
+        if FileExist(p)
+            return p
+    }
+    return ""
+}
+
+PlaySubwayInBrowser() {
+    global subwayBrowser, subwayStarting
+    exe := BrowserPath()
+    if (exe = "") {
+        ShowTip("Couldn't play the video: needs Windows Media Player, Edge or Chrome.", 4000)
+        return
+    }
+    subwayStarting := true
+    try StartSubwayBrowser(exe)
+    subwayStarting := false
+}
+
+StartSubwayBrowser(exe) {
+    global subwayBrowser
+    if !FileExist(SUBWAY_PAGE_FILE) {
+        SplitPath(SUBWAY_VIDEO_FILE, &videoName)
+        html := '<!doctype html><meta charset="utf-8"><title>Subway Surfers</title>'
+              . '<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}'
+              . 'video{display:block;width:100%;height:100%;object-fit:cover}</style>'
+              . '<video src="' videoName '" autoplay muted loop playsinline></video>'
+        f := FileOpen(SUBWAY_PAGE_FILE, "w", "UTF-8-RAW")
+        f.Write(html)
+        f.Close()
+    }
+    profile := A_AppData "\PokemmoTools\subway"
+    try DirCreate(profile)
+    pageUrl := "file:///" StrReplace(StrReplace(SUBWAY_PAGE_FILE, "\", "/"), " ", "%20")
+    args := ' --app="' pageUrl '" --no-first-run --mute-audio --autoplay-policy=no-user-gesture-required'
+          . ' --user-data-dir="' profile '"'
+    try {
+        Run('"' exe '"' args)
+    } catch {
+        ShowTip("Couldn't start the browser.", 3000)
+        return
+    }
+    if !WinWait("Subway Surfers ahk_class Chrome_WidgetWin_1", , 8)    ; by title: a running browser may take over
+        return
+    subwayBrowser := WinExist()
+    PlaceSubwayBrowser()
+}
+
+; No title bar if the browser allows it, then the corner of the screen, always on top.
+PlaceSubwayBrowser() {
+    id := "ahk_id " subwayBrowser
+    k := A_ScreenDPI / 96
+    w := Round(SUBWAY_SIZE[1] * k)
+    h := Round(SUBWAY_SIZE[2] * k)
+    try {
+        WinRestore(id)
+        WinSetStyle("-0xC00000", id)
+        MonitorGetWorkArea(, , , &right, &bottom)
+        WinMove(right - w - SUBWAY_MARGIN, bottom - h - SUBWAY_MARGIN, w, h, id)
+        WinSetAlwaysOnTop(true, id)
+    }
+}

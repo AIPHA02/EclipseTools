@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""Flatten PokemmoTools.ahk and its #Include files into one script: dist/PokemmoTools.ahk.
+
+Ahk2Exe follows #Include by itself, so compiling the root PokemmoTools.ahk works as is.
+This single file is for people who just want one file to run or compile.
+
+Usage:  python tools/bundle.py
+"""
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+INCLUDE = re.compile(r'^#Include\s+(\S+)', re.MULTILINE)
+
+
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8-sig")
+
+
+def main() -> None:
+    root = read(ROOT / "PokemmoTools.ahk")
+    parts = []
+
+    def expand(match: re.Match) -> str:
+        rel = match.group(1).replace("\\", "/")
+        body = read(ROOT / rel).strip("\n")
+        return f"; ===== {rel} =====\n{body}\n"
+
+    flat = INCLUDE.sub(expand, root)
+    out = ROOT / "dist" / "PokemmoTools.ahk"
+    out.parent.mkdir(exist_ok=True)
+    out.write_text(flat, encoding="utf-8-sig", newline="\n")
+    print(f"{out.relative_to(ROOT)}: {len(flat):,} characters")
+
+
+if __name__ == "__main__":
+    main()

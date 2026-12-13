@@ -1,0 +1,70 @@
+# Builds PokemmoTools.exe on GitHub's servers, so nobody has to install AutoHotkey.
+#
+#   Release:  git tag v1.0.0 && git push origin v1.0.0
+#             (or create a release with a new tag on GitHub). The exe is attached to the release.
+#   Test run: Actions tab -> "Build exe" -> Run workflow. The exe is attached to the run (Artifacts).
+name: Build exe
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write                     # needed to attach the exe to a release
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get AutoHotkey v2 and the Ahk2Exe compiler
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force -Path build-tools, downloads | Out-Null
+          Invoke-WebRequest -Uri "https://www.autohotkey.com/download/ahk-v2.zip" -OutFile downloads\ahk-v2.zip
+          Expand-Archive downloads\ahk-v2.zip -DestinationPath build-tools -Force
+          gh release download --repo AutoHotkey/Ahk2Exe --pattern "Ahk2Exe*.zip" --dir downloads --clobber
+          Get-ChildItem downloads\Ahk2Exe*.zip | ForEach-Object { Expand-Archive $_.FullName -DestinationPath build-tools -Force }
+          Get-ChildItem build-tools | Select-Object Name, Length
+
+      - name: Compile
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $compiler = (Get-ChildItem build-tools -Recurse -Filter Ahk2Exe.exe | Select-Object -First 1).FullName
+          $base = (Get-ChildItem build-tools -Recurse -Filter AutoHotkey64.exe | Select-Object -First 1).FullName
+          if (-not $compiler) { throw "Ahk2Exe.exe was not found in the download" }
+          if (-not $base) { throw "AutoHotkey64.exe was not found in the download" }
+          Write-Host "Compiler: $compiler"
+          Write-Host "Base file: $base"
+          $ahkArgs = @(
+            "/in",   "`"$PWD\PokemmoTools.ahk`"",
+            "/out",  "`"$PWD\dist\PokemmoTools.exe`"",
+            "/base", "`"$base`"",
+            "/silent"
+          )
+          $p = Start-Process -FilePath $compiler -ArgumentList $ahkArgs -Wait -PassThru
+          Write-Host "Ahk2Exe exit code: $($p.ExitCode)"
+          if (-not (Test-Path dist\PokemmoTools.exe)) { throw "Ahk2Exe did not produce dist\PokemmoTools.exe" }
+          $size = (Get-Item dist\PokemmoTools.exe).Length
+          Write-Host "PokemmoTools.exe: $size bytes"
+          if ($size -lt 1MB) { throw "The exe is too small ($size bytes)" }
+
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/PokemmoTools.exe
+          generate_release_notes: true
+
+      - name: Keep the exe from a manual run
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: PokemmoTools
+          path: dist/PokemmoTools.exe

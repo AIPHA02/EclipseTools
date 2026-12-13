@@ -89,8 +89,7 @@ Issues and pull requests are welcome. Keep one tool per file, share UI code thro
 ## Assets
 
 - `assets/sounds/*.wav` were generated for this project and are covered by the MIT licence.
-- `assets/background.jpg` is the launcher picture and is **not** covered by the MIT licence.
-- The Subway Surfers section needs a gameplay clip, which is not included here because it is somebody else's footage. To use it, put your own muted clip at `assets/subway.mp4` (a vertical one around 320×694 fits the window, and keep it small, a few MB) and run `python tools/embed_assets.py`. Without a clip the button just says so.
+- `assets/background.jpg` is the launcher picture and `assets/subway.mp4` is a Subway Surfers gameplay clip. Both are **not** covered by the MIT licence, and the game's artwork belongs to its publishers. To use your own clip, replace `assets/subway.mp4` (a muted vertical clip around 320×694 fits the window; keep it small, a few MB) and run `python tools/embed_assets.py`. Without a clip the Subway button just says so.
 
 ## Licence
 

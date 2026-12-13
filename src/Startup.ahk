@@ -14,6 +14,8 @@ InitSubway()
 OnMessage(0x232, OnExitSizeMove)      ; WM_EXITSIZEMOVE: remember where windows were dragged to
 
 A_IconTip := APP_TITLE
+if (!A_IsCompiled && FileExist(A_ScriptDir "\assets\icon.ico"))    ; the exe carries its icon already
+    try TraySetIcon(A_ScriptDir "\assets\icon.ico")
 A_TrayMenu.Delete()
 A_TrayMenu.Add("Open launcher", ShowLauncher)
 A_TrayMenu.Add("Grid Overlay", OpenGridGUI)

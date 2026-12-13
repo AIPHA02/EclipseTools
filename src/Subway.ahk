@@ -68,8 +68,10 @@ StopSubway(*) {
         subwayPlayer := ""
         g.Destroy()
     }
-    if (subwayBrowser && WinExist("ahk_id " subwayBrowser))
+    if (subwayBrowser && WinExist("ahk_id " subwayBrowser)) {
+        trackedWindows.Delete(subwayBrowser)
         try WinClose("ahk_id " subwayBrowser)
+    }
     subwayBrowser := 0
 }
 
@@ -86,7 +88,7 @@ UnpackSubwayVideo() {
 ; ============================================================================
 ; Returns false when the Windows Media Player control can't be created.
 PlaySubwayInWindow() {
-    global subwayGui, subwayPlayer, subwayMenu
+    global subwayGui, subwayPlayer
 
     k := A_ScreenDPI / 96
     w := Round(SUBWAY_SIZE[1] * k)
@@ -120,11 +122,7 @@ PlaySubwayInWindow() {
     g.Show(Format("x{} y{} w{} h{} NoActivate", x, y, w, h))
     TrackWindow(g, "subway")
 
-    subwayMenu := Menu()
-    subwayMenu.Add("Always on top", ToggleSubwayTop)
-    subwayMenu.Check("Always on top")
-    subwayMenu.Add("Close", StopSubway)
-
+    BuildSubwayMenu()
     SetTimer(CheckSubwayPlaying.Bind(1), -3000)   ; no picture (missing codec)? use the browser
     return true
 }
@@ -146,23 +144,51 @@ CheckSubwayPlaying(attempt) {
     PlaySubwayInBrowser()
 }
 
+BuildSubwayMenu() {
+    global subwayMenu
+    subwayMenu := Menu()
+    subwayMenu.Add("Always on top", ToggleSubwayTop)
+    subwayMenu.Check("Always on top")
+    subwayMenu.Add("Close", StopSubway)
+}
+
 ToggleSubwayTop(*) {
-    if !IsObject(subwayGui)
+    hwnd := SubwayHwnd()
+    if !hwnd
         return
-    WinSetAlwaysOnTop(-1, "ahk_id " subwayGui.Hwnd)
+    WinSetAlwaysOnTop(-1, "ahk_id " hwnd)
     subwayMenu.ToggleCheck("Always on top")
 }
 
-; ---- mouse: the player swallows clicks, so these two hotkeys handle the window
-MouseOverSubway(*) {
-    if !IsObject(subwayGui)
-        return false
-    MouseGetPos(, , &win)
-    return win = subwayGui.Hwnd
+; The video window, whichever kind is open (0 = none).
+SubwayHwnd() {
+    if IsObject(subwayGui)
+        return subwayGui.Hwnd
+    return (subwayBrowser && WinExist("ahk_id " subwayBrowser)) ? subwayBrowser : 0
 }
 
+; ---- mouse: the player swallows clicks, so these hotkeys move and control the window
+MouseOverSubway(*) {
+    hwnd := SubwayHwnd()
+    if !hwnd
+        return false
+    MouseGetPos(, , &win)
+    return win = hwnd || DllCall("GetAncestor", "Ptr", win, "UInt", 2, "Ptr") = hwnd    ; 2 = the top-level window
+}
+
+; Hold the left button on the video and drag.
 DragSubway(*) {
-    PostMessage(0xA1, 2, 0, , "ahk_id " subwayGui.Hwnd)    ; WM_NCLBUTTONDOWN on the title area = drag
+    hwnd := SubwayHwnd()
+    if !hwnd
+        return
+    MouseGetPos(&mx0, &my0)
+    WinGetPos(&wx0, &wy0, , , "ahk_id " hwnd)
+    while GetKeyState("LButton", "P") {
+        MouseGetPos(&mx, &my)
+        try WinMove(wx0 + mx - mx0, wy0 + my - my0, , , "ahk_id " hwnd)
+        Sleep(10)
+    }
+    SaveWindowPos(hwnd)
 }
 
 ShowSubwayMenu(*) {
@@ -223,6 +249,8 @@ StartSubwayBrowser(exe) {
         return
     subwayBrowser := WinExist()
     PlaceSubwayBrowser()
+    BuildSubwayMenu()
+    TrackWindow({Hwnd: subwayBrowser}, "subway")
 }
 
 ; No title bar if the browser allows it, then the corner of the screen, always on top.
@@ -235,7 +263,10 @@ PlaceSubwayBrowser() {
         WinRestore(id)
         WinSetStyle("-0xC00000", id)
         MonitorGetWorkArea(, , , &right, &bottom)
-        WinMove(right - w - SUBWAY_MARGIN, bottom - h - SUBWAY_MARGIN, w, h, id)
+        pos := SavedWindowPos("subway")
+        x := IsObject(pos) ? pos[1] : right - w - SUBWAY_MARGIN
+        y := IsObject(pos) ? pos[2] : bottom - h - SUBWAY_MARGIN
+        WinMove(x, y, w, h, id)
         WinSetAlwaysOnTop(true, id)
     }
 }

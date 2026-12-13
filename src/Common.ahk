@@ -168,6 +168,10 @@ SavedWindowPos(key) {
 
 ; WM_EXITSIZEMOVE: the user finished dragging a window.
 OnExitSizeMove(wParam, lParam, msg, hwnd) {
+    SaveWindowPos(hwnd)
+}
+
+SaveWindowPos(hwnd) {
     if !trackedWindows.Has(hwnd)
         return
     if (WinGetMinMax("ahk_id " hwnd) != 0)        ; not while minimized or maximized

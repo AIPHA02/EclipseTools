@@ -324,7 +324,11 @@ StartGridOverlay(*) {
         gridToggleKey := GRID_DEFAULT_KEY
         SetGridHotkey(gridToggleKey)
     }
-    ShowTip(cfg["Name"] "`n[" gridToggleKey "] shows / hides the grid")
+    note := cfg["Name"] "`n[" gridToggleKey "] shows / hides the grid"
+    if (!GridMonitorAt(cfg["GridX"] + cfg["GridW"] // 2, cfg["GridY"] + cfg["GridH"] // 2)
+     && !GridMonitorAt(cfg["BreedX"] + cfg["BreedW"] // 2, cfg["BreedY"] + cfg["BreedH"] // 2))
+        note .= "`nIt is outside every screen: press Fit on screen to bring it back."
+    ShowTip(note, 4000)
 }
 
 AddBar(g, x, y, w, h, color) {
@@ -463,11 +467,21 @@ GridDpi(n) => Round(n * A_ScreenDPI / 96)
 GridClamp(v, lo, hi) => Max(lo, Min(v, hi))
 
 ; The profile's rectangle as a Map X Y W H, made to fit the screens so every part can be grabbed.
+; One whose middle is on no monitor (a profile from another monitor layout) starts on the main monitor.
 FitSetupRect(s, which, p) {
     w := GridClamp(p[which "W"], GRID_SETUP_MIN[which][1], s.vr - s.vx)
     h := GridClamp(p[which "H"], GRID_SETUP_MIN[which][2], s.vb - s.vy)
-    x := GridClamp(p[which "X"], s.vx, s.vr - w)
-    y := GridClamp(p[which "Y"], s.vy, s.vb - h)
+    x := p[which "X"]
+    y := p[which "Y"]
+    if !GridMonitorAt(x + w // 2, y + h // 2) {
+        MonitorGet(MonitorGetPrimary(), &ml, &mt, &mr, &mb)
+        w := Min(w, mr - ml)
+        h := Min(h, mb - mt)
+        x := ml + (mr - ml - w) // 2
+        y := mt + (mb - mt - h) // 2
+    }
+    x := GridClamp(x, s.vx, s.vr - w)
+    y := GridClamp(y, s.vy, s.vb - h)
     return Map("X", x, "Y", y, "W", w, "H", h)
 }
 
@@ -535,7 +549,8 @@ BuildSetupBar(s) {
 
     bw := GridDpi(644), bh := GridDpi(78), gap := GridDpi(12)
     g := s.rects["Grid"]
-    MonitorGetWorkArea(GridMonitorAt(g["X"] + g["W"] // 2, g["Y"] + g["H"] // 2), &ml, &mt, &mr, &mb)
+    mon := GridMonitorAt(g["X"] + g["W"] // 2, g["Y"] + g["H"] // 2)
+    MonitorGetWorkArea(mon ? mon : MonitorGetPrimary(), &ml, &mt, &mr, &mb)
     x := ml + (mr - ml - bw) // 2
     y := mt + gap
     if (y < g["Y"] + g["H"] && y + bh + gap > g["Y"])
@@ -545,14 +560,14 @@ BuildSetupBar(s) {
     return b
 }
 
-; The number of the monitor that contains the point, else the primary one.
+; The number of the monitor that contains the point, or 0 if it is on none.
 GridMonitorAt(x, y) {
     Loop MonitorGetCount() {
         MonitorGet(A_Index, &l, &t, &r, &b)
         if (x >= l && x < r && y >= t && y < b)
             return A_Index
     }
-    return MonitorGetPrimary()
+    return 0
 }
 
 ; Live numbers in the hint bar and in the Grid window's fields.

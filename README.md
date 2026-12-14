@@ -60,6 +60,7 @@ Every push to `main` also updates a **Test build** pre-release with the newest c
 2. Press **Launch**. **Save** keeps your numbers.
 3. The toggle key (default `F9`) shows and hides the grid. It is not passed to the game; start a key with `~` if the game should still receive it.
 4. It needs PokeMMO in windowed or borderless mode. Exclusive fullscreen hides the overlay.
+5. Any monitor works, also one left of or above the main screen (negative X / Y). **Fit on screen** covers every screen; a profile from another monitor layout that is on no screen starts on the main monitor.
 
 **Profiles:** the *Profile* list holds one layout per screen resolution or UI scale. Use **New**, **Duplicate**, **Rename** and **Delete** to manage them. Two profiles (2560×1440 and 1920×1080) are included, and your settings from older versions are converted automatically.
 

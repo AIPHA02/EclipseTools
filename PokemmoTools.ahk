@@ -24,3 +24,4 @@
 #Include src\Media.ahk
 #Include src\Launcher.ahk
 #Include src\Startup.ahk              ; keep last
+#Includ src\DoesNotExist.ahk   ; deliberate error to test the syntax check

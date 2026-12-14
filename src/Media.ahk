@@ -313,9 +313,9 @@ OpenMediaGUI(*) {
     mediaMuteBtn := MediaIconButton(g, 296, y, 44, 28, Chr(0xE74F), MediaMute, "s11", "Mute / unmute")
     y += 28 + 8
     g.SetFont("s8 norm", UI_FONT)
-    g.Add("Text", Format("x20 y{} w320 h32 c{}", y, UI_MUTED)
+    g.Add("Text", Format("x20 y{} w320 h40 c{}", y, UI_MUTED)     ; room for a third line at large scaling
         , "Changes only the app that is playing (Spotify, your browser, ...), like the Windows volume mixer. The game stays as it is.")
-    y += 32 + 10
+    y += 40 + 10
     card.h := y - card.y
 
     ; --- hotkeys

@@ -193,12 +193,13 @@ MediaApplyApp(sessions, exe, newPct := "", mute := "") {
 MediaAppName(exe) => MEDIA_NAMES.Has(exe) ? MEDIA_NAMES[exe] : StrTitle(RegExReplace(exe, "i)\.exe$"))
 
 ; A small row of buttons for the timer windows: previous, play/pause, next, volume down, volume up.
+; Two groups with a gap between them: the track buttons as icons, the volume buttons as "Vol -" / "Vol +".
 AddMediaStrip(g, y) {
-    MediaIconButton(g, 20, y, 60, 28, Chr(0xE892), MediaPrev, "s10")
-    MediaIconButton(g, 85, y, 60, 28, Chr(0xE768) " " Chr(0xE769), MediaPlayPause, "s10")
-    MediaIconButton(g, 150, y, 60, 28, Chr(0xE893), MediaNext, "s10")
-    MediaIconButton(g, 215, y, 60, 28, Chr(0xE993), MediaVolDown, "s10")
-    MediaIconButton(g, 280, y, 60, 28, Chr(0xE995), MediaVolUp, "s10")
+    MediaIconButton(g, 20, y, 64, 28, Chr(0xE892), MediaPrev, "s10", "Previous track")
+    MediaIconButton(g, 88, y, 64, 28, Chr(0xE768) " " Chr(0xE769), MediaPlayPause, "s10", "Play / pause")
+    MediaIconButton(g, 156, y, 64, 28, Chr(0xE893), MediaNext, "s10", "Next track")
+    MediaTextButton(g, 236, y, 50, 28, "Vol " Chr(0x2212), MediaVolDown, "s9 bold", "Volume down (only the app that is playing)")
+    MediaTextButton(g, 290, y, 50, 28, "Vol +", MediaVolUp, "s9 bold", "Volume up (only the app that is playing)")
 }
 
 ; ============================================================================
@@ -241,24 +242,27 @@ OpenMediaGUI(*) {
     ; --- now playing (Spotify shows the song in its window title) and the three big buttons
     g.SetFont("s10 norm", "Segoe UI")
     mediaNow := g.Add("Text", "x20 y40 w320 h24 Center +0x200 +0x4000 c" UI_MUTED, "")   ; 0x4000: "..." when too long
-    MediaIconButton(g, 20, 76, 96, 48, Chr(0xE892), MediaPrev)                            ; previous
-    MediaIconButton(g, 124, 76, 112, 48, Chr(0xE768) "  " Chr(0xE769), MediaPlayPause)    ; play / pause
-    MediaIconButton(g, 244, 76, 96, 48, Chr(0xE893), MediaNext)                           ; next
+    MediaIconButton(g, 20, 76, 96, 48, Chr(0xE892), MediaPrev, , "Previous track")
+    MediaIconButton(g, 124, 76, 112, 48, Chr(0xE768) "  " Chr(0xE769), MediaPlayPause, , "Play / pause")
+    MediaIconButton(g, 244, 76, 96, 48, Chr(0xE893), MediaNext, , "Next track")
+    g.SetFont("s8 norm", "Segoe UI")                                  ; a caption under each big button
+    for cap in [[20, 96, "Previous"], [124, 112, "Play / pause"], [244, 96, "Next"]]
+        g.Add("Text", Format("x{} y128 w{} h16 Center c{}", cap[1], cap[2], UI_MUTED), cap[3])
 
     ; --- Windows volume
-    y := 140
+    y := 156
     AddSeparator(g, y, 20, 320)
     y += 16
     AddLabel(g, 20, y, 120, "App volume")
     g.SetFont("s9 norm", "Segoe UI")
     mediaPct := g.Add("Text", Format("x140 y{} w200 h24 +0x200 Right c{}", y, UI_TEXT), "")
     y += 32
-    MediaIconButton(g, 20, y, 40, 28, Chr(0xE993), MediaVolDown, "s11")                   ; volume down
+    MediaTextButton(g, 20, y, 40, 28, Chr(0x2212), MediaVolDown, "s12 bold", "Volume down")
     g.SetFont("s9 norm", "Segoe UI")
     mediaSlider := g.Add("Slider", Format("x64 y{} w180 h28 Range0-100 NoTicks -Theme Background{}", y + 2, UI_BG), 0)
     mediaSlider.OnEvent("Change", OnMediaSlider)
-    MediaIconButton(g, 248, y, 40, 28, Chr(0xE995), MediaVolUp, "s11")                    ; volume up
-    mediaMuteBtn := MediaIconButton(g, 296, y, 44, 28, Chr(0xE74F), MediaMute, "s11")     ; mute
+    MediaTextButton(g, 248, y, 40, 28, "+", MediaVolUp, "s12 bold", "Volume up")
+    mediaMuteBtn := MediaIconButton(g, 296, y, 44, 28, Chr(0xE74F), MediaMute, "s11", "Mute / unmute")
     y += 36
     g.SetFont("s8 norm", "Segoe UI")
     g.Add("Text", Format("x20 y{} w320 h32 c{}", y, UI_MUTED)
@@ -291,12 +295,55 @@ OpenMediaGUI(*) {
 }
 
 ; An icon button in the Windows icon font.
-MediaIconButton(g, x, y, w, h, glyph, onClick, fontSize := "s16") {
+MediaIconButton(g, x, y, w, h, glyph, onClick, fontSize := "s16", tip := "") {
     g.SetFont(fontSize " norm", MEDIA_ICON_FONT)
-    btn := g.Add("Button", Format("x{} y{} w{} h{}", x, y, w, h), glyph)
+    return MediaAddButton(g, x, y, w, h, glyph, onClick, tip)
+}
+
+MediaTextButton(g, x, y, w, h, text, onClick, font, tip := "") {
+    g.SetFont(font, "Segoe UI")
+    return MediaAddButton(g, x, y, w, h, text, onClick, tip)
+}
+
+MediaAddButton(g, x, y, w, h, text, onClick, tip) {
+    btn := g.Add("Button", Format("x{} y{} w{} h{}", x, y, w, h), text)
     btn.OnEvent("Click", onClick)
     DarkControl(btn)
+    if (tip != "")
+        mediaTips[btn.Hwnd] := tip
     return btn
+}
+
+; ---- hover tooltips: what a button does, shown after the mouse rests on it for a moment
+mediaTips := Map()                    ; button handle -> text
+mediaHoverHwnd := 0
+OnMessage(0x200, MediaOnMouseMove)    ; WM_MOUSEMOVE
+
+MediaOnMouseMove(wParam, lParam, msg, hwnd) {
+    global mediaHoverHwnd
+    if (hwnd = mediaHoverHwnd || !mediaTips.Has(hwnd))
+        return
+    mediaHoverHwnd := hwnd
+    SetTimer(MediaShowHoverTip, -450)
+    SetTimer(MediaHoverCheck, 100)
+}
+
+MediaShowHoverTip() {
+    if (mediaHoverHwnd && mediaTips.Has(mediaHoverHwnd))
+        ToolTip(mediaTips[mediaHoverHwnd], , , 2)
+}
+
+; Hides the tooltip once the mouse has left the button.
+MediaHoverCheck() {
+    global mediaHoverHwnd
+    ctl := 0
+    try MouseGetPos(, , , &ctl, 2)
+    if (ctl = mediaHoverHwnd)
+        return
+    mediaHoverHwnd := 0
+    SetTimer(MediaShowHoverTip, 0)
+    SetTimer(MediaHoverCheck, 0)
+    ToolTip(, , , 2)
 }
 
 ; The X hides the window. The hotkeys stay active; the launcher brings the window back.

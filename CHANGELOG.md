@@ -3,6 +3,8 @@
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+
+## [1.1.0] - 2026-12-14
 ### Added
 - Two versions per release: `PokemmoTools.exe` with Media Controls and `PokemmoTools-NoMedia.exe` without them.
 - Media Controls: play/pause, next and previous track for Spotify, YouTube in a browser and other players, and their volume and mute (only the playing app, never the game or the Windows volume). Optional global hotkeys that also work inside the game.
@@ -50,6 +52,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 - Several timing edge cases in the egg timer after sleep or clock corrections.
 - Hand-edited or invalid settings can no longer break the grid.
 
-[Unreleased]: https://github.com/AIPHA02/ScraggyTools/compare/1.0.1...HEAD
+[Unreleased]: https://github.com/AIPHA02/ScraggyTools/compare/1.1.0...HEAD
+[1.1.0]: https://github.com/AIPHA02/ScraggyTools/compare/1.0.1...1.1.0
 [1.0.1]: https://github.com/AIPHA02/ScraggyTools/compare/1.0.0...1.0.1
 [1.0.0]: https://github.com/AIPHA02/ScraggyTools/releases/tag/1.0.0

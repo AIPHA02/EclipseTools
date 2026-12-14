@@ -179,12 +179,12 @@ MediaAppState(sessions, exe) {
 
 ; Sets the volume (0..100) and/or mute of every session of an app ("" = leave as it is).
 ; A browser can have several sessions; they all change together.
-MediaApplyApp(sessions, exe, pct := "", mute := "") {
+MediaApplyApp(sessions, exe, newPct := "", mute := "") {
     for x in sessions {
         if (x.exe != exe)
             continue
-        if (pct != "")
-            try ComCall(3, x.vol, "Float", pct / 100, "Ptr", 0)        ; SetMasterVolume
+        if (newPct != "")
+            try ComCall(3, x.vol, "Float", newPct / 100, "Ptr", 0)     ; SetMasterVolume
         if (mute != "")
             try ComCall(5, x.vol, "Int", mute ? 1 : 0, "Ptr", 0)       ; SetMute
     }

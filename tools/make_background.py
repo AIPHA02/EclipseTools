@@ -168,7 +168,72 @@ def icon_music(c):
     c.stroke()
 
 
-ICONS = [icon_grid, icon_egg, icon_honey, icon_music, icon_train]
+# Solid glyphs in the spirit of iOS SF Symbols, drawn in a 56x56 box (white on the coloured square).
+def solid_grid(c):
+    cell, gap = 14, 5                                  # 3x3 rounded squares
+    o = (56 - 3 * cell - 2 * gap) / 2
+    for i in range(3):
+        for j in range(3):
+            rounded(c, o + i * (cell + gap), o + j * (cell + gap), cell, cell, 3.5)
+    c.fill()
+
+
+def solid_egg(c):
+    c.move_to(28, 5)                                   # a plain egg, wider at the bottom
+    c.curve_to(40, 5, 48, 25, 48, 35)
+    c.curve_to(48, 46, 39, 53, 28, 53)
+    c.curve_to(17, 53, 8, 46, 8, 35)
+    c.curve_to(8, 25, 16, 5, 28, 5)
+    c.close_path()
+    c.fill()
+
+
+def hexagon(c, cx, cy, r):
+    for k in range(6):
+        a = math.radians(-90 + 60 * k)                 # pointy-top hexagon (honeycomb rows)
+        (c.move_to if k == 0 else c.line_to)(cx + r * math.cos(a), cy + r * math.sin(a))
+    c.close_path()
+
+
+def solid_honey(c):
+    r = 12.5                                           # three honeycomb cells, with thin gaps
+    w = r * math.sqrt(3)
+    g = 1.6
+    for cx, cy in ((28 - w / 2 - g, 17), (28 + w / 2 + g, 17), (28, 17 + 1.5 * r + g * 1.7)):
+        hexagon(c, cx, cy + 3, r)
+    c.fill()
+
+
+def solid_play(c):
+    c.arc(28, 28, 24, 0, 2 * math.pi)                  # play button: a disc with the triangle cut out
+    c.move_to(22, 16)
+    c.line_to(22, 40)
+    c.line_to(41, 28)
+    c.close_path()
+    c.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+    c.fill()
+    c.set_fill_rule(cairo.FILL_RULE_WINDING)
+
+
+def solid_train(c):
+    rounded(c, 11, 4, 34, 40, 10)                      # carriage front with windscreen and lights cut out
+    c.new_sub_path()
+    rounded(c, 17, 11, 22, 12, 3)
+    for x in (21, 35):
+        c.new_sub_path()
+        c.arc(x, 34, 3.2, 0, 2 * math.pi)
+    c.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+    c.fill()
+    c.set_fill_rule(cairo.FILL_RULE_WINDING)
+    c.set_line_width(4.5)                              # rails
+    c.set_line_cap(cairo.LINE_CAP_ROUND)
+    for x0, x1 in ((19, 14), (37, 42)):
+        c.move_to(x0, 46)
+        c.line_to(x1, 53)
+    c.stroke()
+
+
+ICONS = [solid_grid, solid_egg, solid_honey, solid_play, solid_train]
 
 
 # ------------------------------------------------------------------------ main
@@ -200,7 +265,7 @@ def ui_layer(height, rows):
         c.set_source_rgba(*rgb(colors[i]))
         c.fill()
         c.save()                                      # the white glyph, scaled into the squircle
-        k = 0.78
+        k = 0.70
         c.translate(sx + (ICON_SQUIRCLE - ICON_BOX * k) / 2, sy + (ICON_SQUIRCLE - ICON_BOX * k) / 2)
         c.scale(k, k)
         c.set_source_rgba(*rgb(GLYPH))

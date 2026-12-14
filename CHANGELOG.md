@@ -2,7 +2,7 @@
 
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased]
+## [1.0.0] - 2026-12-14
 ### Added
 - Grid profiles: save as many grid layouts as you like and share them with a copy-and-paste code.
 - Egg timer: "Hatched now" button to set the tick second, hatch counter, taskbar flash and a repeated alert sound.

@@ -3,15 +3,16 @@
 ;  Plays a heads-up sound N seconds before your egg hatches. Eggs hatch on a
 ;  server tick: one fixed second of the minute (you set it). The timer counts
 ;  those ticks with the atomic clock (see Clock.ahk), never the PC clock.
-;  Two global hotkeys (work while the game has focus) reset the cycle and set
-;  "1 min left". Closing the window stops the cycle and frees the hotkeys;
-;  minimize it instead.
+;  Two global hotkeys (work while the game has focus) restart the cycle and set
+;  "1 min left". Closing the window only minimizes it: the cycle and the hotkeys
+;  keep running until you press Stop or exit the program.
 ; ============================================================================
 EGG_W             := 360
 EGG_DEFAULT_ALERT := 10
 
 ; settings ([General] and [Audio] in Settings.ini)
 eggTickSec   := 0                     ; second of the minute at which the server ticks (0-59)
+eggTickSet   := false                 ; false until the user has entered it (or an old Settings.ini has it)
 eggAlertSecs := EGG_DEFAULT_ALERT     ; heads-up this many seconds before the hatch
 eggMethod    := 2                     ; 1 = Flame Body (5 ticks), 2 = Flame Body + donator (4 ticks)
 eggCompact   := false                 ; compact view: only the countdown
@@ -26,6 +27,7 @@ eggUnsynced   := false                ; started before the first clock sync: red
 eggAlerted    := false                ; heads-up already played this cycle
 eggLastTick   := -1                   ; index of the last tick we already announced
 eggFlashUntil := 0                    ; show "HATCH!" until then
+eggHatched    := 0                    ; hatches counted since the program started (not saved)
 
 ; window
 eggGui := ""
@@ -33,16 +35,18 @@ eggFullH := 0, eggCompactH := 0
 eggState := ""
 eggTime := "", eggStatus := "", eggBar := "", eggBtnStop := "", eggCompactTxt := ""
 eggFooter := "", eggBtnReset := "", eggBtnOneMin := ""
+eggTickEdit := "", eggHatchTxt := ""
 
 ; ============================================================================
 ;  Settings
 ; ============================================================================
 LoadEggSettings() {
-    global eggTickSec, eggAlertSecs, eggMethod, eggCompact, eggTickOn, eggResetKey, eggOneMinKey
+    global eggTickSec, eggTickSet, eggAlertSecs, eggMethod, eggCompact, eggTickOn, eggResetKey, eggOneMinKey
 
     eggMethod := (IniRead(CONFIG_FILE, "General", "CycleMode", 2) = 1) ? 1 : 2
-    sec := IniRead(CONFIG_FILE, "General", "HatchSecond", 0)
-    eggTickSec := IsInteger(sec) ? Min(59, Max(0, Integer(sec))) : 0
+    sec := IniRead(CONFIG_FILE, "General", "HatchSecond", "")      ; missing = the user hasn't set it yet
+    eggTickSet := IsInteger(sec)
+    eggTickSec := eggTickSet ? Min(59, Max(0, Integer(sec))) : 0
     al := IniRead(CONFIG_FILE, "General", "AlertSeconds", EGG_DEFAULT_ALERT)
     eggAlertSecs := IsInteger(al) ? Min(120, Max(1, Integer(al))) : EGG_DEFAULT_ALERT
     eggCompact := (IniRead(CONFIG_FILE, "General", "Compact", 0) = 1)
@@ -54,7 +58,8 @@ LoadEggSettings() {
 SaveEggSettings() {
     try {
         IniWrite(eggMethod, CONFIG_FILE, "General", "CycleMode")
-        IniWrite(eggTickSec, CONFIG_FILE, "General", "HatchSecond")
+        if eggTickSet                              ; an unset tick second must stay unset in the file
+            IniWrite(eggTickSec, CONFIG_FILE, "General", "HatchSecond")
         IniWrite(eggAlertSecs, CONFIG_FILE, "General", "AlertSeconds")
         IniWrite(eggCompact ? 1 : 0, CONFIG_FILE, "General", "Compact")
         IniWrite(eggResetKey, CONFIG_FILE, "General", "ResetHotkey")
@@ -89,7 +94,7 @@ StartEggCycle(*) {
     eggAlerted := false
     eggFlashUntil := 0
     eggLastTick := TickIndex(nowA)             ; the next tick after this one gets its sound
-    eggUnsynced := (clockLastOkTick = 0)
+    eggUnsynced := (clockLastOkTick = 0 && (clockState = "none" || clockState = "syncing"))
 }
 
 StopEggCycle(*) {
@@ -110,7 +115,7 @@ EggOneMinuteLeft(*) {
 }
 
 EggTick() {
-    global eggEndMs, eggAlerted, eggFlashUntil, eggLastTick
+    global eggEndMs, eggAlerted, eggFlashUntil, eggLastTick, eggHatched
     if !IsObject(eggGui) {
         SetTimer(EggTick, 0)
         return
@@ -121,7 +126,9 @@ EggTick() {
     if eggRunning {
         if (eggEndMs - nowA <= 0) {              ; the egg hatched: the next cycle starts at once
             eggFlashUntil := nowA + 4000
-            PlayAlertSound("hatch")
+            eggHatched += 1
+            PlayAlertTwice("hatch")
+            try FlashTaskbar(eggGui)
             while (eggEndMs - nowA <= 0)
                 eggEndMs += EggTicksTotal() * MS_PER_MIN
             eggAlerted := false
@@ -138,7 +145,8 @@ EggTick() {
         }
         if (remain <= eggAlertSecs * 1000 && !eggAlerted) {   ; once per cycle (reset re-arms it)
             eggAlerted := true
-            PlayAlertSound("headsUp")
+            PlayAlertTwice("headsUp")
+            try FlashTaskbar(eggGui)
         }
     } else {
         eggLastTick := -1
@@ -150,11 +158,12 @@ EggTick() {
 ;  Setting handlers
 ; ============================================================================
 OnEggTickSecond(ctrl, *) {
-    global eggTickSec, eggLastTick
+    global eggTickSec, eggTickSet, eggLastTick
     v := Trim(ctrl.Value)
     if !IsInteger(v)
         return
     eggTickSec := Min(59, Max(0, Integer(v)))
+    eggTickSet := true
     eggLastTick := -1                          ; the tick grid moved: no stray tick sound
     if (Integer(v) != eggTickSec)
         ctrl.Value := eggTickSec               ; show the clamped value
@@ -174,7 +183,7 @@ OnEggAlertSeconds(ctrl, *) {
 }
 
 OnEggFieldLeave(which, ctrl, *) {
-    cur := (which = "tick") ? eggTickSec : eggAlertSecs
+    cur := (which = "tick") ? (eggTickSet ? eggTickSec : "") : eggAlertSecs
     if (ctrl.Value != cur)                         ; only when it differs: a rewrite would re-trigger Change
         ctrl.Value := cur
 }
@@ -198,10 +207,48 @@ RealignEggCycle() {
         StartEggCycle()
 }
 
+; The player presses this the moment an egg hatches: that second of the minute is the tick second.
+OnEggHatchedNow(*) {
+    global eggTickSec, eggTickSet, eggLastTick
+    if (clockLastOkTick = 0 && (clockState = "none" || clockState = "syncing")) {
+        ShowTip("The atomic clock hasn't synced yet. Try again in a moment.", 3500)
+        return
+    }
+    eggTickSec := Mod(Floor(AtomicNowMs() / 1000), 60)
+    eggTickSet := true
+    eggLastTick := -1
+    eggTickEdit.Value := eggTickSec
+    SaveEggSettings()
+    if eggRunning
+        StartEggCycle()
+    ShowTip("Tick second set to " eggTickSec, 2000)
+}
+
+OnEggHatchReset(*) {
+    global eggHatched
+    eggHatched := 0
+}
+
+; Start (or restart) the cycle, once the tick second is known.
+RestartEggCycle(*) {
+    if !eggTickSet {
+        ShowTip("Set your tick second first", 2500)
+        try {
+            ShowWindow(eggGui)
+            eggTickEdit.Focus()
+        }
+        return false
+    }
+    StartEggCycle()
+    return true
+}
+
+EggTimerRunning() => eggRunning
+
 ; ---- global hotkeys (registered while the window is open)
 EggHotkeyReset(*) {
-    StartEggCycle()
-    ShowTip("Egg cycle reset", 1200)
+    if RestartEggCycle()
+        ShowTip("Egg cycle restarted", 1200)
 }
 
 EggHotkeyOneMin(*) {
@@ -249,8 +296,9 @@ OnEggHotkeyEdit(slot, ctrl, *) {
 
 ; The buttons show their hotkey.
 ShowEggHotkeyLabels() {
-    eggBtnReset.Text := "Reset" EggKeyHint(eggResetKey)
-    eggBtnOneMin.Text := "1 min left" EggKeyHint(eggOneMinKey)
+    ; long key names (XButton1) get the short label so the text still fits the button
+    eggBtnReset.Text := (StrLen(eggResetKey) > 4 ? "Restart" : "Restart cycle") EggKeyHint(eggResetKey)
+    eggBtnOneMin.Text := (StrLen(eggOneMinKey) > 4 ? "1 min" : "1 min left") EggKeyHint(eggOneMinKey)
 }
 
 EggKeyHint(key) {
@@ -268,17 +316,11 @@ ToggleEggCompact(*) {
     SetTimer(SaveEggSettings, -400)
 }
 
+; The X button only minimizes: the cycle, the sounds and the hotkeys keep running
+; (and the minimized window keeps its taskbar button, which flashes at the alerts).
 CloseEggGUI(*) {
-    global eggGui, eggRunning
-    g := eggGui
-    eggGui := ""
-    eggRunning := false
-    SetTimer(EggTick, 0)
-    DropSoundRows("headsUp", "tick", "hatch")
-    UnbindHotkey("eggReset")
-    UnbindHotkey("eggOneMin")
-    UntrackWindow(g)
-    g.Destroy()
+    try WinMinimize("ahk_id " eggGui.Hwnd)
+    return 1
 }
 
 ; ============================================================================
@@ -286,7 +328,7 @@ CloseEggGUI(*) {
 ; ============================================================================
 OpenEggGUI(*) {
     global eggGui, eggState, eggTime, eggStatus, eggBar, eggBtnStop, eggBtnReset, eggBtnOneMin, eggCompactTxt
-    global eggFooter, eggFullH, eggCompactH
+    global eggFooter, eggFullH, eggCompactH, eggTickEdit, eggHatchTxt
 
     if IsObject(eggGui)
         return ShowWindow(eggGui)
@@ -307,9 +349,9 @@ OpenEggGUI(*) {
     g.SetFont("s10 norm", "Segoe UI")
     eggStatus := g.Add("Text", "x20 y104 w320 h24 +0x200 Center c" UI_MUTED, "")
     eggBar := g.Add("Progress", "x20 y136 w320 h8 -Theme -Smooth Background" UI_LINE " c" ACCENT " Range0-1000", 0)
-    eggBtnReset := AddButton(g, 20, 160, 104, 32, "", StartEggCycle)
-    eggBtnOneMin := AddButton(g, 132, 160, 152, 32, "", EggOneMinuteLeft)
-    eggBtnStop := AddButton(g, 292, 160, 48, 32, "Stop", StopEggCycle)
+    eggBtnReset := AddButton(g, 20, 160, 140, 32, "", RestartEggCycle)
+    eggBtnOneMin := AddButton(g, 168, 160, 120, 32, "", EggOneMinuteLeft)
+    eggBtnStop := AddButton(g, 296, 160, 44, 32, "Stop", StopEggCycle)
     ShowEggHotkeyLabels()
     eggBtnStop.Enabled := false
     eggCompactH := 160 + 32 + 16
@@ -318,11 +360,21 @@ OpenEggGUI(*) {
     y := eggCompactH
     AddSeparator(g, y, 20, 320)
     y += 16
-    AddLabel(g, 20, y, 200, "Tick second")
-    ed := AddEdit(g, 270, y, 70, eggTickSec, "Center Number Limit2")
-    ed.OnEvent("Change", OnEggTickSecond)
-    ed.OnEvent("LoseFocus", OnEggFieldLeave.Bind("tick"))
+    eggHatchTxt := AddHint(g, 20, y, 240, "Hatched this session: " eggHatched)
+    resetTxt := AddHint(g, 288, y, 52, "Reset")
+    resetTxt.SetFont("c" UI_LABEL)
+    resetTxt.OnEvent("Click", OnEggHatchReset)
     y += 32
+    AddLabel(g, 20, y, 96, "Tick second")
+    AddButton(g, 124, y, 132, 24, "Hatched now", OnEggHatchedNow)
+    eggTickEdit := AddEdit(g, 270, y, 70, eggTickSet ? eggTickSec : "", "Center Number Limit2")
+    eggTickEdit.OnEvent("Change", OnEggTickSecond)
+    eggTickEdit.OnEvent("LoseFocus", OnEggFieldLeave.Bind("tick"))
+    y += 32
+    g.SetFont("s8 norm", "Segoe UI")
+    g.Add("Text", Format("x20 y{} w320 h32 c{}", y, UI_MUTED)
+        , "Second of the minute when the server ticks. Press Hatched now the moment an egg hatches.")
+    y += 40
     AddLabel(g, 20, y, 200, "Heads-up (seconds)")
     ed := AddEdit(g, 270, y, 70, eggAlertSecs, "Center Number Limit3")
     ed.OnEvent("Change", OnEggAlertSeconds)
@@ -335,12 +387,16 @@ OpenEggGUI(*) {
     ddl.OnEvent("Change", OnEggMethod)
     DarkControl(ddl, "DarkMode_CFD")
     y += 32
-    AddLabel(g, 20, y, 200, "Reset hotkey")
+    AddLabel(g, 20, y, 200, "Restart cycle hotkey")
     AddEdit(g, 270, y, 70, eggResetKey, "Center").OnEvent("LoseFocus", OnEggHotkeyEdit.Bind("eggReset"))
     y += 32
     AddLabel(g, 20, y, 200, "1 min left hotkey")
     AddEdit(g, 270, y, 70, eggOneMinKey, "Center").OnEvent("LoseFocus", OnEggHotkeyEdit.Bind("eggOneMin"))
-    y += 36
+    y += 32
+    g.SetFont("s8 norm", "Segoe UI")
+    g.Add("Text", Format("x20 y{} w320 h32 c{}", y, UI_MUTED)
+        , "These keys are not passed to the game. Start a key with ~ to pass it through.")
+    y += 40
 
     ; --- sounds
     AddSeparator(g, y, 20, 320)
@@ -381,7 +437,10 @@ UpdateEggUI(nowA) {
     nextSecs := Ceil(MsToNextTick(nowA) / 1000)
 
     if !eggRunning {
-        state := "idle", col := UI_MUTED, text := "Not running"
+        if eggTickSet
+            state := "idle", col := UI_MUTED, text := "Not running"
+        else
+            state := "unset", col := COL_WARN, text := "Set your tick second first"
     } else if (nowA < eggFlashUntil) {
         state := "hatch", col := COL_GOOD, text := "HATCH!"
     } else if (remain <= eggAlertSecs * 1000) {
@@ -400,6 +459,7 @@ UpdateEggUI(nowA) {
     }
     SetIfChanged(eggTime, timeText)
     SetIfChanged(eggStatus, text)
+    SetIfChanged(eggHatchTxt, "Hatched this session: " eggHatched)
     pos := eggRunning ? Round(1000 * (1 - remain / (total * MS_PER_MIN))) : 0
     if (eggBar.Value != pos)
         eggBar.Value := pos

@@ -1,0 +1,28 @@
+# Changelog
+
+All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/).
+
+## [Unreleased]
+### Added
+- Grid profiles: save as many grid layouts as you like and share them with a copy-and-paste code.
+- Egg timer: "Hatched now" button to set the tick second, hatch counter, taskbar flash and a repeated alert sound.
+- Honey timer: optional early warning, taskbar flash and a repeated alert sound.
+- Launcher: a short description for each tool, version number, "Playing" state for Subway Surfers.
+- Version information in the exe, SHA-256 checksums and a build attestation with every release.
+- You can play your own video by putting `subway.mp4` next to the exe.
+- `CONTRIBUTING.md`, `SECURITY.md`, `ASSETS.md`, `SIGNING.md` and issue templates.
+
+### Changed
+- New look: calmer palette, custom icons, a plain "Pin on top" toggle, one launcher picture.
+- Closing the egg or honey window minimizes it and the timer keeps running.
+- The grid toggle key defaults to F9 for new installs (saved keys are kept).
+- Files the program unpacks now live in `%LocalAppData%\PokeMMO Tools` and are rewritten at every start.
+- The build pins its tools to exact versions and verifies their checksums.
+
+### Fixed
+- Smoother dragging of the Subway Surfers window, a sharper video and launcher picture.
+- Several timing edge cases in the egg timer after sleep or clock corrections.
+- Hand-edited or invalid settings can no longer break the grid.
+
+## 1.0.0
+First public version: grid overlay, egg timer with atomic clock, honey tree timer.

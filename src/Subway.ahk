@@ -3,12 +3,14 @@
 ;  Click it in the launcher and a small muted gameplay loop plays in the corner
 ;  of the screen: always on top, no title bar. Drag it anywhere, right-click for
 ;  options, click the launcher button again to close it.
-;  The clip is built into the program (assets/subway.mp4). It plays in a bare
+;  The clip is built into the program (assets/subway.mp4). To play your own video
+;  instead, put a file named subway.mp4 next to the program. It plays in a bare
 ;  Windows Media Player control; if that isn't available, in an Edge / Chrome
-;  app window instead.
+;  app window instead. Everything it writes goes under TEMP_PREFIX (a per-user folder).
 ; ============================================================================
 SUBWAY_VIDEO_FILE := TEMP_PREFIX "subway_v2.mp4"      ; bump the number when assets/subway.mp4 changes
 SUBWAY_PAGE_FILE  := TEMP_PREFIX "subway_v2.html"
+SUBWAY_USER_FILE  := A_ScriptDir "\subway.mp4"          ; your own video, next to the exe, wins over the built-in clip
 SUBWAY_SIZE       := [240, 520]       ; at 100% display scaling; the clip is 480x1040, exactly twice that
 SUBWAY_MARGIN     := 12               ; distance from the screen corner
 
@@ -45,19 +47,24 @@ ToggleSubway(*) {
 }
 
 PlaySubway() {
-    try {
-        UnpackSubwayVideo()
-    } catch as err {
-        MsgBox("Couldn't unpack the video:`n" err.Message, "Subway Surfers", "Icon!")
-        return
+    if !FileExist(SUBWAY_USER_FILE) {
+        try {
+            UnpackSubwayVideo()
+        } catch as err {
+            MsgBox("Couldn't unpack the video:`n" err.Message, "Subway Surfers", "Icon!")
+            return
+        }
     }
-    if !FileExist(SUBWAY_VIDEO_FILE) {
-        ShowTip("This copy has no video built in (assets/subway.mp4).", 3500)
+    if !FileExist(SubwayVideoPath()) {
+        ShowTip("No video: put a file named subway.mp4 next to PokemmoTools.exe.", 4500)
         return
     }
     if !PlaySubwayInWindow()
         PlaySubwayInBrowser()
 }
+
+; The video to play: your own subway.mp4 next to the program, else the built-in clip.
+SubwayVideoPath() => FileExist(SUBWAY_USER_FILE) ? SUBWAY_USER_FILE : SUBWAY_VIDEO_FILE
 
 StopSubway(*) {
     global subwayGui, subwayPlayer, subwayBrowser, subwayDrag
@@ -109,7 +116,7 @@ PlaySubwayInWindow() {
         player.settings.setMode("loop", true)
         player.stretchToFit := true               ; fill the window: no black edges
         player.enableContextMenu := false
-        player.URL := SUBWAY_VIDEO_FILE
+        player.URL := SubwayVideoPath()
     } catch {
         g.Destroy()
         return false
@@ -254,19 +261,22 @@ PlaySubwayInBrowser() {
 
 StartSubwayBrowser(exe) {
     global subwayBrowser
-    if !FileExist(SUBWAY_PAGE_FILE) {
-        SplitPath(SUBWAY_VIDEO_FILE, &videoName)
-        html := '<!doctype html><meta charset="utf-8"><title>Subway Surfers</title>'
-              . '<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}'
-              . 'video{display:block;width:100%;height:100%;object-fit:cover}</style>'
-              . '<video src="' videoName '" autoplay muted loop playsinline></video>'
+    ; the page is written again at every start, so a leftover or swapped file is never used
+    html := '<!doctype html><meta charset="utf-8"><title>Subway Surfers</title>'
+          . '<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}'
+          . 'video{display:block;width:100%;height:100%;object-fit:cover}</style>'
+          . '<video src="' FileUrl(SubwayVideoPath()) '" autoplay muted loop playsinline></video>'
+    try {
         f := FileOpen(SUBWAY_PAGE_FILE, "w", "UTF-8-RAW")
         f.Write(html)
         f.Close()
+    } catch {
+        ShowTip("Couldn't write the video page.", 3000)
+        return
     }
     profile := A_AppData "\PokemmoTools\subway"
     try DirCreate(profile)
-    pageUrl := "file:///" StrReplace(StrReplace(SUBWAY_PAGE_FILE, "\", "/"), " ", "%20")
+    pageUrl := FileUrl(SUBWAY_PAGE_FILE)
     args := ' --app="' pageUrl '" --no-first-run --mute-audio --autoplay-policy=no-user-gesture-required'
           . ' --user-data-dir="' profile '"'
     try {
@@ -281,6 +291,14 @@ StartSubwayBrowser(exe) {
     PlaceSubwayBrowser()
     BuildSubwayMenu()
     TrackWindow({Hwnd: subwayBrowser}, "subway")
+}
+
+; "C:\some dir\a#b.mp4" -> "file:///C:/some%20dir/a%23b.mp4"
+FileUrl(path) {
+    path := StrReplace(path, "%", "%25")
+    path := StrReplace(path, "#", "%23")
+    path := StrReplace(path, " ", "%20")
+    return "file:///" StrReplace(path, "\", "/")
 }
 
 ; No title bar if the browser allows it, then the corner of the screen, always on top.

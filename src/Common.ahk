@@ -2,7 +2,7 @@
 ;  Shared code: settings file, look & feel, window helpers, sound playback
 ; ============================================================================
 CONFIG_FILE := PickConfigFile()                 ; one file; every tool only touches its own keys
-TEMP_PREFIX := A_Temp "\pokemmo_tools_"         ; files the program unpacks (sounds, video)
+TEMP_PREFIX := DataDir() "pokemmo_tools_"       ; files the program unpacks (sounds, picture, video)
 MS_PER_MIN  := 60000
 
 ; ---- look (every window uses the same dark theme)
@@ -35,12 +35,48 @@ PickConfigFile() {
         if FileExist(path)
             FileOpen(path, "a").Close()           ; only checks that we may write to it
         else
-            FileAppend("", path, "UTF-16")        ; created as Unicode so any file path survives
+            CreateConfigFile(path)
         return path
     }
     dir := A_AppData "\PokeMMO Tools"
     try DirCreate(dir)
-    return dir "\Settings.ini"
+    path := dir "\Settings.ini"
+    try CreateConfigFile(path)
+    return path
+}
+
+; Creates an empty settings file as Unicode (so any file path survives). The file is written under
+; another name and then moved into place, and an existing file is never replaced, so a second
+; instance starting at the same moment can't leave a half-written or emptied Settings.ini.
+; (Only one instance runs at a time anyway: PokemmoTools.ahk has #SingleInstance Force.)
+CreateConfigFile(path) {
+    if FileExist(path)
+        return
+    tmp := path ".new"
+    FileAppend("", tmp, "UTF-16")
+    try {
+        FileMove(tmp, path)                       ; no overwrite: fails if the file appeared meanwhile
+    } catch {
+        try FileDelete(tmp)
+        if !FileExist(path)
+            throw Error("Couldn't create " path)
+    }
+}
+
+; Folder for the files the program unpacks: %LocalAppData%\PokeMMO Tools\ (private to this Windows user,
+; unlike the shared temp folder). Falls back to the temp folder if that can't be created.
+DataDir() {
+    base := EnvGet("LOCALAPPDATA")
+    if (base != "") {
+        dir := base "\PokeMMO Tools\"
+        try {
+            if !DirExist(dir)
+                DirCreate(dir)
+            if DirExist(dir)
+                return dir
+        }
+    }
+    return A_Temp "\"
 }
 
 ShowTip(text, ms := 2500) {
@@ -59,6 +95,8 @@ MousePos() {
     return [x, y]
 }
 
+; Unpacks a built-in file. An identical file that is already there is left alone (it may be in use);
+; one with a different size or content is replaced, so a changed or tampered copy never survives a start.
 WriteBase64File(b64, path) {
     size := 0
     DllCall("Crypt32\CryptStringToBinaryW", "Str", b64, "UInt", 0, "UInt", 1
@@ -68,11 +106,23 @@ WriteBase64File(b64, path) {
     buf := Buffer(size)
     DllCall("Crypt32\CryptStringToBinaryW", "Str", b64, "UInt", 0, "UInt", 1
           , "Ptr", buf, "UInt*", &size, "Ptr", 0, "Ptr", 0)
+    if (FileExist(path) && FileGetSize(path) = size) {
+        try {
+            old := FileRead(path, "RAW")
+            if (DllCall("ntdll\RtlCompareMemory", "Ptr", old, "Ptr", buf, "UPtr", size, "UPtr") = size)
+                return
+        }
+    }
     tmp := path ".tmp"                            ; write beside it, then move into place,
-    f := FileOpen(tmp, "w")                       ; so a half-written file is never left behind
-    f.RawWrite(buf, size)
-    f.Close()
-    FileMove(tmp, path, true)
+    try {                                         ; so a half-written file is never left behind
+        f := FileOpen(tmp, "w")
+        f.RawWrite(buf, size)
+        f.Close()
+        FileMove(tmp, path, true)
+    } catch as e {
+        try FileDelete(tmp)
+        throw e
+    }
 }
 
 
@@ -210,6 +260,24 @@ ShowWindow(g) {
     g.Restore()
 }
 
+; Flashes the window's taskbar button (and caption) until the window is brought to the front, so an
+; alert is noticed while a game covers the screen. Does nothing for a missing or closed window.
+FlashTaskbar(g) {
+    try {
+        if !IsObject(g)
+            return
+        hwnd := g.Hwnd
+        if (!hwnd || !DllCall("IsWindow", "Ptr", hwnd) || WinActive("ahk_id " hwnd))
+            return
+        size := (A_PtrSize = 8) ? 32 : 20                   ; FLASHWINFO, padded like the C struct
+        fi := Buffer(size, 0)
+        NumPut("UInt", size, fi, 0)                         ; cbSize
+        NumPut("Ptr", hwnd, fi, A_PtrSize)                  ; hwnd
+        NumPut("UInt", 0xF, "UInt", 0, "UInt", 0, fi, A_PtrSize * 2)   ; FLASHW_ALL | FLASHW_TIMERNOFG, count, timeout
+        DllCall("FlashWindowEx", "Ptr", fi)
+    }
+}
+
 AddLabel(g, x, y, w, text, opts := "") {                 ; bold row label
     g.SetFont("s9 bold", "Segoe UI")
     return g.Add("Text", Format("x{} y{} w{} h24 +0x200 c{} {}", x, y, w, UI_LABEL, opts), text)
@@ -290,6 +358,8 @@ SOUND_KINDS := Map("headsUp", "HeadsUpSound", "tick", "TickSound", "hatch", "Hat
 QUIET_TICK_VOLUME := 0.25             ; the per-tick sound plays at this share of the volume
 
 soundFiles := Map()                   ; kind -> file the user picked ("" = built-in sound)
+builtinReady := Map()                 ; kind -> true once this run has unpacked its built-in sound
+lastAlertLenMs := 0                   ; length of the sound PlayAlertSound started last (0 = unknown)
 masterVolume := 100
 soundRows := Map()                    ; kind -> {name, reset}, the rows currently on screen
 volumeRows := []                      ; volume sliders currently on screen
@@ -309,6 +379,8 @@ SetSoundFile(kind, path) {
 
 ; kind: "headsUp" | "tick" | "hatch" | "honey". scale 0..1 makes it quieter.
 PlayAlertSound(kind, scale := 1) {
+    global lastAlertLenMs
+    lastAlertLenMs := 0
     path := soundFiles[kind]
     if (path = "" || !FileExist(path))
         path := BuiltinSoundPath(kind)
@@ -321,8 +393,17 @@ PlayAlertSound(kind, scale := 1) {
         SoundPlay(path)
 }
 
+; Plays the sound now and once more right after it has finished (about 700 ms later for a short sound),
+; without blocking. Every call schedules its own repeat, so overlapping calls can't disturb each other.
+PlayAlertTwice(kind, scale := 1) {
+    PlayAlertSound(kind, scale)
+    gap := Min(4000, Max(700, lastAlertLenMs + 250))        ; a repeat must not cut the first play short
+    SetTimer(() => PlayAlertSound(kind, scale), -gap)
+}
+
 ; MCI lets us set the volume of just this sound. Some devices refuse, so try two.
 PlayFileAtVolume(path, vol, alias) {
+    global lastAlertLenMs
     alias := "pmt_" alias
     mci := "winmm\mciSendStringW"
     for deviceType in ["", "type mpegvideo "] {
@@ -332,21 +413,28 @@ PlayFileAtVolume(path, vol, alias) {
         volumeFailed := DllCall(mci, "Str", "setaudio " alias " volume to " (vol * 10), "Ptr", 0, "UInt", 0, "Ptr", 0)
         if (volumeFailed && vol < 100)
             continue
-        if !DllCall(mci, "Str", "play " alias, "Ptr", 0, "UInt", 0, "Ptr", 0)
+        if !DllCall(mci, "Str", "play " alias, "Ptr", 0, "UInt", 0, "Ptr", 0) {
+            reply := Buffer(64, 0)                    ; remember how long it runs (milliseconds), for PlayAlertTwice
+            if !DllCall(mci, "Str", "status " alias " length", "Ptr", reply, "UInt", 32, "Ptr", 0) {
+                len := StrGet(reply, "UTF-16")
+                lastAlertLenMs := IsInteger(len) ? Integer(len) : 0
+            }
             return true
+        }
     }
     DllCall(mci, "Str", "close " alias, "Ptr", 0, "UInt", 0, "Ptr", 0)
     return false
 }
 
-; The built-in sounds are inside this script; unpack one to the temp folder when first needed.
+; The built-in sounds are inside this script; unpack one to the program's data folder when first needed.
 BuiltinSoundPath(kind) {
     path := TEMP_PREFIX kind "_v1.wav"
     try {
-        if (!FileExist(path) || FileGetSize(path) < 100) {
+        if (!builtinReady.Has(kind) || !FileExist(path)) {    ; once per run (it also replaces a changed copy)
             b64 := (kind = "tick") ? TickWavB64() : (kind = "honey") ? HoneyWavB64()
                  : (kind = "hatch") ? HatchWavB64() : HeadsUpWavB64()
             WriteBase64File(b64, path)
+            builtinReady[kind] := true
         }
     }
     return FileExist(path) ? path : ""

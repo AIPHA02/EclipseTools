@@ -1,15 +1,20 @@
-; ============================================================================
+﻿; ============================================================================
 ;  Honey Tree Timer
 ;  A honey tree respawns its Pokemon exactly 1 hour after you use honey. Press
 ;  Start when you put honey on the first tree of your route; a sound plays
-;  when the hour is over. Uses the atomic clock. The end time is saved, so
-;  closing the window (or the program) does not lose a running timer.
+;  when the hour is over (twice, and the taskbar button flashes). Optionally it warns
+;  a few minutes earlier. Uses the atomic clock. The end time is saved, so closing
+;  the program does not lose a running timer; the window's X only minimizes it.
 ; ============================================================================
 HONEY_MS := 3600000                   ; exactly one hour
 HONEY_W  := 360
+HONEY_WARN_MAX := 30                  ; the early warning can be set up to this many minutes ahead
 
 honeyEnd := 0                         ; atomic UTC ms when the tree is ready (0 = idle)
 honeyAlerted := false                 ; sound already played for this timer?
+honeyWarnMin := 0                     ; [Honey] WarnMinutes: early warning this long before the respawn (0 = off)
+honeyWarned := false                  ; early warning already given for this timer?
+honeyWarnEdit := ""
 honeyLoadPending := true              ; a saved timer is judged only after the clock has synced
 honeyGui := ""
 honeyTime := "", honeyStatus := "", honeyBtnStart := "", honeyBtnClear := ""
@@ -17,12 +22,17 @@ honeyFooter := ""
 honeyShown := ""                      ; what the window currently shows (skips unchanged updates)
 
 InitHoney() {
-    global honeyEnd
+    global honeyEnd, honeyWarnMin
     OnExit(SaveHoneyOnExit)
     e := IniRead(CONFIG_FILE, "Honey", "End", 0)
     honeyEnd := IsNumber(e) ? Number(e) : 0
+    w := IniRead(CONFIG_FILE, "Honey", "WarnMinutes", 0)
+    honeyWarnMin := IsInteger(w) ? Min(HONEY_WARN_MAX, Max(0, Integer(w))) : 0
     SetTimer(HoneyTick, 500)
 }
+
+; True while a timer is counting down (the launcher asks before exiting).
+HoneyTimerRunning() => (honeyEnd > 0 && AtomicNowMs() < honeyEnd)
 
 SaveHoneyOnExit(*) {
     SaveHoney()
@@ -42,23 +52,25 @@ SaveHoney() {
 ;  Timer
 ; ============================================================================
 HoneyStart(*) {
-    global honeyEnd, honeyAlerted
+    global honeyEnd, honeyAlerted, honeyWarned
     honeyEnd := Round(AtomicNowMs() + HONEY_MS)
     honeyAlerted := false
+    honeyWarned := false
     SaveHoney()
     HoneyRefresh()
 }
 
 HoneyClear(*) {
-    global honeyEnd, honeyAlerted
+    global honeyEnd, honeyAlerted, honeyWarned
     honeyEnd := 0
     honeyAlerted := false
+    honeyWarned := false
     SaveHoney()
     HoneyRefresh()
 }
 
 HoneyTick() {
-    global honeyLoadPending, honeyAlerted
+    global honeyLoadPending, honeyAlerted, honeyWarned
     nowA := AtomicNowMs()
     if honeyLoadPending {
         if (clockLastOkTick = 0 && (clockState = "none" || clockState = "syncing")) {
@@ -67,20 +79,51 @@ HoneyTick() {
         }
         honeyLoadPending := false
         honeyAlerted := (honeyEnd > 0 && honeyEnd <= nowA)   ; ended while the program was closed: no replay
+        honeyWarned := (honeyEnd > 0 && honeyEnd - nowA <= honeyWarnMin * MS_PER_MIN)   ; ...nor a past warning
     }
     if (honeyEnd > 0 && !honeyAlerted && honeyEnd <= nowA) {
         honeyAlerted := true
-        PlayAlertSound("honey")
+        honeyWarned := true
+        PlayAlertTwice("honey")
+        FlashTaskbar(honeyGui)
         ShowTip("Honey tree is ready!", 6000)
+    } else if (honeyWarnMin > 0 && honeyEnd > nowA && !honeyWarned
+               && honeyEnd - nowA <= honeyWarnMin * MS_PER_MIN) {
+        honeyWarned := true                 ; once per run
+        PlayAlertSound("honey")
+        FlashTaskbar(honeyGui)
+        ShowTip("Honey tree respawns in " Ceil((honeyEnd - nowA) / MS_PER_MIN) " min.", 5000)
     }
     HoneyRefresh(nowA)
+}
+
+; The "Warn" field: whole minutes, clamped to 0..HONEY_WARN_MAX. An empty field counts as 0 while typing.
+OnHoneyWarnEdit(ctrl, *) {
+    global honeyWarnMin, honeyWarned
+    t := Trim(ctrl.Text)
+    n := IsInteger(t) ? Integer(t) : 0
+    honeyWarnMin := Min(HONEY_WARN_MAX, Max(0, n))
+    if (t != "" && IsInteger(t) && n > HONEY_WARN_MAX)
+        ctrl.Text := honeyWarnMin               ; show the clamped value right away
+    ; a warning point that is already behind us must not fire the moment the number is typed
+    honeyWarned := (honeyEnd > 0 && honeyEnd - AtomicNowMs() <= honeyWarnMin * MS_PER_MIN)
+    SetTimer(SaveHoneyWarn, -300)               ; wait until typing stops
+}
+
+SaveHoneyWarn() {
+    try IniWrite(honeyWarnMin, CONFIG_FILE, "Honey", "WarnMinutes")
+}
+
+OnHoneyWarnLeave(ctrl, *) {                     ; leaving the field: show the value that is really used
+    if (ctrl.Text != honeyWarnMin)
+        ctrl.Text := honeyWarnMin
 }
 
 ; ============================================================================
 ;  Window
 ; ============================================================================
 OpenHoneyGUI(*) {
-    global honeyGui, honeyShown, honeyTime, honeyStatus, honeyBtnStart, honeyBtnClear, honeyFooter
+    global honeyGui, honeyShown, honeyTime, honeyStatus, honeyBtnStart, honeyBtnClear, honeyFooter, honeyWarnEdit
 
     if IsObject(honeyGui)
         return ShowWindow(honeyGui)
@@ -99,6 +142,12 @@ OpenHoneyGUI(*) {
     y := 188
     AddSeparator(g, y, 20, 320)
     y += 16
+    AddLabel(g, 20, y, 70, "Warn")
+    honeyWarnEdit := AddEdit(g, 94, y, 56, honeyWarnMin, "Number Center Limit2")
+    honeyWarnEdit.OnEvent("Change", OnHoneyWarnEdit)
+    honeyWarnEdit.OnEvent("LoseFocus", OnHoneyWarnLeave)
+    AddHint(g, 158, y, 182, "minutes before the respawn · 0 = off")
+    y += 32
     AddVolumeRow(g, y)
     y += 32
     AddSoundRow(g, "honey", "Alert", y)
@@ -113,16 +162,13 @@ OpenHoneyGUI(*) {
     HoneyRefresh()
 }
 
-; Closing the window keeps a running timer alive in the background.
-CloseHoneyGUI(*) {
-    global honeyGui
-    g := honeyGui
-    honeyGui := ""
-    DropSoundRows("honey")
-    UntrackWindow(g)
-    g.Destroy()
+; The X only minimizes the window (the timer, its alert and the taskbar flash keep working);
+; the launcher button brings it back. Returning 1 stops AutoHotkey from destroying the window.
+CloseHoneyGUI(g, *) {
+    try WinMinimize("ahk_id " g.Hwnd)
     if (honeyEnd > 0 && !honeyAlerted)
-        ShowTip("Honey timer keeps running in the background.", 3000)
+        ShowTip("Honey timer keeps running.", 3000)
+    return 1
 }
 
 HoneyRefresh(nowA := 0) {

@@ -2,9 +2,9 @@
 """Build the launcher picture (assets/background.jpg, 960x1280).
 
 Layout, top to bottom: a hero card with the author's pencil drawing (assets/drawing.png),
-four flat rows with a vector icon and a chevron, and a quiet footer for the PiP toggle.
-The labels are NOT in the picture: src/Launcher.ahk puts real Text controls on the rows,
-so they use the same font as the other windows.
+four flat rows with a vector icon and a chevron, and a quiet footer for the version and the
+pin toggle. The labels and their one-line descriptions are NOT in the picture: src/Launcher.ahk
+puts real Text controls on the rows, so they use the same font as the other windows.
 
 The row geometry below must match LAUNCHER_LAYOUT and the LAUNCHER_* fractions in
 src/Launcher.ahk (every number there is the number here divided by 960 or 1280).
@@ -34,11 +34,11 @@ CHEVRON = "6E6E6E"
 
 # --- geometry (8 px grid) ---
 MARGIN = 40
-HERO = (MARGIN, MARGIN, W - 2 * MARGIN, 560)          # x, y, w, h
+HERO = (MARGIN, MARGIN, W - 2 * MARGIN, 496)          # x, y, w, h
 HERO_RADIUS = 20
-CROP = (0, 120, 720, 578)                             # left, top, right, bottom in drawing.png (880:560)
-ROW_X, ROW_W, ROW_H = MARGIN, W - 2 * MARGIN, 128
-ROW_TOPS = [632, 776, 920, 1064]                      # Grid, Egg, Honey, Subway (gap 16)
+CROP = (0, 140, 720, 546)                             # left, top, right, bottom in drawing.png (880:496)
+ROW_X, ROW_W, ROW_H = MARGIN, W - 2 * MARGIN, 144    # two lines of text per row: label and description
+ROW_TOPS = [568, 728, 888, 1048]                      # Grid, Egg, Honey, Subway (pitch 160, gap 16)
 ROW_RADIUS = 16
 ICON_BOX = 56
 ICON_X = ROW_X + 48                                   # left edge of the icon box

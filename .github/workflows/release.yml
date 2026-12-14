@@ -1,18 +1,21 @@
 # Builds PokemmoTools.exe on GitHub's servers, so nobody has to install AutoHotkey.
 #
 #   Release:    create a release with a new tag on GitHub (v1.2.3 or 1.2.3), or push such a tag.
-#               The exe is attached to the release.
+#               The exe, its SHA-256 checksum and a build attestation are attached.
 #   Test build: every push to main publishes the exe to the "Test build" pre-release
-#               (https://github.com/AIPHA02/ScraggyTools/releases/tag/nightly), which is
-#               replaced on each push and never counts as the latest release.
+#               (releases/tag/nightly). It is replaced on each push and never counts as the latest release.
 #   Manual run: Actions tab -> "Build exe" -> Run workflow. The exe is attached to the run (Artifacts).
+#
+# Supply chain: AutoHotkey and Ahk2Exe are pinned to exact versions and verified against a SHA-256,
+# every third-party action is pinned to a commit. Only the publish job can write to releases.
+# Signing: see SIGNING.md. If the secrets described there exist, the exe is signed automatically.
 name: Build exe
 
 on:
   push:
     branches: [main]
     tags: ["v*", "[0-9]*"]
-    paths-ignore: ["README.md", "LICENSE", ".gitignore", ".gitattributes"]
+    paths-ignore: ["*.md", "LICENSE", ".gitignore", ".gitattributes", ".github/ISSUE_TEMPLATE/**", ".github/pull_request_template.md"]
   workflow_dispatch:
 
 concurrency:
@@ -20,25 +23,63 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write                     # needed to attach the exe to a release
+  contents: read
+
+env:
+  AHK_VERSION: "2.0.34"
+  AHK_SHA256: "a7e5459aff855adb13a82243921c3d19ac773f2b531ce0bcb0eeacd82e20ee41"
+  AHK2EXE_TAG: "Ahk2Exe1.1.37.02a2"
+  AHK2EXE_SHA256: "c29b8c3a5124850d79fc9e66e2ca79677c377d7f31631ad3022ba159c5d9e3be"
 
 jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write          # build attestation (proof that GitHub built this exe from this commit)
+      attestations: write
+    env:
+      HAS_SIGNING_CERT: ${{ secrets.SIGN_PFX_BASE64 != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
 
-      - name: Get AutoHotkey v2 and the Ahk2Exe compiler
+      - name: Work out the version
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ref = "${{ github.ref }}"
+          if ($ref -like "refs/tags/*") {
+            $display = "${{ github.ref_name }}".TrimStart("v")
+          } else {
+            $display = "dev-" + "${{ github.sha }}".Substring(0, 7)
+          }
+          if ($display -match '^\d+\.\d+\.\d+$') { $numeric = "$display.0" } else { $numeric = "0.0.0.${{ github.run_number }}" }
+          Write-Host "Version: $display ($numeric)"
+          # the placeholders live in src/Version.ahk and PokemmoTools.ahk
+          function Set-Placeholder($file, $pattern, $value) {
+            $text = Get-Content $file -Raw
+            if ($text -notmatch $pattern) { throw "Placeholder $pattern not found in $file" }
+            $text = [regex]::Replace($text, $pattern, { param($m) $m.Groups[1].Value + $value }, 1)
+            [IO.File]::WriteAllText((Resolve-Path $file), $text, (New-Object Text.UTF8Encoding($true)))
+          }
+          Set-Placeholder "src\Version.ahk"     '(?m)^(APP_VERSION\s*:=\s*")[^"]*'                       $display
+          Set-Placeholder "PokemmoTools.ahk"    '(?m)^(;@Ahk2Exe-SetVersion\s+)\S+'                      $numeric
+          Set-Placeholder "PokemmoTools.ahk"    '(?m)^(;@Ahk2Exe-SetProductVersion\s+)\S+'               $display
+          "VERSION=$display" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      - name: Get AutoHotkey v2 and the Ahk2Exe compiler (pinned, checksum verified)
+        shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path build-tools, downloads | Out-Null
-          gh release download --repo AutoHotkey/AutoHotkey --pattern "AutoHotkey_2*.zip" --dir downloads --clobber
-          Get-ChildItem downloads\AutoHotkey_2*.zip | ForEach-Object { Expand-Archive $_.FullName -DestinationPath build-tools -Force }
-          gh release download --repo AutoHotkey/Ahk2Exe --pattern "Ahk2Exe*.zip" --dir downloads --clobber
-          Get-ChildItem downloads\Ahk2Exe*.zip | ForEach-Object { Expand-Archive $_.FullName -DestinationPath build-tools -Force }
+          function Get-Verified($url, $sha, $out) {
+            Invoke-WebRequest -Uri $url -OutFile $out
+            $got = (Get-FileHash $out -Algorithm SHA256).Hash.ToLower()
+            if ($got -ne $sha) { throw "Checksum mismatch for $url`n expected $sha`n got      $got" }
+          }
+          Get-Verified "https://github.com/AutoHotkey/AutoHotkey/releases/download/v$env:AHK_VERSION/AutoHotkey_$env:AHK_VERSION.zip" $env:AHK_SHA256 "downloads\ahk.zip"
+          Get-Verified "https://github.com/AutoHotkey/Ahk2Exe/releases/download/$env:AHK2EXE_TAG/$env:AHK2EXE_TAG.zip" $env:AHK2EXE_SHA256 "downloads\ahk2exe.zip"
+          Expand-Archive downloads\ahk.zip -DestinationPath build-tools -Force
+          Expand-Archive downloads\ahk2exe.zip -DestinationPath build-tools -Force
           Get-ChildItem build-tools | Select-Object Name, Length
 
       - name: Compile
@@ -64,33 +105,78 @@ jobs:
           Write-Host "PokemmoTools.exe: $size bytes"
           if ($size -lt 1MB) { throw "The exe is too small ($size bytes)" }
 
-      - name: Attach to the release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: dist/PokemmoTools.exe
-          generate_release_notes: true
-
-      - name: Publish the test build
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+      # Only runs when a code-signing certificate is stored as a repository secret (see SIGNING.md).
+      - name: Sign the exe (optional)
+        if: env.HAS_SIGNING_CERT == 'true'
         shell: pwsh
         env:
-          GH_TOKEN: ${{ github.token }}
+          SIGN_PFX_BASE64: ${{ secrets.SIGN_PFX_BASE64 }}
+          SIGN_PFX_PASSWORD: ${{ secrets.SIGN_PFX_PASSWORD }}
         run: |
-          $notes = "Automatic test build of the latest code on main (commit ${{ github.sha }}). Replaced on every push. For a stable download use the newest numbered release."
-          git tag -f nightly
-          git push -f origin nightly
-          gh release view nightly --repo "${{ github.repository }}" *> $null
-          if ($LASTEXITCODE -eq 0) {
-            gh release upload nightly dist\PokemmoTools.exe --clobber --repo "${{ github.repository }}"
-            gh release edit nightly --prerelease --title "Test build (latest main)" --notes "$notes" --repo "${{ github.repository }}"
-          } else {
-            gh release create nightly dist\PokemmoTools.exe --prerelease --title "Test build (latest main)" --notes "$notes" --repo "${{ github.repository }}"
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Recurse -Filter signtool.exe |
+            Where-Object { $_.FullName -match "\\x64\\" } | Sort-Object FullName | Select-Object -Last 1
+          if (-not $signtool) { throw "signtool.exe was not found" }
+          $pfx = Join-Path $env:RUNNER_TEMP "signing.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SIGN_PFX_BASE64))
+          try {
+            & $signtool.FullName sign /fd SHA256 /f $pfx /p $env:SIGN_PFX_PASSWORD /tr http://timestamp.digicert.com /td SHA256 /d "PokeMMO Tools" dist\PokemmoTools.exe
+            if ($LASTEXITCODE -ne 0) { throw "signtool failed ($LASTEXITCODE)" }
+            & $signtool.FullName verify /pa dist\PokemmoTools.exe
+            if ($LASTEXITCODE -ne 0) { throw "the signature did not verify" }
+          } finally {
+            Remove-Item $pfx -Force -ErrorAction SilentlyContinue
           }
 
-      - name: Keep the exe from a manual run
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        uses: actions/upload-artifact@v4
+      - name: Checksum
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash dist\PokemmoTools.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  PokemmoTools.exe" | Out-File -Encoding ascii dist\SHA256SUMS.txt
+          Get-Content dist\SHA256SUMS.txt
+
+      - name: Attest where the exe came from
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be   # v2
+        with:
+          subject-path: dist/PokemmoTools.exe
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         with:
           name: PokemmoTools
-          path: dist/PokemmoTools.exe
+          path: |
+            dist/PokemmoTools.exe
+            dist/SHA256SUMS.txt
+          retention-days: 30
+
+  publish:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write           # the only job allowed to create releases
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093   # v4
+        with:
+          name: PokemmoTools
+          path: dist
+
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65   # v2
+        with:
+          files: |
+            dist/PokemmoTools.exe
+            dist/SHA256SUMS.txt
+          generate_release_notes: true
+
+      - name: Replace the test build
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          notes="Automatic test build of the latest code on main (commit $SHA). It is replaced on every push. For a stable download use the newest numbered release."
+          gh release delete nightly --cleanup-tag --yes --repo "$REPO" || true
+          gh release create nightly dist/PokemmoTools.exe dist/SHA256SUMS.txt --prerelease --target "$SHA" \
+            --title "Test build (latest main)" --notes "$notes" --repo "$REPO"

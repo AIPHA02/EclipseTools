@@ -1,16 +1,41 @@
-; ============================================================================
+﻿; ============================================================================
 ;  Grid Overlay
 ;  Draws a click-through 10x6 grid over the PokeMMO PC box so clicking Pokemon
-;  is easier, plus a highlight frame (e.g. around the Breed button). It only
-;  draws on top of the screen; it never touches the game.
+;  is easier, plus a frame around the Breed box. It only draws on top of the
+;  screen; it never touches the game.
+;
+;  Profiles: a profile is a name plus two rectangles (the grid and the Breed box,
+;  each X Y W H and a color). Players keep one profile per monitor / UI scale and
+;  can share them as a single line of text (a share code).
+;
+;  Settings.ini layout
+;    [General]            ToggleKey=F9
+;    [Grid]               ActiveProfile=<profile name>
+;    [GridProfile <n>]    Name, GridX, GridY, GridW, GridH, GridColor,
+;                         BreedX, BreedY, BreedW, BreedH, BreedColor
+;  (the old sections [1440] and [1080] are read once, to create the first two profiles)
+;
+;  Share code format (one line, no spaces, version 1):
+;    PMTGRID1:<name>|<gx>,<gy>,<gw>,<gh>,<gcolor>|<bx>,<by>,<bw>,<bh>,<bcolor>|<check>
+;      name   the profile name with every space written as "_". Letters, digits,
+;             space and  . @ ( ) × -  only, 1 to 32 characters (no "_" or "|").
+;      x,y    whole numbers, -100000..100000 (screen pixels; negative = left/above the main screen)
+;      w,h    whole numbers, 1..100000
+;      color  6 hex digits RRGGBB, not 000000 (black is the see-through color)
+;      check  4 hex digits: start with 0, then for every character c of the text before
+;             the last "|" (the whole line from "PMTGRID1:" on, colors in capitals,
+;             numbers without leading zeros): sum = (sum * 31 + codepoint(c)) mod 65521
+;  A pasted code is only ever parsed as text and checked; nothing in it is run.
 ; ============================================================================
-GRID_TITLE := "Grid Overlay"
-GRID_W     := 560
+GRID_TITLE       := "Grid Overlay"
+GRID_W           := 560
+GRID_DEFAULT_KEY := "F9"              ; for new installs; a key you saved yourself stays
+GRID_CODE_PREFIX := "PMTGRID1:"
+GRID_NAME_MAX    := 32
 
-GRID_MODES  := ["1440", "1080"]       ; resolution profiles (one INI section each)
 GRID_FIELDS := ["GridX", "GridY", "GridW", "GridH"
-              , "HighlightX", "HighlightY", "HighlightW", "HighlightH"
-              , "GridColor", "HighlightColor"]
+              , "BreedX", "BreedY", "BreedW", "BreedH"
+              , "GridColor", "BreedColor"]
 
 GRID_COLS         := 10
 GRID_ROWS         := 6
@@ -20,86 +45,229 @@ HIGHLIGHT_LINE_PX := 4
 GRID_COLX := [104, 164, 224, 284, 344]     ; settings window columns: X, Y, W, H, Color (52 wide, 8 apart; Color 72)
 GRID_MAX_PX := 100000                       ; sanity limit for any coordinate or size
 
-GRID_DEFAULTS := Map(
-    "1440", Map(
-        "Name", "2560×1440 @ 1.75 UI Scaling",
-        "GridX", 907, "GridY", 542, "GridW", 1103, "GridH", 546,
-        "HighlightX", 1591, "HighlightY", 888, "HighlightW", 277, "HighlightH", 99,
-        "GridColor", "00FFFF", "HighlightColor", "FF33CC"),
-    "1080", Map(
-        "Name", "1920×1080 @ 1.5 UI Scaling",
-        "GridX", 646, "GridY", 382, "GridW", 936, "GridH", 472,
-        "HighlightX", 1230, "HighlightY", 680, "HighlightW", 236, "HighlightH", 86,
-        "GridColor", "00FFFF", "HighlightColor", "FF33CC"))
+; The two profiles every install starts with (also the template for "New").
+GRID_DEFAULT_PROFILES := [
+    Map("Name", "2560×1440 @ 1.75 UI Scaling"
+      , "GridX", 907, "GridY", 542, "GridW", 1103, "GridH", 546
+      , "BreedX", 1591, "BreedY", 888, "BreedW", 277, "BreedH", 99
+      , "GridColor", "00FFFF", "BreedColor", "FF33CC"),
+    Map("Name", "1920×1080 @ 1.5 UI Scaling"
+      , "GridX", 646, "GridY", 382, "GridW", 936, "GridH", 472
+      , "BreedX", 1230, "BreedY", 680, "BreedW", 236, "BreedH", 86
+      , "GridColor", "00FFFF", "BreedColor", "FF33CC")]
 
-gridConfigs := Map()                  ; mode -> Map of GRID_FIELDS (+ Name)
-gridEdits := Map()                    ; settings window edit controls
-gridToggleKey := "Up"
+gridProfiles := []                    ; array of Maps: "Id", "Name" and every GRID_FIELDS entry
+gridActive := 0                       ; index in gridProfiles of the profile that is in use
+gridEdits := Map()                    ; settings window edit controls: "toggle" and the GRID_FIELDS
+gridToggleKey := GRID_DEFAULT_KEY
 gridGui := ""                         ; settings window
+gridProfileDdl := ""                  ; its profile dropdown
 gridOverlay := ""                     ; the overlay window, while one exists
 gridVisible := false
-gridMode := ""
 gridPicking := false                  ; an area is being picked right now
 
 ; ============================================================================
-;  Settings: [General] ToggleKey and one section per resolution
+;  Settings
 ; ============================================================================
 LoadGridSettings() {
-    global gridToggleKey
-    gridToggleKey := IniRead(CONFIG_FILE, "General", "ToggleKey", "Up")
+    global gridToggleKey, gridProfiles, gridActive
+    gridToggleKey := Trim(IniRead(CONFIG_FILE, "General", "ToggleKey", GRID_DEFAULT_KEY))
     if (gridToggleKey = "")
-        gridToggleKey := "Up"
+        gridToggleKey := GRID_DEFAULT_KEY
 
-    for mode in GRID_MODES {
-        cfg := Map("Name", GRID_DEFAULTS[mode]["Name"])
-        for field in GRID_FIELDS {
-            def := GRID_DEFAULTS[mode][field]
-            val := Trim(IniRead(CONFIG_FILE, mode, field, def))
-            if IsColorField(field) {
-                val := StrUpper(LTrim(val, "#"))
-                cfg[field] := (IsHexColor(val) && val != "000000") ? val : def
-            } else {
-                ok := IsNumber(val) && Abs(val) <= GRID_MAX_PX
-                if (ok && RegExMatch(field, "[WH]$") && Round(val) < 1)
-                    ok := false                       ; a grid or frame needs a size
-                cfg[field] := ok ? Round(val) : def
-            }
+    gridProfiles := []
+    for id in GridProfileIds() {
+        p := LoadGridProfile(id)
+        p["Name"] := UniqueGridName(p["Name"], gridProfiles)
+        gridProfiles.Push(p)
+    }
+    if (gridProfiles.Length = 0)
+        MigrateGridProfiles()
+
+    gridActive := 1
+    wanted := IniRead(CONFIG_FILE, "Grid", "ActiveProfile", "")
+    for i, p in gridProfiles {
+        if (p["Name"] = wanted) {
+            gridActive := i
+            break
         }
-        gridConfigs[mode] := cfg
     }
 }
 
-SaveGridSettings() {
+; The numbers of every "[GridProfile <n>]" section, in order.
+GridProfileIds() {
+    ids := []
+    try sections := IniRead(CONFIG_FILE)
+    catch
+        return ids
+    Loop Parse, sections, "`n", "`r" {
+        if RegExMatch(A_LoopField, "^GridProfile (\d{1,6})$", &m)
+            ids.Push(Integer(m[1]))
+    }
+    Loop ids.Length - 1 {                     ; a few numbers: insertion sort
+        i := A_Index + 1
+        v := ids[i]
+        j := i - 1
+        while (j >= 1 && ids[j] > v) {
+            ids[j + 1] := ids[j]
+            j -= 1
+        }
+        ids[j + 1] := v
+    }
+    return ids
+}
+
+LoadGridProfile(id) {
+    section := "GridProfile " id
+    def := GRID_DEFAULT_PROFILES[1]
+    name := Trim(IniRead(CONFIG_FILE, section, "Name", ""))
+    p := Map("Id", id, "Name", IsValidGridName(name) ? name : "Profile " id)
+    for field in GRID_FIELDS
+        p[field] := ReadGridValue(section, field, field, def[field])
+    return p
+}
+
+SaveGridProfile(p) {
+    section := "GridProfile " p["Id"]
     try {
-        IniWrite(gridToggleKey, CONFIG_FILE, "General", "ToggleKey")
-        for mode in GRID_MODES
-            for field in GRID_FIELDS
-                IniWrite(gridConfigs[mode][field], CONFIG_FILE, mode, field)
+        IniWrite(p["Name"], CONFIG_FILE, section, "Name")
+        for field in GRID_FIELDS
+            IniWrite(p[field], CONFIG_FILE, section, field)
     } catch {
         ShowTip("Couldn't write " CONFIG_FILE, 4000)
     }
 }
 
+; First start after the update: turn the old [1440] / [1080] sections into the first two profiles.
+MigrateGridProfiles() {
+    for i, def in GRID_DEFAULT_PROFILES {
+        oldSection := (i = 1) ? "1440" : "1080"
+        p := Map("Id", i, "Name", def["Name"])
+        for field in GRID_FIELDS
+            p[field] := ReadGridValue(oldSection, StrReplace(field, "Breed", "Highlight"), field, def[field])
+        gridProfiles.Push(p)
+        SaveGridProfile(p)
+    }
+}
+
+; One value from the ini, checked; a bad or missing value gives `def`.
+ReadGridValue(section, key, field, def) {
+    val := Trim(IniRead(CONFIG_FILE, section, key, def))
+    if IsColorField(field) {
+        val := StrUpper(LTrim(val, "#"))
+        return (IsHexColor(val) && val != "000000") ? val : def
+    }
+    ok := IsNumber(val) && Abs(val) <= GRID_MAX_PX
+    if (ok && RegExMatch(field, "[WH]$") && Round(val) < 1)
+        ok := false                               ; a grid or frame needs a size
+    return ok ? Round(val) : def
+}
+
 IsColorField(field) => InStr(field, "Color") > 0
 IsHexColor(s) => RegExMatch(s, "i)^[0-9A-F]{6}$")
+IsValidGridName(name) => (name = Trim(name) && RegExMatch(name, "^[\p{L}\p{N} .@()×-]{1,32}$"))
+
+; `name`, or "name (2)", "name (3)" ... if a profile (other than gridProfiles[skip]) already has it.
+UniqueGridName(name, list, skip := 0) {
+    base := SubStr(name, 1, GRID_NAME_MAX - 6)       ; room for " (999)"
+    candidate := name
+    n := 1
+    Loop {
+        taken := false
+        for i, p in list {
+            if (i != skip && p["Name"] = candidate) {
+                taken := true
+                break
+            }
+        }
+        if !taken
+            return candidate
+        n += 1
+        candidate := base " (" n ")"
+    }
+}
+
+NextGridId() {
+    top := 0
+    for p in gridProfiles
+        top := Max(top, p["Id"])
+    return top + 1
+}
+
+; ============================================================================
+;  Share codes
+; ============================================================================
+GridShareBody(p) {
+    return GRID_CODE_PREFIX StrReplace(p["Name"], " ", "_")
+        . "|" p["GridX"] "," p["GridY"] "," p["GridW"] "," p["GridH"] "," p["GridColor"]
+        . "|" p["BreedX"] "," p["BreedY"] "," p["BreedW"] "," p["BreedH"] "," p["BreedColor"]
+}
+
+GridShareCode(p) {
+    body := GridShareBody(p)
+    return body "|" Format("{:04X}", GridCodeChecksum(body))
+}
+
+GridCodeChecksum(text) {
+    sum := 0
+    Loop Parse, text
+        sum := Mod(sum * 31 + Ord(A_LoopField), 65521)
+    return sum
+}
+
+; Reads a share code out of `text` (anything around it is ignored). Returns "" and sets
+; `profile` when it is valid, otherwise a message that says what is wrong.
+ParseGridShareCode(text, &profile) {
+    profile := ""
+    pattern := "i)PMTGRID1:([^\s|]{1,64})\|(-?\d+,-?\d+,\d+,\d+,[0-9A-F]{6})\|(-?\d+,-?\d+,\d+,\d+,[0-9A-F]{6})\|([0-9A-F]{4})"
+    if !RegExMatch(text, pattern, &m)
+        return "The clipboard doesn't hold a PMTGRID1 share code."
+    name := StrReplace(m[1], "_", " ")
+    if !IsValidGridName(name)
+        return "The profile name in the code isn't allowed (letters, digits, spaces and . @ ( ) × - only, up to " GRID_NAME_MAX " characters)."
+    p := Map("Name", name)
+    for i, part in [m[2], m[3]] {
+        prefix := (i = 1) ? "Grid" : "Breed"
+        v := StrSplit(part, ",")
+        for k, axis in ["X", "Y", "W", "H"] {
+            if (StrLen(v[k]) > 7)
+                return "A number in the code is too long."
+            n := Integer(v[k])
+            if (Abs(n) > GRID_MAX_PX)
+                return "A number in the code is out of range."
+            if (k > 2 && n < 1)
+                return "A width or height in the code is zero."
+            p[prefix axis] := n
+        }
+        col := StrUpper(v[5])
+        if (col = "000000")
+            return "A color in the code is pure black, which is see-through."
+        p[prefix "Color"] := col
+    }
+    if (Integer("0x" m[4]) != GridCodeChecksum(GridShareBody(p)))
+        return "The checksum doesn't match: the code was changed or damaged while copying. Copy it again."
+    profile := p
+    return ""
+}
 
 ; ============================================================================
 ;  The overlay
 ; ============================================================================
-StartGridOverlay(mode, *) {
-    global gridOverlay, gridVisible, gridMode, gridToggleKey
+StartGridOverlay(*) {
+    global gridOverlay, gridVisible, gridToggleKey
 
+    if (gridActive < 1 || gridActive > gridProfiles.Length)
+        return
     prev := gridOverlay                   ; replaced only once the new one is up: no flicker on re-launch
-    gridMode := mode
-    cfg := gridConfigs[mode]
+    cfg := gridProfiles[gridActive]
     t := GRID_LINE_PX
 
     ; The window is just big enough for the grid and the frame (clipped to the screens),
     ; not the whole desktop: less for Windows to composite, and nothing invisible on top of the game.
-    left   := Min(cfg["GridX"], cfg["HighlightX"])
-    top    := Min(cfg["GridY"], cfg["HighlightY"])
-    right  := Max(cfg["GridX"] + cfg["GridW"] + t, cfg["HighlightX"] + cfg["HighlightW"])
-    bottom := Max(cfg["GridY"] + cfg["GridH"] + t, cfg["HighlightY"] + cfg["HighlightH"])
+    left   := Min(cfg["GridX"], cfg["BreedX"])
+    top    := Min(cfg["GridY"], cfg["BreedY"])
+    right  := Max(cfg["GridX"] + cfg["GridW"] + t, cfg["BreedX"] + cfg["BreedW"])
+    bottom := Max(cfg["GridY"] + cfg["GridH"] + t, cfg["BreedY"] + cfg["BreedH"])
     vx := SysGet(SM_XVIRTUALSCREEN)
     vy := SysGet(SM_YVIRTUALSCREEN)
     left   := Max(left, vx)
@@ -124,9 +292,9 @@ StartGridOverlay(mode, *) {
     Loop GRID_ROWS + 1
         AddBar(ov, x0, y0 + Round((A_Index - 1) * h / GRID_ROWS), w + t, t, color)
 
-    AddFrame(ov, cfg["HighlightX"] - left, cfg["HighlightY"] - top
-               , cfg["HighlightW"], cfg["HighlightH"]
-               , HIGHLIGHT_LINE_PX, cfg["HighlightColor"])
+    AddFrame(ov, cfg["BreedX"] - left, cfg["BreedY"] - top
+               , cfg["BreedW"], cfg["BreedH"]
+               , HIGHLIGHT_LINE_PX, cfg["BreedColor"])
 
     ov.Show(Format("x{} y{} w{} h{} NoActivate", left, top, Max(right - left, 1), Max(bottom - top, 1)))
 
@@ -137,7 +305,7 @@ StartGridOverlay(mode, *) {
 
     ; the toggle key is only grabbed while an overlay exists
     if !SetGridHotkey(gridToggleKey) {
-        gridToggleKey := "Up"
+        gridToggleKey := GRID_DEFAULT_KEY
         SetGridHotkey(gridToggleKey)
     }
     ShowTip(cfg["Name"] "`n[" gridToggleKey "] shows / hides the grid")
@@ -173,7 +341,7 @@ SetGridHotkey(key) => BindHotkey("grid", key, ToggleGridOverlay)
 ;  Settings window
 ; ============================================================================
 OpenGridGUI(*) {
-    global gridGui
+    global gridGui, gridProfileDdl
 
     if IsObject(gridGui)
         return ShowWindow(gridGui)
@@ -186,42 +354,58 @@ OpenGridGUI(*) {
     y := 16
     AddLabel(g, 20, y, 80, "Toggle key")
     gridEdits["toggle"] := AddEdit(g, GRID_COLX[1], y, 90, gridToggleKey)
-    AddHint(g, 204, y, 200, "e.g. F1, ^t, #g")
+    AddHint(g, 204, y, 248, "e.g. F9, ^t, #g.  ~F9 passes the key to the game.")
     AddPiPToggle(g, "grid", GRID_W - 20, y + 2)
     y += 40
     AddSeparator(g, y, 20, GRID_W - 40)
 
-    ; --- column labels, then one block per resolution
+    ; --- profiles: dropdown, actions, sharing
+    y += 8
+    AddLabel(g, 20, y, 80, "Profile")
+    g.SetFont("s9 norm", "Segoe UI")
+    gridProfileDdl := g.Add("DropDownList", Format("x{} y{} w{} Choose{}", GRID_COLX[1], y, GRID_W - 20 - GRID_COLX[1], Max(gridActive, 1)), ProfileNames())
+    gridProfileDdl.OnEvent("Change", OnGridProfileChange)
+    DarkControl(gridProfileDdl, "DarkMode_CFD")
+    y += 32
+    AddButton(g, 20, y, 124, 24, "New", NewGridProfile)
+    AddButton(g, 152, y, 124, 24, "Duplicate", DuplicateGridProfile)
+    AddButton(g, 284, y, 124, 24, "Rename", RenameGridProfile)
+    AddButton(g, 416, y, 124, 24, "Delete", DeleteGridProfile)
+    y += 32
+    AddButton(g, 20, y, 256, 24, "Copy share code", CopyGridCode)
+    AddButton(g, 284, y, 256, 24, "Paste share code", PasteGridCode)
+    y += 40
+    AddSeparator(g, y, 20, GRID_W - 40)
+
+    ; --- the selected profile: column labels, then the Grid and Breed box rows
     y += 8
     for i, head in ["X", "Y", "W", "H", "Color"]
         AddHint(g, GRID_COLX[i] + 3, y, 60, head)
     y += 32
-    for i, mode in GRID_MODES {
-        y := AddGridModeBlock(g, mode, y)
-        if (i < GRID_MODES.Length) {
-            y += 8
-            AddSeparator(g, y, 20, GRID_W - 40)
-            y += 16
-        }
-    }
+    AddGridFieldRow(g, "Grid", "Grid", y)
+    AddGridFieldRow(g, "Breed box", "Breed", y + 32)
+    y += 72
+    AddSeparator(g, y, 20, GRID_W - 40)
 
     ; --- bottom buttons
-    y += 8
-    AddSeparator(g, y, 20, GRID_W - 40)
     y += 16
-    AddButton(g, 20, y, 168, 32, "Save", SaveGridFromGui, "s10 bold")
-    AddButton(g, 196, y, 168, 32, "Reset defaults", ResetGridDefaults, "s10 bold")
+    AddButton(g, 20, y, 168, 32, "Launch", LaunchGrid, "s10 bold")
+    AddButton(g, 196, y, 168, 32, "Save", SaveGridFromGui, "s10 bold")
     AddButton(g, 372, y, 168, 32, "Close", CloseGridGUI, "s10 bold")
+    y += 40
+    AddHint(g, 20, y, GRID_W - 40, "Needs borderless or windowed mode. Exclusive fullscreen hides the overlay.")
 
-    ShowRemembered(g, "grid", "w" GRID_W " h" (y + 32 + 16))
+    LoadGridEditor()
+    ShowRemembered(g, "grid", "w" GRID_W " h" (y + 24 + 16))
 }
 
 ; Closing the window ends the tool, unless a grid is on screen: then the grid
 ; stays (toggle key + tray icon).
 CloseGridGUI(*) {
-    global gridGui
+    global gridGui, gridProfileDdl
     g := gridGui
     gridGui := ""
+    gridProfileDdl := ""
     if IsObject(g) {
         UntrackWindow(g)
         g.Destroy()
@@ -230,28 +414,160 @@ CloseGridGUI(*) {
         ShowTip("The grid stays on. [" gridToggleKey "] shows / hides it.", 3500)
 }
 
-; Resolution name + Launch button, then a "Grid" row and a "Breed box" row. Returns the next free y.
-AddGridModeBlock(g, mode, y) {
-    g.SetFont("s10 bold", "Segoe UI")
-    g.Add("Text", "x20 y" y " w400 h24 +0x200 c" ACCENT, gridConfigs[mode]["Name"])
-    AddButton(g, 432, y, 108, 24, "Launch", StartGridOverlay.Bind(mode))
-    AddGridFieldRow(g, mode, "Grid", "Grid", y + 32)
-    AddGridFieldRow(g, mode, "Breed box", "Highlight", y + 64)
-    return y + 96
+ProfileNames() {
+    names := []
+    for p in gridProfiles
+        names.Push(p["Name"])
+    return names
 }
 
 ; One row:  label  [X] [Y] [W] [H] [Color]  [Pick area]
-AddGridFieldRow(g, mode, label, prefix, y) {
+AddGridFieldRow(g, label, prefix, y) {
     AddLabel(g, 20, y, 80, label)
     for i, axis in ["X", "Y", "W", "H"]
-        gridEdits[mode "." prefix axis] := AddEdit(g, GRID_COLX[i], y, 52, gridConfigs[mode][prefix axis])
-    gridEdits[mode "." prefix "Color"] := AddEdit(g, GRID_COLX[5], y, 70, gridConfigs[mode][prefix "Color"])
-    AddButton(g, 432, y, 108, 24, "Pick area", CaptureGridArea.Bind(mode, prefix))
+        gridEdits[prefix axis] := AddEdit(g, GRID_COLX[i], y, 52, "")
+    gridEdits[prefix "Color"] := AddEdit(g, GRID_COLX[5], y, 70, "")
+    AddButton(g, 432, y, 108, 24, "Pick area", CaptureGridArea.Bind(prefix))
+}
+
+; Shows the active profile in the X / Y / W / H / Color fields.
+LoadGridEditor() {
+    if (gridActive < 1 || gridActive > gridProfiles.Length)
+        return
+    p := gridProfiles[gridActive]
+    for field in GRID_FIELDS
+        gridEdits[field].Value := p[field]
+}
+
+RefreshGridList() {
+    if !IsObject(gridProfileDdl)
+        return
+    gridProfileDdl.Delete()                   ; no argument: remove every entry
+    gridProfileDdl.Add(ProfileNames())
+    gridProfileDdl.Choose(gridActive)
+}
+
+; Makes profile number `idx` the active one: editor, saved choice, and the overlay if it is up.
+SelectGridProfile(idx) {
+    global gridActive
+    gridActive := idx
+    try IniWrite(gridProfiles[idx]["Name"], CONFIG_FILE, "Grid", "ActiveProfile")
+    RefreshGridList()
+    LoadGridEditor()
+    if IsObject(gridOverlay)
+        StartGridOverlay()
+}
+
+OnGridProfileChange(ctrl, *) {
+    idx := ctrl.Value
+    if (idx < 1 || idx = gridActive)
+        return
+    SelectGridProfile(idx)                    ; typed but unsaved numbers of the old profile are dropped
+}
+
+NewGridProfile(*) {
+    if !ApplyGridEditor(false, false)             ; keep what is typed before the editor reloads
+        return
+    def := GRID_DEFAULT_PROFILES[1]
+    p := Map("Id", NextGridId(), "Name", UniqueGridName("New profile", gridProfiles))
+    for field in GRID_FIELDS
+        p[field] := def[field]
+    gridProfiles.Push(p)
+    SaveGridProfile(p)
+    SelectGridProfile(gridProfiles.Length)
+    ShowTip("New profile: set the numbers (Pick area) and press Save.", 3500)
+}
+
+DuplicateGridProfile(*) {
+    if !ApplyGridEditor(false, false)             ; keep what is typed before the editor reloads
+        return
+    if (gridActive < 1)
+        return
+    src := gridProfiles[gridActive]
+    p := src.Clone()
+    p["Id"] := NextGridId()
+    p["Name"] := UniqueGridName(src["Name"], gridProfiles)      ; the name is taken by the original: "name (2)"
+    gridProfiles.Push(p)
+    SaveGridProfile(p)
+    SelectGridProfile(gridProfiles.Length)
+}
+
+RenameGridProfile(*) {
+    try gridGui.Opt("+OwnDialogs")                ; keep dialogs in front of a pinned window
+    if !ApplyGridEditor(false, false)             ; keep what is typed before the editor reloads
+        return
+    if (gridActive < 1)
+        return
+    p := gridProfiles[gridActive]
+    ib := InputBox("New name for this profile:", GRID_TITLE, "w340 h130", p["Name"])
+    if (ib.Result != "OK")
+        return
+    name := Trim(ib.Value)
+    if !IsValidGridName(name) {
+        MsgBox("The name can use letters, digits, spaces and . @ ( ) × - only, up to " GRID_NAME_MAX " characters.", GRID_TITLE, "Icon!")
+        return
+    }
+    p["Name"] := UniqueGridName(name, gridProfiles, gridActive)
+    SaveGridProfile(p)
+    SelectGridProfile(gridActive)
+}
+
+DeleteGridProfile(*) {
+    try gridGui.Opt("+OwnDialogs")                ; keep dialogs in front of a pinned window
+    if (gridProfiles.Length < 2) {
+        MsgBox("You need at least one profile, so this one can't be deleted.", GRID_TITLE, "Icon!")
+        return
+    }
+    p := gridProfiles[gridActive]
+    if (MsgBox("Delete the profile '" p["Name"] "'?", GRID_TITLE, "YesNo Icon?") != "Yes")
+        return
+    try IniDelete(CONFIG_FILE, "GridProfile " p["Id"])
+    gridProfiles.RemoveAt(gridActive)
+    SelectGridProfile(Min(gridActive, gridProfiles.Length))
+}
+
+CopyGridCode(*) {
+    if !ApplyGridEditor(false, false)             ; share what the fields show, not older saved numbers
+        return
+    try {
+        A_Clipboard := GridShareCode(gridProfiles[gridActive])
+    } catch {
+        ShowTip("Could not use the clipboard. Another program may be holding it, try again.", 3500)
+        return
+    }
+    ShowTip("Share code copied. Paste it into a post or a message.", 3000)
+}
+
+PasteGridCode(*) {
+    try gridGui.Opt("+OwnDialogs")                ; keep dialogs in front of a pinned window
+    if !ApplyGridEditor(false, false)             ; keep what is typed before the editor reloads
+        return
+    try clip := A_Clipboard
+    catch {
+        ShowTip("Could not read the clipboard. Another program may be holding it, try again.", 3500)
+        return
+    }
+    err := ParseGridShareCode(SubStr(clip, 1, 2000), &p)
+    if (err != "") {
+        MsgBox(err, GRID_TITLE, "Icon!")
+        return
+    }
+    question := Format("Add this profile?`n`n{}`n`nGrid:  X {}  Y {}  {} × {}`nBreed box:  X {}  Y {}  {} × {}"
+        , p["Name"], p["GridX"], p["GridY"], p["GridW"], p["GridH"]
+        , p["BreedX"], p["BreedY"], p["BreedW"], p["BreedH"])
+    if (MsgBox(question, GRID_TITLE, "YesNo Icon?") != "Yes")
+        return
+    p["Id"] := NextGridId()
+    p["Name"] := UniqueGridName(p["Name"], gridProfiles)
+    gridProfiles.Push(p)
+    SaveGridProfile(p)
+    SelectGridProfile(gridProfiles.Length)
+    ShowTip("Profile added: " p["Name"], 3000)
 }
 
 ; Two Space presses (top-left, bottom-right) fill in X/Y/W/H.
 ; Space is swallowed while picking, so it doesn't reach the game. Esc cancels.
-CaptureGridArea(mode, prefix, *) {
+CaptureGridArea(prefix, *) {
     global gridPicking
     if gridPicking
         return
@@ -298,10 +614,10 @@ CaptureGridArea(mode, prefix, *) {
         ShowTip("Both corners were on the same line. Try again.", 3000)
         return
     }
-    gridEdits[mode "." prefix "X"].Value := Min(a[1], b[1])
-    gridEdits[mode "." prefix "Y"].Value := Min(a[2], b[2])
-    gridEdits[mode "." prefix "W"].Value := aw
-    gridEdits[mode "." prefix "H"].Value := ah
+    gridEdits[prefix "X"].Value := Min(a[1], b[1])
+    gridEdits[prefix "Y"].Value := Min(a[2], b[2])
+    gridEdits[prefix "W"].Value := aw
+    gridEdits[prefix "H"].Value := ah
     ShowTip("Area set: " aw " × " ah "   (press Save to apply)", 3000)
 }
 
@@ -311,68 +627,86 @@ LockPoint(state, *) {
 }
 
 SaveGridFromGui(*) {
-    global gridToggleKey
+    ApplyGridEditor(true, true)
+}
 
-    ; validate everything first, so a typo can't leave half-saved settings
-    scratch := Map()
-    for mode in GRID_MODES {
-        cfg := gridConfigs[mode].Clone()
-        for field in GRID_FIELDS {
-            raw := Trim(gridEdits[mode "." field].Value)
-            if IsColorField(field) {
-                raw := LTrim(raw, "#")
-                if !IsHexColor(raw)
-                    return GridBadInput(mode, field, "needs a 6-digit hex color, e.g. 00FFFF")
-                if (raw = "000000")
-                    return GridBadInput(mode, field, "pure black is see-through. Use 010101 for near-black.")
-                cfg[field] := StrUpper(raw)
-            } else {
-                if (StrLen(raw) > 7 || !IsInteger(raw))
-                    return GridBadInput(mode, field, "needs a whole number")
-                n := Integer(raw)
-                if (Abs(n) > GRID_MAX_PX)
-                    return GridBadInput(mode, field, "is too large (limit " GRID_MAX_PX ")")
-                if (RegExMatch(field, "[WH]$") && n < 1)
-                    return GridBadInput(mode, field, "must be at least 1")
-                cfg[field] := n
+; Launch = save what the fields show, then show the grid.
+LaunchGrid(*) {
+    if ApplyGridEditor(false, false)
+        StartGridOverlay()
+}
+
+; Checks everything in the window first, so a typo can't leave half-saved settings, then
+; saves the toggle key and the active profile. Returns true when it was saved.
+ApplyGridEditor(announce, refresh) {
+    try gridGui.Opt("+OwnDialogs")                ; keep dialogs in front of a pinned window
+    global gridToggleKey
+    if (gridActive < 1 || gridActive > gridProfiles.Length)
+        return false
+
+    cfg := gridProfiles[gridActive].Clone()
+    for field in GRID_FIELDS {
+        raw := Trim(gridEdits[field].Value)
+        if IsColorField(field) {
+            raw := LTrim(raw, "#")
+            if !IsHexColor(raw) {
+                GridBadInput(cfg, field, "needs a 6-digit hex color, e.g. 00FFFF")
+                return false
             }
+            if (raw = "000000") {
+                GridBadInput(cfg, field, "pure black is see-through. Use 010101 for near-black.")
+                return false
+            }
+            cfg[field] := StrUpper(raw)
+        } else {
+            if (StrLen(raw) > 7 || !IsInteger(raw)) {
+                GridBadInput(cfg, field, "needs a whole number")
+                return false
+            }
+            n := Integer(raw)
+            if (Abs(n) > GRID_MAX_PX) {
+                GridBadInput(cfg, field, "is too large (limit " GRID_MAX_PX ")")
+                return false
+            }
+            if (RegExMatch(field, "[WH]$") && n < 1) {
+                GridBadInput(cfg, field, "must be at least 1")
+                return false
+            }
+            cfg[field] := n
         }
-        scratch[mode] := cfg
     }
 
     newKey := Trim(gridEdits["toggle"].Value)
     if (newKey = "")
         newKey := gridToggleKey
     if !IsHotkeyAvailable("grid", newKey, ToggleGridOverlay) {
-        MsgBox("'" newKey "' can't be used: it's not a valid hotkey, or it is already taken.`nExamples: Up, F1, ^t, #g", GRID_TITLE, "Icon!")
+        MsgBox("'" newKey "' can't be used: it's not a valid hotkey, or it is already taken.`nExamples: F9, ^t, #g", GRID_TITLE, "Icon!")
         gridEdits["toggle"].Value := gridToggleKey
-        return
+        return false
     }
 
     gridToggleKey := newKey
-    for mode, cfg in scratch
-        gridConfigs[mode] := cfg
-    SaveGridSettings()
-
-    if IsObject(gridOverlay) {                 ; apply right away
-        SetGridHotkey(gridToggleKey)
-        StartGridOverlay(gridMode)
+    gridProfiles[gridActive] := cfg
+    SaveGridProfile(cfg)
+    try {
+        IniWrite(gridToggleKey, CONFIG_FILE, "General", "ToggleKey")
+        IniWrite(cfg["Name"], CONFIG_FILE, "Grid", "ActiveProfile")
     }
-    ShowTip("Saved", 1500)
+
+    if (refresh && IsObject(gridOverlay)) {       ; apply right away
+        SetGridHotkey(gridToggleKey)
+        StartGridOverlay()
+    }
+    if announce
+        ShowTip("Saved", 1500)
+    return true
 }
 
-; "1440p / Breed box X needs a whole number" - and the offending field gets the focus.
-GridBadInput(mode, field, msg) {
-    name := RegExReplace(field, "^Highlight", "Breed box ")
-    name := RegExReplace(name, "^Grid", "Grid ")
-    MsgBox(mode "p / " name " " msg, GRID_TITLE, "Icon!")
-    try gridEdits[mode "." field].Focus()
-}
-
-ResetGridDefaults(*) {
-    gridEdits["toggle"].Value := "Up"
-    for mode in GRID_MODES
-        for field in GRID_FIELDS
-            gridEdits[mode "." field].Value := GRID_DEFAULTS[mode][field]
-    ShowTip("Defaults restored: press Save to apply", 2000)
+; "Name / Breed box X needs a whole number" - and the offending field gets the focus.
+GridBadInput(cfg, field, msg) {
+    try gridGui.Opt("+OwnDialogs")                ; keep dialogs in front of a pinned window
+    label := RegExReplace(field, "^Breed", "Breed box ")
+    label := RegExReplace(label, "^Grid", "Grid ")
+    MsgBox(cfg["Name"] " / " label " " msg, GRID_TITLE, "Icon!")
+    try gridEdits[field].Focus()
 }

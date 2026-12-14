@@ -1,7 +1,7 @@
 ﻿; ============================================================================
 ;  Launcher
 ;  The main window: one button per tool. Each tool opens in its own window,
-;  which can be minimized and has its own PiP (always on top) toggle.
+;  which can be minimized and has its own "Pin on top" toggle.
 ; ============================================================================
 APP_TITLE   := "PokeMMO Tools"
 LAUNCHER_BG := TEMP_PREFIX "background.jpg"
@@ -14,11 +14,16 @@ LAUNCHER_ROW_X  := 0.041667            ; the rows span 40..920 of 960
 LAUNCHER_ROW_W  := 0.916667
 LAUNCHER_LABEL_X := 0.183333           ; where the text starts, right of the icon (176 of 960)
 LAUNCHER_LABEL_W := 0.708333           ; ...and ends before the chevron (856 of 960)
-LAUNCHER_PIP_RIGHT := 0.041667         ; footer margin on the right
-LAUNCHER_PIP_Y := 0.9656               ; vertical centre of the footer line (1236 of 1280)
-; name, top and height of each row (632, 776, 920, 1064 and 128 of 1280)
-LAUNCHER_LAYOUT := [["Grid", 0.49375, 0.1], ["Egg", 0.60625, 0.1]
-                  , ["Honey", 0.71875, 0.1], ["Subway", 0.83125, 0.1]]
+LAUNCHER_PIP_RIGHT := 0.041667         ; footer margin on the right (and on the left for the version)
+LAUNCHER_PIP_Y := 0.96875              ; vertical centre of the footer line (1240 of 1280)
+; name, top and height of each row (568, 728, 888, 1048 and 144 of 1280)
+LAUNCHER_LAYOUT := [["Grid", 0.44375, 0.1125], ["Egg", 0.56875, 0.1125]
+                  , ["Honey", 0.69375, 0.1125], ["Subway", 0.81875, 0.1125]]
+LAUNCHER_LABEL_H := 22                 ; the label (s11) and the description (s8) are stacked, centred in the row
+LAUNCHER_DESC_H  := 18                 ; (window units, like the other control sizes)
+SUBWAY_DESC_IDLE := "Gameplay clip in a small window"
+SUBWAY_DESC_ON   := "Playing - click to stop"
+subwayRowOn := false                   ; what the Subway row currently shows
 
 launcher := ""
 gdipToken := 0          ; GDI+ session, used to scale the background sharply
@@ -42,36 +47,77 @@ BuildLauncher() {
         InitBackground()
     }
 
-    AddLauncherRow(launcher, "Grid", "Grid Overlay", OpenGridGUI)
-    AddLauncherRow(launcher, "Egg", "Egg Timer", OpenEggGUI)
-    AddLauncherRow(launcher, "Honey", "Honey Tree Timer", OpenHoneyGUI)
-    AddLauncherRow(launcher, "Subway", "Subway Surfers", ToggleSubway)
+    AddLauncherRow(launcher, "Grid", "Grid Overlay", "Click-through grid for the PC box", OpenGridGUI)
+    AddLauncherRow(launcher, "Egg", "Egg Timer", "Hatch alert synced to the server tick", OpenEggGUI)
+    AddLauncherRow(launcher, "Honey", "Honey Tree Timer", "One-hour respawn timer", OpenHoneyGUI)
+    AddLauncherRow(launcher, "Subway", "Subway Surfers", SUBWAY_DESC_IDLE, ToggleSubway)
+
+    ; footer: the version on the left, the pin toggle on the right
+    launcher.SetFont("s8", "Segoe UI")
+    launcher.Add("Text", "x0 y0 w140 h20 Left +0x200 BackgroundTrans c" UI_MUTED " vTxtVer", VersionText())
     AddPiPToggle(launcher, "launcher", 340, 430, true)
 
     launcher.OnEvent("Size", ResizeLauncher)
-    launcher.OnEvent("Close", (*) => ExitApp())
+    launcher.OnEvent("Close", LauncherClose)
     ShowRemembered(launcher, "launcher", "w340 h453")
     RefineBackground()
+    SetTimer(RefreshSubwayRow, 1000)          ; the clip can also be closed from its own right-click menu
 
     OnMessage(0x0214, OnLauncherSizing)       ; keep the launcher at its 3:4 shape
 }
 
-; One row: an empty click area over the whole row (the picture draws the icon and chevron)
-; and the label on top of it. Both open the tool, so a click anywhere in the row counts.
-AddLauncherRow(g, name, text, handler) {
+; One row: an empty click area over the whole row (the picture draws the icon and chevron),
+; the label and a muted one-line description on top of it. All three open the tool, so a click
+; anywhere in the row counts.
+AddLauncherRow(g, name, text, desc, handler) {
     g.Add("Text", "x0 y0 w10 h10 BackgroundTrans v" name "Hit").OnEvent("Click", handler)
     g.SetFont("s11", "Segoe UI Semibold")
     g.Add("Text", "x0 y0 w10 h10 Left +0x200 BackgroundTrans c" UI_TEXT " v" name, text).OnEvent("Click", handler)
+    g.SetFont("s8", "Segoe UI")
+    g.Add("Text", "x0 y0 w10 h10 Left +0x200 BackgroundTrans c" UI_MUTED " v" name "Desc", desc).OnEvent("Click", handler)
+}
+
+; "v1.2.3" for a release, "dev" or "dev-abc1234" for a test build.
+VersionText() => RegExMatch(APP_VERSION, "^\d") ? "v" APP_VERSION : APP_VERSION
+
+; The Subway row says when the clip is playing.
+RefreshSubwayRow() {
+    global subwayRowOn
+    if !IsObject(launcher)
+        return
+    on := IsSubwayOpen() ? true : false
+    if (on = subwayRowOn)
+        return
+    subwayRowOn := on
+    ctl := launcher["SubwayDesc"]
+    ctl.SetFont("s8 norm c" (on ? ACCENT : UI_MUTED), "Segoe UI")
+    ctl.Text := on ? SUBWAY_DESC_ON : SUBWAY_DESC_IDLE
+    WinRedraw(launcher.Hwnd)                  ; the text sits on the picture: draw the old text away
+}
+
+; Closing the launcher quits the whole program, so ask first while a timer is counting.
+LauncherClose(*) {
+    running := false
+    try running := EggTimerRunning() || HoneyTimerRunning()
+    if (running && MsgBox("A timer is still running. Exit anyway?", APP_TITLE, "YesNo Icon? Default2") != "Yes")
+        return true                           ; keep the window open
+    ExitApp()
 }
 
 ResizeLauncher(g, minMax, w, h) {
     if (minMax = -1)
         return
-    g["TxtPiP"].Move(w - Round(w * LAUNCHER_PIP_RIGHT) - 84, Round(h * LAUNCHER_PIP_Y) - 10, 84, 20)
+    footerY := Round(h * LAUNCHER_PIP_Y) - 10
+    g["TxtPiP"].Move(w - Round(w * LAUNCHER_PIP_RIGHT) - 84, footerY, 84, 20)
+    g["TxtVer"].Move(Round(w * LAUNCHER_ROW_X), footerY, 140, 20)
+    blockH := LAUNCHER_LABEL_H + LAUNCHER_DESC_H
+    labelX := Round(w * LAUNCHER_LABEL_X), labelW := Round(w * LAUNCHER_LABEL_W)
     for item in LAUNCHER_LAYOUT {
         top := Round(h * item[2]), rowH := Round(h * item[3])
+        textTop := top + Round((rowH - blockH) / 2)              ; label and description, centred as a block
         g[item[1] "Hit"].Move(Round(w * LAUNCHER_ROW_X), top, Round(w * LAUNCHER_ROW_W), rowH)
-        g[item[1]].Move(Round(w * LAUNCHER_LABEL_X), top, Round(w * LAUNCHER_LABEL_W), rowH)   ; full row height: text is centred
+        g[item[1]].Move(labelX, textTop, labelW, LAUNCHER_LABEL_H)
+        g[item[1] "Desc"].Move(labelX, textTop + LAUNCHER_LABEL_H, labelW, LAUNCHER_DESC_H)
     }
     DrawBackground(w, h, 6)                   ; quick while dragging, sharp once it settles
     SetTimer(RefineBackground, -150)

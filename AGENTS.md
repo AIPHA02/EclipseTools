@@ -70,6 +70,8 @@ AutoHotkey can't run on Linux, so most checking is careful reading plus these to
 - Settings read from `Settings.ini` are validated (numbers clamped, bad values replaced).
 - New hotkeys go through `BindHotkey` / `IsHotkeyAvailable` and can be left empty.
 - No new code path sends input to the game window. No blocking `Sleep` in timers.
+- Window commands (`WinExist`, `WinGet*`, `SendMessage`, ...) with `"ahk_id " hwnd` don't find hidden windows
+  (DetectHiddenWindows is off). For a window that may not be shown yet, use `DllCall` with the handle.
 - Window layouts: no overlapping controls, everything inside the window width (320 px content, x 20..340).
 - User-facing text is short, plain English, and consistent with the README.
 

@@ -39,7 +39,7 @@ The program can't be run where it's written, so every check that catches mistake
 
 ## Phase 3: Grid Overlay
 
-- ~~**Fit the grid by dragging.**~~ Dropped: it showed an error in testing, and **Pick area** already does the job.
+- [ ] **P1 M: Fit the grid by dragging.** *(built, in testing: "Fit on screen" in the Grid window)*
 - [ ] **P2 S: Built-in profiles** for common resolutions (1920×1080, 2560×1440 at common UI scalings),
       collected from users' share codes.
 - [ ] **P2 S: Line thickness and opacity** settings. *(built, in testing; Reset button included)*

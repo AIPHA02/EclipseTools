@@ -33,7 +33,7 @@ Every tool opens in its own window. Each window can be minimized and has a **Pin
 
 1. Download `PokemmoTools.exe` from the [latest release](../../releases/latest) and run it from its own folder.
 2. **Egg Timer:** press **Hatched now** the moment an egg hatches (this sets your server's tick second), then **Restart cycle** when your eggs start.
-3. **Grid Overlay:** pick the grid area once, press **Launch**, and toggle the grid with `F9`.
+3. **Grid Overlay:** press **Fit on screen** and drag the grid onto the PC box once, then toggle it with `F9`.
 
 ## Download
 
@@ -55,11 +55,12 @@ Every push to `main` also updates a **Test build** pre-release with the newest c
 ## How to use
 
 ### Grid Overlay
-1. Press **Pick area** next to *Grid*, hover the top-left corner of the box and press `Space`, then the bottom-right corner and press `Space` again (`Esc` cancels). Do the same for *Breed box*.
+1. Press **Fit on screen** and drag the grid onto the PC box: drag inside a box to move it, drag its edges or corners to resize it. Do the same with the Breed frame. `Enter` or **Done** saves, `Esc` or **Cancel** puts everything back. While you drag, clicks don't reach the game; afterwards the grid is click-through again.
+   Or press **Pick area** next to *Grid*, hover the top-left corner of the box and press `Space`, then the bottom-right corner and press `Space` again (`Esc` cancels). Do the same for *Breed box*.
 2. Press **Launch**. **Save** keeps your numbers.
 3. The toggle key (default `F9`) shows and hides the grid. It is not passed to the game; start a key with `~` if the game should still receive it.
 4. It needs PokeMMO in windowed or borderless mode. Exclusive fullscreen hides the overlay.
-5. Any monitor works, also one left of or above the main screen (negative X / Y). If a profile from another monitor layout is on no screen, **Launch** tells you; use **Pick area** to place it again. If your monitors use different display scaling (for example 100 % and 150 %), the grid can be slightly off on one of them; the same scaling on every monitor avoids that.
+5. Any monitor works, also one left of or above the main screen (negative X / Y). **Fit on screen** covers every screen; a profile from another monitor layout that is on no screen starts on the main monitor. If your monitors use different display scaling (for example 100 % and 150 %), the grid can be slightly off on one of them; the same scaling on every monitor avoids that.
 
 **Profiles:** the *Profile* list holds one layout per screen resolution or UI scale. Use **New**, **Duplicate**, **Rename** and **Delete** to manage them. Two profiles (2560×1440 and 1920×1080) are included, and your settings from older versions are converted automatically.
 

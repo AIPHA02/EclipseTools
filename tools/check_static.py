@@ -111,7 +111,7 @@ ComCall ComObjQuery ComValue CoordMode DetectHiddenWindows DirExist Error FileDe
 GetKeyState IniDelete InputBox KeyWait MonitorGet MonitorGetCount MonitorGetPrimary ProcessGetName Random Send
 SendMessage StrGet StrTitle TraySetIcon WinGetClass WinGetList WinGetMinMax WinGetTitle WinMinimize
 Critical WinSetTransparent WinGetProcessName ProcessExist A_Clipboard ClipWait IsAlpha IsDigit IsXDigit
-StrCompare VerCompare FormatTime DateAdd FileGetTime FileExist SetWorkingDir""".split())
+StrCompare VerCompare FormatTime DateAdd FileGetTime FileExist SetWorkingDir String WinActivate""".split())
 unknown_bad = sorted(n for n in undef if n not in AHK_KNOWN)
 if unknown_bad:
     new_flags.append("calls to functions that exist nowhere: " + ", ".join(unknown_bad))

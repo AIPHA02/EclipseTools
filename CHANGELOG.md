@@ -2,6 +2,10 @@
 
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+### Added
+- Media Controls: play/pause, next and previous track for Spotify, YouTube in a browser and other players, plus the Windows volume and mute. Optional global hotkeys that also work inside the game.
+
 ## [1.0.0] - 2026-12-14
 ### Added
 - Grid profiles: save as many grid layouts as you like and share them with a copy-and-paste code.

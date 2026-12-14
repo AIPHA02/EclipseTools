@@ -23,6 +23,7 @@ The pink frame marks the Breed button, so you can breed without hunting for it.
 | **Grid Overlay** | Draws a click-through 10×6 grid over the PC box, plus a frame for the Breed button, so you always click the right Pokémon. Save several layouts as **profiles** and share them with a copy-and-paste code. |
 | **Egg Timer** | Plays a sound a few seconds before an egg hatches, so you can stop breeding and refill your incubators. The time comes from an atomic clock (NTP), not from your PC clock. |
 | **Honey Tree Timer** | One 1-hour timer for your honey route, with a sound (and an optional early warning) when the trees have respawned. |
+| **Media Controls** | Play, pause and skip songs in Spotify, YouTube or any other player, and change the Windows volume, without leaving the game. Set your own hotkeys if you like. |
 
 Every tool opens in its own window. Each window can be minimized and has a **Pin on top** toggle. The timers flash their taskbar button and repeat their sound when it is time. A small extra, **Subway Surfers**, plays a muted gameplay loop in the corner of the screen.
 
@@ -75,6 +76,9 @@ Every push to `main` also updates a **Test build** pre-release with the newest c
 
 ### Honey Tree Timer
 Press **Start** when you use honey on the first tree of your route. The timer runs for exactly one hour and survives closing the program. **Warn** sets an early warning in minutes before the respawn (0 turns it off). Closing the window keeps the timer running.
+
+### Media Controls
+Controls whatever Windows is playing: Spotify, YouTube in your browser and other players. **Previous**, **Play / pause** and **Next** work like the media keys on a keyboard, so the player doesn't need to be in front. The volume buttons and slider change the Windows volume (the same as your keyboard's volume keys). While Spotify plays, the window shows the song. Under **Hotkeys** you can set your own keys for every button, for example `^!Space` for Ctrl+Alt+Space. They work everywhere, also inside the game, as long as the program runs. Leave a field empty for no hotkey.
 
 ### Sounds
 Every sound can be replaced with your own `.wav` or `.mp3` (**Pick**), tested (**Test**) or reset to the built-in one. The volume slider only changes these sounds, never the Windows volume.

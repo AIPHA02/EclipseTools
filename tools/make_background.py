@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Build the launcher picture (assets/background.jpg, 960x1280).
+"""Build the launcher picture (assets/background.jpg, 960x1440).
 
 Layout, top to bottom: a hero card with the author's pencil drawing (assets/drawing.png),
-four flat rows with a vector icon and a chevron, and a quiet footer for the version and the
+five flat rows with a vector icon and a chevron, and a quiet footer for the version and the
 pin toggle. The labels and their one-line descriptions are NOT in the picture: src/Launcher.ahk
 puts real Text controls on the rows, so they use the same font as the other windows.
 
 The row geometry below must match LAUNCHER_LAYOUT and the LAUNCHER_* fractions in
-src/Launcher.ahk (every number there is the number here divided by 960 or 1280).
+src/Launcher.ahk (every number there is the number here divided by 960 or 1440).
 
 Needs:  pip install opencv-python-headless cairocffi numpy pillow
 Usage:  python tools/make_background.py     then   python tools/embed_assets.py
@@ -23,7 +23,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "assets" / "drawing.png"
 OUT = ROOT / "assets" / "background.jpg"
-W, H = 960, 1280                          # 3:4, like the launcher window
+W, H = 960, 1440                          # 2:3, like the launcher window
 
 # --- palette (the UI_* colours in src/Common.ahk, plus one accent) ---
 BG = "181818"
@@ -38,7 +38,7 @@ HERO = (MARGIN, MARGIN, W - 2 * MARGIN, 496)          # x, y, w, h
 HERO_RADIUS = 20
 CROP = (0, 140, 720, 546)                             # left, top, right, bottom in drawing.png (880:496)
 ROW_X, ROW_W, ROW_H = MARGIN, W - 2 * MARGIN, 144    # two lines of text per row: label and description
-ROW_TOPS = [568, 728, 888, 1048]                      # Grid, Egg, Honey, Subway (pitch 160, gap 16)
+ROW_TOPS = [568, 728, 888, 1048, 1208]                # Grid, Egg, Honey, Media, Subway (pitch 160, gap 16)
 ROW_RADIUS = 16
 ICON_BOX = 56
 ICON_X = ROW_X + 48                                   # left edge of the icon box
@@ -147,7 +147,26 @@ def icon_train(c):
         c.stroke()
 
 
-ICONS = [icon_grid, icon_egg, icon_honey, icon_train]
+def icon_music(c):
+    for x in (13, 39):                                   # two note heads, tilted
+        c.save()
+        c.translate(x, 43)
+        c.rotate(-0.35)
+        c.scale(1, 0.75)
+        c.arc(0, 0, 7.5, 0, 2 * math.pi)
+        c.restore()
+        c.fill()
+    c.move_to(19.5, 42)                                  # stems and the beam
+    c.line_to(19.5, 10)
+    c.line_to(45.5, 4)
+    c.line_to(45.5, 36)
+    c.stroke()
+    c.move_to(19.5, 18)
+    c.line_to(45.5, 12)
+    c.stroke()
+
+
+ICONS = [icon_grid, icon_egg, icon_honey, icon_music, icon_train]
 
 
 # ------------------------------------------------------------------------ main

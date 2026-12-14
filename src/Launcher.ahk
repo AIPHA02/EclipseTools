@@ -6,19 +6,19 @@
 APP_TITLE   := "PokeMMO Tools"
 LAUNCHER_BG := TEMP_PREFIX "background.jpg"
 
-; The window is 3:4 and the picture (assets/background.jpg, 960x1280) draws one row per tool.
+; The window is 2:3 and the picture (assets/background.jpg, 960x1440) draws one row per tool.
 ; These numbers are fractions of the window and must match tools/make_background.py
-; (its pixel values divided by 960 wide / 1280 high).
-LAUNCHER_ASPECT := 0.75                ; client width / height
+; (its pixel values divided by 960 wide / 1440 high).
+LAUNCHER_ASPECT := 0.666667               ; client width / height
 LAUNCHER_ROW_X  := 0.041667            ; the rows span 40..920 of 960
 LAUNCHER_ROW_W  := 0.916667
 LAUNCHER_LABEL_X := 0.183333           ; where the text starts, right of the icon (176 of 960)
 LAUNCHER_LABEL_W := 0.708333           ; ...and ends before the chevron (856 of 960)
 LAUNCHER_PIP_RIGHT := 0.041667         ; footer margin on the right (and on the left for the version)
-LAUNCHER_PIP_Y := 0.96875              ; vertical centre of the footer line (1240 of 1280)
-; name, top and height of each row (568, 728, 888, 1048 and 144 of 1280)
-LAUNCHER_LAYOUT := [["Grid", 0.44375, 0.1125], ["Egg", 0.56875, 0.1125]
-                  , ["Honey", 0.69375, 0.1125], ["Subway", 0.81875, 0.1125]]
+LAUNCHER_PIP_Y := 0.972222             ; vertical centre of the footer line (1400 of 1440)
+; name, top and height of each row (568, 728, 888, 1048, 1208 and 144 of 1440)
+LAUNCHER_LAYOUT := [["Grid", 0.394444, 0.1], ["Egg", 0.505556, 0.1], ["Honey", 0.616667, 0.1]
+                  , ["Media", 0.727778, 0.1], ["Subway", 0.838889, 0.1]]
 LAUNCHER_LABEL_H := 22                 ; the label (s11) and the description (s8) are stacked, centred in the row
 LAUNCHER_DESC_H  := 18                 ; (window units, like the other control sizes)
 SUBWAY_DESC_IDLE := "Gameplay clip in a small window"
@@ -35,7 +35,7 @@ ShowLauncher(*) => ShowWindow(launcher)
 BuildLauncher() {
     global launcher
 
-    launcher := Gui("+Resize -MaximizeBox +MinSize255x340", APP_TITLE)
+    launcher := Gui("+Resize -MaximizeBox +MinSize255x383", APP_TITLE)
     launcher.BackColor := UI_BG
 
     ; the picture is inside this script; if it can't be unpacked, the window is just plain dark
@@ -43,27 +43,28 @@ BuildLauncher() {
     if (bg != "")
         try WriteBase64File(bg, LAUNCHER_BG)
     if (bg != "" && FileExist(LAUNCHER_BG)) {
-        launcher.Add("Picture", "x0 y0 w340 h453 0xE vBgPic")      ; 0xE: a bitmap that we set ourselves
+        launcher.Add("Picture", "x0 y0 w340 h510 0xE vBgPic")      ; 0xE: a bitmap that we set ourselves
         InitBackground()
     }
 
     AddLauncherRow(launcher, "Grid", "Grid Overlay", "Click-through grid for the PC box", OpenGridGUI)
     AddLauncherRow(launcher, "Egg", "Egg Timer", "Hatch alert synced to the server tick", OpenEggGUI)
     AddLauncherRow(launcher, "Honey", "Honey Tree Timer", "One-hour respawn timer", OpenHoneyGUI)
+    AddLauncherRow(launcher, "Media", "Media Controls", "Play, pause, skip and volume", OpenMediaGUI)
     AddLauncherRow(launcher, "Subway", "Subway Surfers", SUBWAY_DESC_IDLE, ToggleSubway)
 
     ; footer: the version on the left, the pin toggle on the right
     launcher.SetFont("s8", "Segoe UI")
     launcher.Add("Text", "x0 y0 w140 h20 Left +0x200 BackgroundTrans c" UI_MUTED " vTxtVer", VersionText())
-    AddPiPToggle(launcher, "launcher", 340, 430, true)
+    AddPiPToggle(launcher, "launcher", 340, 486, true)
 
     launcher.OnEvent("Size", ResizeLauncher)
     launcher.OnEvent("Close", LauncherClose)
-    ShowRemembered(launcher, "launcher", "w340 h453")
+    ShowRemembered(launcher, "launcher", "w340 h510")
     RefineBackground()
     SetTimer(RefreshSubwayRow, 1000)          ; the clip can also be closed from its own right-click menu
 
-    OnMessage(0x0214, OnLauncherSizing)       ; keep the launcher at its 3:4 shape
+    OnMessage(0x0214, OnLauncherSizing)       ; keep the launcher at its 2:3 shape
 }
 
 ; One row: an empty click area over the whole row (the picture draws the icon and chevron),
@@ -190,7 +191,7 @@ DrawBackground(w, h, mode) {
     WinRedraw(launcher.Hwnd)                  ; the new picture covers the labels: draw them on top again
 }
 
-; Constrain resizing so the *client area* keeps the 3:4 shape of the picture.
+; Constrain resizing so the *client area* keeps the 2:3 shape of the picture.
 OnLauncherSizing(wParam, lParam, msg, hwnd) {
     if (!IsObject(launcher) || hwnd != launcher.Hwnd)
         return

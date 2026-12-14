@@ -12,6 +12,7 @@ LoadEggSettings()
 StartClockService()
 InitHoney()
 InitSubway()
+LoadMediaSettings()
 OnMessage(0x232, OnExitSizeMove)      ; WM_EXITSIZEMOVE: remember where windows were dragged to
 OnExit(CleanUpOnExit)                 ; the tray's Exit, the launcher's X and ExitApp all end up here
 
@@ -39,6 +40,7 @@ A_TrayMenu.Add("Grid Overlay", OpenGridGUI)
 A_TrayMenu.Add("Egg Timer", OpenEggGUI)
 A_TrayMenu.Add("Honey Tree Timer", OpenHoneyGUI)
 A_TrayMenu.Add("Subway Surfers", ToggleSubway)
+A_TrayMenu.Add("Media Controls", OpenMediaGUI)
 A_TrayMenu.Add()
 A_TrayMenu.Add("Exit", (*) => ExitApp())
 A_TrayMenu.Default := "Open launcher"

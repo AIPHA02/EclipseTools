@@ -18,7 +18,7 @@ COL_WARN  := "F2994A"
 COL_BAD   := "EB5757"
 
 ; "always on top" (PiP) state per window
-pip := Map("launcher", false, "grid", false, "egg", false, "honey", false)
+pip := Map("launcher", false, "grid", false, "egg", false, "honey", false, "media", false)
 
 SM_XVIRTUALSCREEN := 76, SM_YVIRTUALSCREEN := 77
 SM_CXVIRTUALSCREEN := 78, SM_CYVIRTUALSCREEN := 79

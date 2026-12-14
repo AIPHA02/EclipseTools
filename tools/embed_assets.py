@@ -17,7 +17,8 @@ LINE = 4000  # characters of base64 per source line
 
 # (output file, [(AutoHotkey function name, asset path)])
 TARGETS = [
-    ("Background.ahk", [("BackgroundB64", "background.jpg")]),
+    ("Background.ahk", [("BackgroundB64", "background.jpg")]),                  # 5 rows: with Media Controls
+    ("BackgroundNoMedia.ahk", [("BackgroundB64", "background_nomedia.jpg")]),   # 4 rows: PokemmoTools-NoMedia
     ("Sounds.ahk", [("HeadsUpWavB64", "sounds/headsup.wav"),
                     ("TickWavB64", "sounds/tick.wav"),
                     ("HatchWavB64", "sounds/hatch.wav"),

@@ -55,7 +55,7 @@ jobs:
           }
           if ($display -match '^\d+\.\d+\.\d+$') { $numeric = "$display.0" } else { $numeric = "0.0.0.${{ github.run_number }}" }
           Write-Host "Version: $display ($numeric)"
-          # the placeholders live in src/Version.ahk and PokemmoTools.ahk
+          # the placeholders live in src/Version.ahk and in both edition files
           function Set-Placeholder($file, $pattern, $value) {
             $text = Get-Content $file -Raw
             if ($text -notmatch $pattern) { throw "Placeholder $pattern not found in $file" }
@@ -63,8 +63,10 @@ jobs:
             [IO.File]::WriteAllText((Resolve-Path $file), $text, (New-Object Text.UTF8Encoding($true)))
           }
           Set-Placeholder "src\Version.ahk"     '(?m)^(APP_VERSION\s*:=\s*")[^"]*'                       $display
-          Set-Placeholder "PokemmoTools.ahk"    '(?m)^(;@Ahk2Exe-SetVersion\s+)\S+'                      $numeric
-          Set-Placeholder "PokemmoTools.ahk"    '(?m)^(;@Ahk2Exe-SetProductVersion\s+)\S+'               $display
+          foreach ($edition in "PokemmoTools.ahk", "PokemmoTools-NoMedia.ahk") {
+            Set-Placeholder $edition '(?m)^(;@Ahk2Exe-SetVersion\s+)\S+'           $numeric
+            Set-Placeholder $edition '(?m)^(;@Ahk2Exe-SetProductVersion\s+)\S+'    $display
+          }
           "VERSION=$display" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
 
       - name: Get AutoHotkey v2 and the Ahk2Exe compiler (pinned, checksum verified)
@@ -89,19 +91,21 @@ jobs:
           python tools/check_static.py
           if ($LASTEXITCODE -ne 0) { throw "Static checks failed (see above)" }
           $ahk = (Get-ChildItem build-tools -Recurse -Filter AutoHotkey64.exe | Select-Object -First 1).FullName
-          # /Validate loads the script with all its includes and exits without running it;
-          # /ErrorStdOut sends any error to stderr instead of a dialog (nobody could click it here)
-          $p = Start-Process -FilePath $ahk -ArgumentList '/ErrorStdOut', '/Validate', 'PokemmoTools.ahk' `
-               -PassThru -NoNewWindow -RedirectStandardError validate-errors.txt -RedirectStandardOutput validate-out.txt
-          # A warning (e.g. a variable that is never assigned) opens a dialog that nobody can click here:
-          # if AutoHotkey hasn't finished after a minute, that's what happened, and it counts as an error.
-          if (-not $p.WaitForExit(60000)) {
-            $p.Kill()
-            throw "AutoHotkey didn't finish the check: it is probably showing a warning dialog (an unassigned variable or a missing function). Run the script locally to see it."
+          foreach ($edition in "PokemmoTools.ahk", "PokemmoTools-NoMedia.ahk") {
+            # /Validate loads the script with all its includes and exits without running it;
+            # /ErrorStdOut sends any error to stderr instead of a dialog (nobody could click it here)
+            $p = Start-Process -FilePath $ahk -ArgumentList '/ErrorStdOut', '/Validate', $edition `
+                 -PassThru -NoNewWindow -RedirectStandardError validate-errors.txt -RedirectStandardOutput validate-out.txt
+            # A warning (e.g. a variable that is never assigned) opens a dialog that nobody can click here:
+            # if AutoHotkey hasn't finished after a minute, that's what happened, and it counts as an error.
+            if (-not $p.WaitForExit(60000)) {
+              $p.Kill()
+              throw "AutoHotkey didn't finish checking $edition`: it is probably showing a warning dialog (an unassigned variable or a missing function). Run the script locally to see it."
+            }
+            Get-Content validate-errors.txt, validate-out.txt -ErrorAction SilentlyContinue
+            if ($p.ExitCode -ne 0) { throw "AutoHotkey found an error in $edition (exit code $($p.ExitCode))" }
+            "$edition`: syntax check passed"
           }
-          Get-Content validate-errors.txt, validate-out.txt -ErrorAction SilentlyContinue
-          if ($p.ExitCode -ne 0) { throw "AutoHotkey found an error in the script (exit code $($p.ExitCode))" }
-          "Syntax check passed"
 
       - name: Compile
         shell: pwsh
@@ -113,18 +117,20 @@ jobs:
           if (-not $base) { throw "AutoHotkey64.exe was not found in the download" }
           Write-Host "Compiler: $compiler"
           Write-Host "Base file: $base"
-          $ahkArgs = @(
-            "/in",   "`"$PWD\PokemmoTools.ahk`"",
-            "/out",  "`"$PWD\dist\PokemmoTools.exe`"",
-            "/base", "`"$base`"",
-            "/silent"
-          )
-          $p = Start-Process -FilePath $compiler -ArgumentList $ahkArgs -Wait -PassThru
-          Write-Host "Ahk2Exe exit code: $($p.ExitCode)"
-          if (-not (Test-Path dist\PokemmoTools.exe)) { throw "Ahk2Exe did not produce dist\PokemmoTools.exe" }
-          $size = (Get-Item dist\PokemmoTools.exe).Length
-          Write-Host "PokemmoTools.exe: $size bytes"
-          if ($size -lt 1MB) { throw "The exe is too small ($size bytes)" }
+          foreach ($name in "PokemmoTools", "PokemmoTools-NoMedia") {
+            $ahkArgs = @(
+              "/in",   "`"$PWD\$name.ahk`"",
+              "/out",  "`"$PWD\dist\$name.exe`"",
+              "/base", "`"$base`"",
+              "/silent"
+            )
+            $p = Start-Process -FilePath $compiler -ArgumentList $ahkArgs -Wait -PassThru
+            Write-Host "Ahk2Exe exit code for $name`: $($p.ExitCode)"
+            if (-not (Test-Path "dist\$name.exe")) { throw "Ahk2Exe did not produce dist\$name.exe" }
+            $size = (Get-Item "dist\$name.exe").Length
+            Write-Host "$name.exe: $size bytes"
+            if ($size -lt 1MB) { throw "$name.exe is too small ($size bytes)" }
+          }
 
       # Only runs when a code-signing certificate is stored as a repository secret (see SIGNING.md).
       - name: Sign the exe (optional)
@@ -140,10 +146,12 @@ jobs:
           $pfx = Join-Path $env:RUNNER_TEMP "signing.pfx"
           [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SIGN_PFX_BASE64))
           try {
-            & $signtool.FullName sign /fd SHA256 /f $pfx /p $env:SIGN_PFX_PASSWORD /tr http://timestamp.digicert.com /td SHA256 /d "PokeMMO Tools" dist\PokemmoTools.exe
-            if ($LASTEXITCODE -ne 0) { throw "signtool failed ($LASTEXITCODE)" }
-            & $signtool.FullName verify /pa dist\PokemmoTools.exe
-            if ($LASTEXITCODE -ne 0) { throw "the signature did not verify" }
+            foreach ($exe in "dist\PokemmoTools.exe", "dist\PokemmoTools-NoMedia.exe") {
+              & $signtool.FullName sign /fd SHA256 /f $pfx /p $env:SIGN_PFX_PASSWORD /tr http://timestamp.digicert.com /td SHA256 /d "PokeMMO Tools" $exe
+              if ($LASTEXITCODE -ne 0) { throw "signtool failed for $exe ($LASTEXITCODE)" }
+              & $signtool.FullName verify /pa $exe
+              if ($LASTEXITCODE -ne 0) { throw "the signature of $exe did not verify" }
+            }
           } finally {
             Remove-Item $pfx -Force -ErrorAction SilentlyContinue
           }
@@ -151,20 +159,25 @@ jobs:
       - name: Checksum
         shell: pwsh
         run: |
-          $hash = (Get-FileHash dist\PokemmoTools.exe -Algorithm SHA256).Hash.ToLower()
-          "$hash  PokemmoTools.exe" | Out-File -Encoding ascii dist\SHA256SUMS.txt
+          $lines = foreach ($name in "PokemmoTools.exe", "PokemmoTools-NoMedia.exe") {
+            "$((Get-FileHash "dist\$name" -Algorithm SHA256).Hash.ToLower())  $name"
+          }
+          $lines | Out-File -Encoding ascii dist\SHA256SUMS.txt
           Get-Content dist\SHA256SUMS.txt
 
       - name: Attest where the exe came from
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be   # v2
         with:
-          subject-path: dist/PokemmoTools.exe
+          subject-path: |
+            dist/PokemmoTools.exe
+            dist/PokemmoTools-NoMedia.exe
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         with:
           name: PokemmoTools
           path: |
             dist/PokemmoTools.exe
+            dist/PokemmoTools-NoMedia.exe
             dist/SHA256SUMS.txt
           retention-days: 30
 
@@ -187,6 +200,7 @@ jobs:
         with:
           files: |
             dist/PokemmoTools.exe
+            dist/PokemmoTools-NoMedia.exe
             dist/SHA256SUMS.txt
           generate_release_notes: true
 
@@ -199,5 +213,5 @@ jobs:
         run: |
           notes="Automatic test build of the latest code on main (commit $SHA). It is replaced on every push. For a stable download use the newest numbered release."
           gh release delete nightly --cleanup-tag --yes --repo "$REPO" || true
-          gh release create nightly dist/PokemmoTools.exe dist/SHA256SUMS.txt --prerelease --target "$SHA" \
+          gh release create nightly dist/PokemmoTools.exe dist/PokemmoTools-NoMedia.exe dist/SHA256SUMS.txt --prerelease --target "$SHA" \
             --title "Test build (latest main)" --notes "$notes" --repo "$REPO"

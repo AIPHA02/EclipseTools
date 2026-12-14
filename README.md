@@ -31,17 +31,24 @@ Every tool opens in its own window. Each window can be minimized and has a **Pin
 
 ## Quick start
 
-1. Download `PokemmoTools.exe` from the [latest release](../../releases/latest) and run it from its own folder.
+1. Download `PokemmoTools.exe` from the [latest release](../../releases/latest) and run it from its own folder. Don't need music controls? Take `PokemmoTools-NoMedia.exe` instead.
 2. **Egg Timer:** press **Hatched now** the moment an egg hatches (this sets your server's tick second), then **Restart cycle** when your eggs start.
 3. **Grid Overlay:** press **Fit on screen** and drag the grid onto the PC box once, then toggle it with `F9`.
 
 ## Download
 
-Get `PokemmoTools.exe` from the [latest release](../../releases/latest). Windows 10 or 11 (64-bit) is enough. Put the exe in its own folder; it creates `Settings.ini` next to itself (or in `%AppData%\PokeMMO Tools` if that folder is read-only). The version is shown at the bottom left of the launcher.
+Every release has two versions. Pick one:
+
+| File | What's in it |
+| --- | --- |
+| `PokemmoTools.exe` | Everything, including **Media Controls**. |
+| `PokemmoTools-NoMedia.exe` | The same without Media Controls: no media buttons in the timers and no media hotkeys. |
+
+Both use the same `Settings.ini`, so you can switch at any time. Get one from the [latest release](../../releases/latest). Windows 10 or 11 (64-bit) is enough. Put the exe in its own folder; it creates `Settings.ini` next to itself (or in `%AppData%\PokeMMO Tools` if that folder is read-only). The version is shown at the bottom left of the launcher.
 
 The exe is not signed with a code-signing certificate yet, so Windows SmartScreen or your antivirus may warn about it. This is common for compiled AutoHotkey programs. You can check what you downloaded:
 
-- Every release has a `SHA256SUMS.txt`. Compare it with `certutil -hashfile PokemmoTools.exe SHA256`.
+- Every release has a `SHA256SUMS.txt` with both files. Compare it with `certutil -hashfile PokemmoTools.exe SHA256` (or the NoMedia file).
 - GitHub attests that the exe was built from this repository: `gh attestation verify PokemmoTools.exe --repo AIPHA02/ScraggyTools`.
 
 See [SIGNING.md](SIGNING.md) and [SECURITY.md](SECURITY.md) for details. To avoid the exe altogether, [run it from source](#run-from-source).

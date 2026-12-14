@@ -356,8 +356,12 @@ OpenEggGUI(*) {
     mediaTips[eggBtnOneMin.Hwnd] := "Missed an egg tick? The egg hatches on the next tick."   ; hover tooltip
     mediaTips[eggBtnReset.Hwnd] := "Start a new cycle when your eggs start"
     eggBtnStop.Enabled := false
-    AddMediaStrip(g, 202)                     ; music controls, also in the compact view
-    eggCompactH := 202 + 28 + 16
+    if MEDIA_ENABLED {
+        AddMediaStrip(g, 202)                 ; music controls, also in the compact view
+        eggCompactH := 202 + 28 + 16
+    } else {
+        eggCompactH := 160 + 32 + 16
+    }
 
     ; --- settings
     y := eggCompactH

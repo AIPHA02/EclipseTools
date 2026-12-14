@@ -7,7 +7,7 @@
 - **Hotkeys:** the toggle and timer hotkeys are global while their window is open. They are not passed on to the game unless you start the key with `~`.
 
 ## Checking a download
-Every release has a `SHA256SUMS.txt` and a GitHub build attestation that proves the exe was built by this repository's workflow from a given commit:
+Every release has a `SHA256SUMS.txt` and a GitHub build attestation that proves each exe (`PokemmoTools.exe` and `PokemmoTools-NoMedia.exe`) was built by this repository's workflow from a given commit:
 
 ```
 gh attestation verify PokemmoTools.exe --repo AIPHA02/ScraggyTools

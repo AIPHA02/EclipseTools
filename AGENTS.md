@@ -22,7 +22,9 @@ change must work in both. Owner: Yugi
    No new drawings or icons of known copyrighted characters, mascots or logos, and never redraw or
    re-render the existing ones. Current exceptions chosen by the owner, listed honestly in `ASSETS.md`:
    the fan drawing in the launcher pictures, the icon (official artwork; to be replaced with an original)
-   and the Subway Surfers clip. `assets/background_nomedia.jpg` is kept as it is, not regenerated.
+   and the Subway Surfers clip. `tools/make_background.py` only redraws the rows of the launcher pictures;
+   it copies the drawing's pixels unchanged from the current picture and never redraws it. Run it only
+   when the rows change (each run saves the JPEG once more).
 4. **Releases** are made by Yugi in the GitHub web interface. Agents never create or move tags.
 5. **Never publish untested changes as a release.** Everything goes to `main` first, which builds
    the `nightly` test release, and Yugi tests it.

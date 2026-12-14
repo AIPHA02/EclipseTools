@@ -326,6 +326,12 @@ EggKeyHint(key) {
     return " [" (StrLen(key) > 8 ? SubStr(key, 1, 7) "…" : key) "]"
 }
 
+; The space between two rows of a card: a hairline in the middle. Takes the row's top, returns the next one.
+EggRowGap(g, y) {
+    AddSeparator(g, y + 28, 20, 320)
+    return y + 36
+}
+
 ; Collapse to just the countdown, so the window can stay on top while breeding.
 ToggleEggCompact(*) {
     global eggCompact
@@ -385,21 +391,19 @@ OpenEggGUI(*) {
     card.h := y + 12 - card.y
     eggCompactH := y + 12 + 10
 
-    ; --- the cycle
-    y += 12 + 20
+    ; --- the cycle and its hotkeys (one card, rows 36 apart, so the window fits a 1080p screen at 125 %)
+    y += 12 + 10
     AddSection(g, y, "Cycle")
-    y += 20
+    y += 18
     card := CanvasCard(g, y)
-    y += 10
+    y += 8
     eggHatchTxt := AddHint(g, 20, y, 240, "Hatched this session: " eggHatched)
     eggHatchTxt.SetFont("s10")
     resetTxt := AddHint(g, 288, y, 52, "Reset")
     resetTxt.Opt("Right")                      ; lines up with the right edge of the fields below
     resetTxt.SetFont("s10 c" ACCENT)
     resetTxt.OnEvent("Click", OnEggHatchReset)
-    y += 32
-    AddSeparator(g, y, 20, 320)
-    y += 8
+    y := EggRowGap(g, y)
     AddLabel(g, 20, y, 100, "Tick second")
     AddButton(g, 124, y, 132, 24, "Hatched now", OnEggHatchedNow, "s9 w600")
     eggTickEdit := AddEdit(g, 270, y, 70, eggTickSet ? eggTickSec : "", "Center Number Limit2")
@@ -409,79 +413,45 @@ OpenEggGUI(*) {
     g.SetFont("s8 norm", UI_FONT)
     g.Add("Text", Format("x20 y{} w320 h32 c{}", y, UI_MUTED)
         , "Second of the minute when the server ticks. Press Hatched now the moment an egg hatches.")
-    y += 36
-    AddSeparator(g, y, 20, 320)
-    y += 8
+    y := EggRowGap(g, y + 8)
     AddLabel(g, 20, y, 200, "Heads-up (seconds)")
     ed := AddEdit(g, 270, y, 70, eggAlertSecs, "Center Number Limit3")
     ed.OnEvent("Change", OnEggAlertSeconds)
     ed.OnEvent("LoseFocus", OnEggFieldLeave.Bind("alert"))
-    y += 32
-    AddSeparator(g, y, 20, 320)
-    y += 8
+    y := EggRowGap(g, y)
     AddLabel(g, 20, y, 100, "Method")
     g.SetFont("s10 norm", UI_FONT)
     ddl := g.Add("DropDownList", Format("x124 y{} w216 Choose{}", y, eggMethod)
                , ["Flame Body (5 min)", "Flame Body + donator (4 min)"])
     ddl.OnEvent("Change", OnEggMethod)
     DarkControl(ddl, "DarkMode_CFD")
-    y += 24 + 10
-    card.h := y - card.y
-
-    ; --- hotkeys
-    y += 12 + 8
-    AddSection(g, y, "Hotkeys")
-    y += 20
-    card := CanvasCard(g, y)
-    y += 10
-    AddLabel(g, 20, y, 200, "Restart cycle")
+    y := EggRowGap(g, y)
+    AddLabel(g, 20, y, 200, "Restart cycle hotkey")
     AddEdit(g, 270, y, 70, eggResetKey, "Center").OnEvent("LoseFocus", OnEggHotkeyEdit.Bind("eggReset"))
-    y += 32
-    AddSeparator(g, y, 20, 320)
-    y += 8
-    AddLabel(g, 20, y, 200, "Missed tick")
+    y := EggRowGap(g, y)
+    AddLabel(g, 20, y, 200, "Missed tick hotkey")
     AddEdit(g, 270, y, 70, eggOneMinKey, "Center").OnEvent("LoseFocus", OnEggHotkeyEdit.Bind("eggOneMin"))
-    y += 24 + 10
+    y += 24 + 8
     card.h := y - card.y
-    y += 6
-    g.SetFont("s8 norm", UI_FONT)                  ; footer notes on the ground, like iOS
-    g.Add("Text", Format("x20 y{} w320 h44 c{} Background{}", y, UI_MUTED, UI_GROUND)
-        , "Missed tick: you missed an egg tick, so the egg hatches on the next tick. "
-        . "Hotkeys aren't passed to the game; start a key with ~ to pass it through.")
-    y += 44
 
-    ; --- sounds
-    y += 12
-    AddSection(g, y, "Sounds")
-    y += 20
-    card := CanvasCard(g, y)
+    ; --- sounds and the atomic clock
     y += 10
+    AddSection(g, y, "Sounds and clock")
+    y += 18
+    card := CanvasCard(g, y)
+    y += 8
     AddVolumeRow(g, y)
-    y += 32
-    AddSeparator(g, y, 20, 320)
-    y += 8
+    y := EggRowGap(g, y)
     AddSoundRow(g, "headsUp", "Heads-up", y)
-    y += 32
-    AddSeparator(g, y, 20, 320)
-    y += 8
+    y := EggRowGap(g, y)
     AddSoundRow(g, "tick", "Tick", y, {on: eggTickOn, handler: OnEggTickToggle})
-    y += 32
-    AddSeparator(g, y, 20, 320)
-    y += 8
+    y := EggRowGap(g, y)
     AddSoundRow(g, "hatch", "Hatch", y)
-    y += 24 + 10
-    card.h := y - card.y
-
-    ; --- atomic clock
-    y += 12 + 20
-    AddSection(g, y, "Atomic clock")
-    y += 20
-    card := CanvasCard(g, y)
-    y += 10
+    y := EggRowGap(g, y)
     eggFooter := AddClockFooter(g, y)
-    y += 24 + 10
+    y += 24 + 8
     card.h := y - card.y
-    eggFullH := y + 12
+    eggFullH := y + 10
 
     CanvasFinish(g, eggFullH)
     ShowRemembered(g, "egg", "w" EGG_W " h" (eggCompact ? eggCompactH : eggFullH))

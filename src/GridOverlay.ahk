@@ -559,8 +559,11 @@ BuildSetupBar(s) {
     b.Add("Text", Format("x{} y{} w{} h{} +0x200 c{}", GridDpi(16), GridDpi(30), GridDpi(440), GridDpi(20), UI_LABEL)
         , "Drag a box to move it, or its edges and corners to resize it.")
     s.info := b.Add("Text", Format("x{} y{} w{} h{} +0x200 c{}", GridDpi(16), GridDpi(50), GridDpi(440), GridDpi(20), UI_MUTED), "")
-    done := AddButton(b, GridDpi(468), GridDpi(24), GridDpi(76), GridDpi(30), "Done", (*) => EndGridSetup(true))
-    done.Opt("+Default")
+    ; Done stays a real button: only a real button can be the Default one that Enter presses
+    b.SetFont("s10 w600", UI_FONT)
+    done := b.Add("Button", Format("x{} y{} w{} h{} Default", GridDpi(468), GridDpi(24), GridDpi(76), GridDpi(30)), "Done")
+    done.OnEvent("Click", (*) => EndGridSetup(true))
+    DarkControl(done)
     AddButton(b, GridDpi(552), GridDpi(24), GridDpi(76), GridDpi(30), "Cancel", (*) => EndGridSetup(false))
 
     bw := GridDpi(644), bh := GridDpi(78), gap := GridDpi(12)

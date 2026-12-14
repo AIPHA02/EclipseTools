@@ -370,6 +370,17 @@ AddButton(g, x, y, w, h, text, onClick, font := "s10 norm", style := "", face :=
 }
 
 flatButtons := Map()                  ; text control handle -> {on, color}
+OnMessage(0x203, FlatButtonDoubleClick)   ; WM_LBUTTONDBLCLK
+
+; A quick second click on a Text control arrives as a double-click: AutoHotkey would report it as
+; DoubleClick (not Click) and Windows would copy the button's text to the clipboard. Turn it back
+; into a normal click, so fast repeated clicks (Vol +, Restart) all count.
+FlatButtonDoubleClick(wParam, lParam, msg, hwnd) {
+    if !flatButtons.Has(hwnd)
+        return
+    DllCall("PostMessage", "Ptr", hwnd, "UInt", 0x201, "Ptr", wParam, "Ptr", lParam)   ; WM_LBUTTONDOWN
+    return 0                                  ; handled: no DoubleClick event, no clipboard copy
+}
 windowButtons := Map()                ; window handle -> its flat buttons' handles
 
 ; Before a window is destroyed: drop what the shared lists keep about it, so a new window that
@@ -377,8 +388,12 @@ windowButtons := Map()                ; window handle -> its flat buttons' handl
 ForgetWindow(g) {
     try {
         h := g.Hwnd
-        if canvases.Has(h)
+        if canvases.Has(h) {                  ; free the canvas bitmap (the control doesn't on destroy)
+            old := DllCall("SendMessage", "Ptr", canvases[h].pic.Hwnd, "UInt", 0x172, "Ptr", 0, "Ptr", 0, "Ptr")
+            if old
+                DllCall("DeleteObject", "Ptr", old)
             canvases.Delete(h)
+        }
         if windowButtons.Has(h) {
             for b in windowButtons[h] {
                 if flatButtons.Has(b)

@@ -4,7 +4,8 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 ## [Unreleased]
 ### Added
-- Media Controls: play/pause, next and previous track for Spotify, YouTube in a browser and other players, plus the Windows volume and mute. Optional global hotkeys that also work inside the game.
+- Media Controls: play/pause, next and previous track for Spotify, YouTube in a browser and other players, and their volume (only the playing app, never the game or the Windows volume). Optional global hotkeys that also work inside the game.
+- A small media strip in the Egg Timer (also in compact view) and the Honey Tree Timer.
 
 ## [1.0.0] - 2026-12-14
 ### Added

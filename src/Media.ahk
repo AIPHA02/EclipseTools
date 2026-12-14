@@ -1,13 +1,22 @@
 ; ============================================================================
 ;  Media Controls
 ;  Play/pause, next and previous track for whatever Windows is playing right now
-;  (Spotify, YouTube in a browser, ...), plus the Windows volume. The buttons send
-;  the same media keys as a keyboard with media keys, so the player doesn't need
-;  to have focus. Optional global hotkeys work everywhere, also inside the game,
-;  from the moment the program starts.
+;  (Spotify, YouTube in a browser, ...). The buttons send the same media keys as a
+;  keyboard with media keys, so the player doesn't need to have focus.
+;  The volume buttons change only the app that is playing (like the Windows volume
+;  mixer), never the Windows volume and never the game.
+;  Optional global hotkeys work everywhere, also inside the game, from the moment
+;  the program starts. A small strip of the buttons also sits in the egg and honey timers.
 ; ============================================================================
 MEDIA_W    := 360
 MEDIA_STEP := 5                       ; volume step in percent for the - / + buttons and hotkeys
+; apps that count as players: when several apps make sound, these win (e.g. over a Discord call)
+MEDIA_PLAYERS := "spotify.exe,chrome.exe,msedge.exe,firefox.exe,opera.exe,opera_gx.exe,brave.exe,vivaldi.exe,arc.exe,"
+               . "vlc.exe,wmplayer.exe,applemusic.exe,itunes.exe,deezer.exe,tidal.exe,amazon music.exe,music.ui.exe,"
+               . "video.ui.exe,mpc-hc64.exe,potplayermini64.exe,foobar2000.exe,aimp.exe"
+MEDIA_SKIP := "pokemmo.exe,java.exe,javaw.exe"    ; never change the game's own volume
+MEDIA_NAMES := Map("spotify.exe", "Spotify", "chrome.exe", "Chrome", "msedge.exe", "Edge", "firefox.exe", "Firefox"
+                 , "opera.exe", "Opera", "opera_gx.exe", "Opera GX", "brave.exe", "Brave", "vlc.exe", "VLC")
 MEDIA_ICON_FONT := "Segoe MDL2 Assets"   ; icon font built into Windows 10 and 11
 
 ; action, label in the window, default hotkey ("" = none)
@@ -19,7 +28,8 @@ MEDIA_HANDLERS := Map("PlayPause", MediaPlayPause, "Next", MediaNext, "Prev", Me
 mediaKeys := Map()                    ; action -> hotkey
 mediaGui := ""
 mediaNow := "", mediaSlider := "", mediaPct := "", mediaMuteBtn := ""
-mediaShownVol := -1, mediaShownMute := -1
+mediaShownVol := -1, mediaShownMute := -1, mediaShownApp := "-"
+mediaTargetExe := ""                  ; the app the volume buttons controlled last
 
 ; [Media] <action>Hotkey in Settings.ini. Hotkeys are bound at start, not only while the window is open.
 LoadMediaSettings() {
@@ -45,36 +55,150 @@ MediaVolUp(*) => MediaChangeVolume(MEDIA_STEP)
 MediaVolDown(*) => MediaChangeVolume(-MEDIA_STEP)
 
 MediaMute(*) {
-    try SoundSetMute(-1)                          ; -1 = toggle
+    global mediaTargetExe
+    sessions := MediaSessions()
+    exe := MediaTarget(sessions)
+    if (exe = "")
+        return ShowTip("No app is playing sound right now", 1500)
+    mediaTargetExe := exe
+    st := MediaAppState(sessions, exe)
+    MediaApplyApp(sessions, exe, "", !st.muted)
     MediaRefresh()
-    MediaVolumeTip()
+    MediaVolumeTip(exe, st.pct, !st.muted)
 }
 
-; Turning the volume up also unmutes, like the volume keys on a keyboard.
+; Changes the volume of the playing app by delta percent. Turning it up also unmutes it.
 MediaChangeVolume(delta) {
-    try {
-        if (delta > 0 && SoundGetMute())
-            SoundSetMute(0)
-        SoundSetVolume((delta > 0 ? "+" : "") delta)  ; "+5" / "-5" = relative
-    }
+    global mediaTargetExe
+    sessions := MediaSessions()
+    exe := MediaTarget(sessions)
+    if (exe = "")
+        return ShowTip("No app is playing sound right now", 1500)
+    mediaTargetExe := exe
+    st := MediaAppState(sessions, exe)
+    pct := Min(100, Max(0, st.pct + delta))
+    MediaApplyApp(sessions, exe, pct, delta > 0 ? false : "")
     MediaRefresh()
-    MediaVolumeTip()
+    MediaVolumeTip(exe, pct, delta > 0 ? false : st.muted)
 }
 
-; With the window hidden (a hotkey in the game), a short tooltip shows the new volume.
-MediaVolumeTip() {
+; With the Media window not in front (a hotkey or the timer strip), a short tooltip shows the new volume.
+MediaVolumeTip(exe, pct, muted) {
     if (IsObject(mediaGui) && WinActive("ahk_id " mediaGui.Hwnd))
         return
-    try ShowTip(SoundGetMute() ? "Muted" : "Volume " Round(SoundGetVolume()) "%", 1000)
+    ShowTip(MediaAppName(exe) ": " (muted ? "muted" : pct "%"), 1000)
 }
 
 OnMediaSlider(ctrl, *) {
-    try {
-        if SoundGetMute()
-            SoundSetMute(0)
-        SoundSetVolume(ctrl.Value)
-    }
+    global mediaTargetExe
+    sessions := MediaSessions()
+    exe := (mediaTargetExe != "" && MediaAppState(sessions, mediaTargetExe) != "") ? mediaTargetExe : MediaTarget(sessions)
+    if (exe = "")
+        return
+    mediaTargetExe := exe
+    MediaApplyApp(sessions, exe, ctrl.Value, false)
     MediaRefresh()
+}
+
+; ============================================================================
+;  App volume (Windows Core Audio: one audio session per app, like the volume mixer)
+; ============================================================================
+; Every audio session on the default output device, except this program and the game:
+; [{exe, vol (ISimpleAudioVolume), sound (true while it is making sound)}]
+MediaSessions() {
+    list := []
+    try {
+        pDev := 0, pMgr := 0, pEnum := 0, count := 0
+        enum := ComObject("{BCDE0395-E52F-467C-8E3D-C4579291692E}", "{A95664D2-9614-4F35-A746-DE8DB63617E6}")
+        ComCall(4, enum, "Int", 0, "Int", 1, "Ptr*", &pDev)          ; GetDefaultAudioEndpoint(eRender, eMultimedia)
+        dev := ComValue(13, pDev)
+        ComCall(3, dev, "Ptr", MediaGuid("{77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F}"), "UInt", 0x17, "Ptr", 0, "Ptr*", &pMgr)
+        mgr := ComValue(13, pMgr)                                      ; IAudioSessionManager2
+        ComCall(5, mgr, "Ptr*", &pEnum)                                ; GetSessionEnumerator
+        sessions := ComValue(13, pEnum)
+        ComCall(3, sessions, "Int*", &count)
+        own := DllCall("GetCurrentProcessId", "UInt")
+        Loop count {
+            try {
+                pCtl := 0, pid := 0, state := 0, peak := 0.0
+                ComCall(4, sessions, "Int", A_Index - 1, "Ptr*", &pCtl)
+                ctl := ComValue(13, pCtl)                              ; IAudioSessionControl
+                ctl2 := ComObjQuery(ctl, "{BFB7FF88-7239-4FC9-8FA2-07C950BE9C6D}")
+                ComCall(14, ctl2, "UInt*", &pid)                       ; GetProcessId
+                if (pid = 0 || pid = own)                              ; 0 = Windows system sounds
+                    continue
+                exe := StrLower(ProcessGetName(pid))
+                if InStr("," MEDIA_SKIP ",", "," exe ",")
+                    continue
+                ComCall(3, ctl, "Int*", &state)                        ; GetState: 1 = active
+                try {
+                    meter := ComObjQuery(ctl, "{C02216F6-8C67-4B5B-9D00-D008E73E0064}")
+                    ComCall(3, meter, "Float*", &peak)                 ; IAudioMeterInformation.GetPeakValue
+                }
+                vol := ComObjQuery(ctl, "{87CE5498-68D6-44E5-9215-6DA47EF883D8}")   ; ISimpleAudioVolume
+                list.Push({exe: exe, vol: vol, sound: (state = 1 && peak > 0.0001)})
+            }
+        }
+    }
+    return list
+}
+
+MediaGuid(str) {
+    buf := Buffer(16)
+    DllCall("ole32\CLSIDFromString", "Str", str, "Ptr", buf, "HRESULT")
+    return buf
+}
+
+; Which app the volume buttons change: a player making sound, then any app making sound,
+; then the app changed last time, then Spotify. "" if none of them has an audio session.
+MediaTarget(sessions) {
+    best := "", bestScore := 0
+    for x in sessions {
+        if x.sound
+            score := InStr("," MEDIA_PLAYERS ",", "," x.exe ",") ? 4 : 3
+        else
+            score := (x.exe = mediaTargetExe) ? 2 : (x.exe = "spotify.exe") ? 1 : 0
+        if (score > bestScore)
+            best := x.exe, bestScore := score
+    }
+    return best
+}
+
+; {pct, muted} of an app (from its first session), or "" if it has no session.
+MediaAppState(sessions, exe) {
+    for x in sessions {
+        if (x.exe != exe)
+            continue
+        v := 0.0, m := 0
+        try ComCall(4, x.vol, "Float*", &v)                            ; GetMasterVolume
+        try ComCall(6, x.vol, "Int*", &m)                              ; GetMute
+        return {pct: Round(v * 100), muted: (m != 0)}
+    }
+    return ""
+}
+
+; Sets the volume (0..100) and/or mute of every session of an app ("" = leave as it is).
+; A browser can have several sessions; they all change together.
+MediaApplyApp(sessions, exe, pct := "", mute := "") {
+    for x in sessions {
+        if (x.exe != exe)
+            continue
+        if (pct != "")
+            try ComCall(3, x.vol, "Float", pct / 100, "Ptr", 0)        ; SetMasterVolume
+        if (mute != "")
+            try ComCall(5, x.vol, "Int", mute ? 1 : 0, "Ptr", 0)       ; SetMute
+    }
+}
+
+MediaAppName(exe) => MEDIA_NAMES.Has(exe) ? MEDIA_NAMES[exe] : StrTitle(RegExReplace(exe, "i)\.exe$"))
+
+; A small row of buttons for the timer windows: previous, play/pause, next, volume down, volume up.
+AddMediaStrip(g, y) {
+    MediaIconButton(g, 20, y, 60, 28, Chr(0xE892), MediaPrev, "s10")
+    MediaIconButton(g, 85, y, 60, 28, Chr(0xE768) " " Chr(0xE769), MediaPlayPause, "s10")
+    MediaIconButton(g, 150, y, 60, 28, Chr(0xE893), MediaNext, "s10")
+    MediaIconButton(g, 215, y, 60, 28, Chr(0xE993), MediaVolDown, "s10")
+    MediaIconButton(g, 280, y, 60, 28, Chr(0xE995), MediaVolUp, "s10")
 }
 
 ; ============================================================================
@@ -105,11 +229,11 @@ OnMediaHotkeyEdit(action, ctrl, *) {
 ;  Window
 ; ============================================================================
 OpenMediaGUI(*) {
-    global mediaGui, mediaNow, mediaSlider, mediaPct, mediaMuteBtn, mediaShownVol, mediaShownMute
+    global mediaGui, mediaNow, mediaSlider, mediaPct, mediaMuteBtn, mediaShownVol, mediaShownMute, mediaShownApp
 
     if IsObject(mediaGui)
         return ShowWindow(mediaGui)
-    mediaShownVol := -1, mediaShownMute := -1
+    mediaShownVol := -1, mediaShownMute := -1, mediaShownApp := "-"
 
     g := NewWindow("Media Controls", CloseMediaGUI)
     AddPiPToggle(g, "media", 340, 12)
@@ -125,9 +249,9 @@ OpenMediaGUI(*) {
     y := 140
     AddSeparator(g, y, 20, 320)
     y += 16
-    AddLabel(g, 20, y, 200, "Windows volume")
+    AddLabel(g, 20, y, 120, "App volume")
     g.SetFont("s9 norm", "Segoe UI")
-    mediaPct := g.Add("Text", Format("x240 y{} w100 h24 +0x200 Right c{}", y, UI_TEXT), "")
+    mediaPct := g.Add("Text", Format("x140 y{} w200 h24 +0x200 Right c{}", y, UI_TEXT), "")
     y += 32
     MediaIconButton(g, 20, y, 40, 28, Chr(0xE993), MediaVolDown, "s11")                   ; volume down
     g.SetFont("s9 norm", "Segoe UI")
@@ -138,7 +262,7 @@ OpenMediaGUI(*) {
     y += 36
     g.SetFont("s8 norm", "Segoe UI")
     g.Add("Text", Format("x20 y{} w320 h32 c{}", y, UI_MUTED)
-        , "The same volume as your keyboard's volume keys: it changes the sound of everything.")
+        , "Changes only the app that is playing (Spotify, your browser, ...), like the Windows volume mixer. The game stays as it is.")
     y += 40
 
     ; --- hotkeys
@@ -182,18 +306,21 @@ CloseMediaGUI(g, *) {
 }
 
 MediaRefresh() {
-    global mediaShownVol, mediaShownMute
+    global mediaShownVol, mediaShownMute, mediaShownApp
     if (!IsObject(mediaGui) || !DllCall("IsWindowVisible", "Ptr", mediaGui.Hwnd))
         return
-    vol := 0, muted := false
-    try vol := Round(SoundGetVolume())
-    try muted := SoundGetMute() ? true : false
-    if (vol != mediaShownVol || muted != mediaShownMute) {
-        mediaShownVol := vol, mediaShownMute := muted
+    sessions := MediaSessions()
+    exe := MediaTarget(sessions)
+    st := (exe != "") ? MediaAppState(sessions, exe) : ""
+    vol := IsObject(st) ? st.pct : 0
+    muted := IsObject(st) ? st.muted : false
+    if (exe != mediaShownApp || vol != mediaShownVol || muted != mediaShownMute) {
+        mediaShownApp := exe, mediaShownVol := vol, mediaShownMute := muted
         if (mediaSlider.Value != vol)
             mediaSlider.Value := vol
-        mediaPct.Text := muted ? "Muted" : vol "%"
-        mediaPct.SetFont("s9 norm c" (muted ? COL_WARN : UI_TEXT), "Segoe UI")
+        mediaSlider.Enabled := (exe != "")
+        mediaPct.Text := (exe = "") ? "nothing playing" : MediaAppName(exe) "  " (muted ? "muted" : vol "%")
+        mediaPct.SetFont("s9 norm c" ((exe = "") ? UI_MUTED : muted ? COL_WARN : UI_TEXT), "Segoe UI")
         mediaMuteBtn.Text := muted ? Chr(0xE767) : Chr(0xE74F)   ; muted: show "unmute"
     }
     song := SpotifySong()

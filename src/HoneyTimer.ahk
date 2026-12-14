@@ -139,7 +139,8 @@ OpenHoneyGUI(*) {
     honeyBtnStart := AddButton(g, 20, 140, 210, 32, "Start", HoneyStart, "s10 bold")
     honeyBtnClear := AddButton(g, 238, 140, 102, 32, "Clear", HoneyClear, "s10 bold")
 
-    y := 188
+    AddMediaStrip(g, 182)                 ; music controls
+    y := 182 + 28 + 16
     AddSeparator(g, y, 20, 320)
     y += 16
     AddLabel(g, 20, y, 70, "Warn")

@@ -411,6 +411,7 @@ StartGridSetup(*) {
         return
     }
     OnMessage(0x201, GridSetupMouseDown)          ; WM_LBUTTONDOWN
+    OnMessage(0x203, GridSetupMouseDown)          ; WM_LBUTTONDBLCLK: a quick second grab arrives as this
     OnMessage(0x20, GridSetupCursor)              ; WM_SETCURSOR
     SetTimer(GridSetupWatch, 500)
     ShowSetupNumbers(s)
@@ -427,6 +428,7 @@ EndGridSetup(save) {
     SetTimer(GridSetupTick, 0)
     SetTimer(GridSetupWatch, 0)
     OnMessage(0x201, GridSetupMouseDown, 0)
+    OnMessage(0x203, GridSetupMouseDown, 0)
     OnMessage(0x20, GridSetupCursor, 0)
     for w in [s.bar, s.lines, s.catcher]
         if IsObject(w)
@@ -534,9 +536,12 @@ LayoutSetupLines(s) {
             for cy in [y, y + q["H"]]
                 rects.Push([cx - hs // 2, cy - hs // 2, hs, hs])
         ctrls := s.ctrls[which]
+        SendMessage(0xB, 0, 0, , "ahk_id " s.lines.Hwnd)   ; WM_SETREDRAW off: all lines move in one frame
         for i, r in rects
             ctrls[i].Move(r[1], r[2], r[3], r[4])
+        SendMessage(0xB, 1, 0, , "ahk_id " s.lines.Hwnd)
     }
+    DllCall("RedrawWindow", "Ptr", s.lines.Hwnd, "Ptr", 0, "Ptr", 0, "UInt", 0x185)   ; invalidate, erase, all children, now
 }
 
 ; The hint bar, at the top of the monitor the grid is on (at the bottom if it would cover the grid).
@@ -600,9 +605,10 @@ GridSetupHit(s, mx, my) {
         if (mx < q["X"] - m || mx > right + m || my < q["Y"] - m || my > bottom + m)
             continue
         dl := Abs(mx - q["X"]), dr := Abs(mx - right), dt := Abs(my - q["Y"]), db := Abs(my - bottom)
+        mx2 := Min(m, q["W"] // 4), my2 := Min(m, q["H"] // 4)   ; a small box keeps a middle to move it by
         return {which: which
-            , l: (dl <= m && dl <= dr), r: (dr <= m && dr < dl)
-            , t: (dt <= m && dt <= db), b: (db <= m && db < dt)}
+            , l: (dl <= mx2 && dl <= dr), r: (dr <= mx2 && dr < dl)
+            , t: (dt <= my2 && dt <= db), b: (db <= my2 && db < dt)}
     }
     return ""
 }
@@ -625,6 +631,7 @@ GridSetupMouseDown(wParam, lParam, msg, hwnd) {
 
 ; Follows the mouse while the button is held.
 GridSetupTick() {
+    Critical                                      ; Esc or Done must not end the setup halfway through a move
     s := gridSetup
     if (!IsObject(s) || !IsObject(s.drag)) {
         SetTimer(GridSetupTick, 0)

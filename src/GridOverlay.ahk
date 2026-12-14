@@ -756,6 +756,7 @@ OpenGridGUI(*) {
     AddLabel(g, GRID_COLX[3], y, 56, "Opacity")
     gridEdits["Opacity"] := AddEdit(g, GRID_COLX[4], y, 52, "")
     AddHint(g, GRID_COLX[5] + 3, y, 80, "20–100 %")
+    AddButton(g, 440, y, 100, 24, "Reset", ResetGridStyle)   ; back to 3 px and 100 %
     y += 40
     AddSeparator(g, y, 20, GRID_W - 40)
 
@@ -1001,6 +1002,13 @@ LockPoint(state, *) {
 }
 
 SaveGridFromGui(*) {
+    ApplyGridEditor(true, true)
+}
+
+; Reset: line width and opacity back to their defaults, saved right away (the other fields stay as typed).
+ResetGridStyle(*) {
+    gridEdits["LineWidth"].Value := GRID_LINE_PX
+    gridEdits["Opacity"].Value := 100
     ApplyGridEditor(true, true)
 }
 

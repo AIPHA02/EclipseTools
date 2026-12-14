@@ -7,6 +7,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 - The egg timer's "1 min left" button is now called "Missed tick", with a short explanation and a tooltip.
 
 ### Added
+- Grid: **Reset** button that sets line width and opacity back to the defaults.
 - Grid Overlay: **Fit on screen** lets you drag the grid and the Breed frame into place (move, resize by edges or corners) instead of typing numbers. Enter saves, Esc cancels.
 - Grid Overlay: line width (1–6 px) and opacity (20–100 %) per profile. Share codes carry them as `PMTGRID2`; old `PMTGRID1` codes still import.
 - Grid Overlay: Fit on screen works on every monitor; a grid that is on no screen is brought back to the main monitor, and Launch warns about it.

@@ -3,9 +3,16 @@
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Changed
+- The egg timer's "1 min left" button is now called "Missed tick", with a short explanation and a tooltip.
+
 ### Added
 - Media Controls: play/pause, next and previous track for Spotify, YouTube in a browser and other players, and their volume (only the playing app, never the game or the Windows volume). Optional global hotkeys that also work inside the game.
 - A small media strip in the Egg Timer (also in compact view) and the Honey Tree Timer.
+
+## [1.0.1] - 2026-12-14
+### Changed
+- The egg timer's "1 min left" button is now called "Missed tick": press it when you missed an egg tick, and the egg hatches on the next tick.
 
 ## [1.0.0] - 2026-12-14
 ### Added

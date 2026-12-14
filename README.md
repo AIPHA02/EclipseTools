@@ -10,6 +10,10 @@ Small Windows helpers for [PokeMMO](https://pokemmo.com): a grid to click the ri
 
 <img src="docs/images/grid-overlay.png" alt="The grid drawn over the PC Deposit Box in PokeMMO" width="760">
 
+The pink frame marks the Breed button, so you can breed without hunting for it.
+
+<img src="docs/images/breeding.png" alt="The breed frame on the Breed button in the Breeding window" width="620">
+
 **Egg Timer**: full view with all settings, and the compact view to keep next to the game.
 
 <img src="docs/images/egg-timer.png" alt="The egg timer in its full and compact views" width="560">

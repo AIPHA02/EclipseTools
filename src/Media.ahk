@@ -277,74 +277,96 @@ OpenMediaGUI(*) {
     mediaShownVol := -1, mediaShownMute := -1, mediaShownApp := "-"
 
     g := NewWindow("Media Controls", CloseMediaGUI)
-    AddPiPToggle(g, "media", 340, 12)
+    CanvasStart(g, MEDIA_W)                       ; first: the cards are drawn behind every control
+    AddPiPToggle(g, "media", 340, 10)
 
     ; --- now playing (Spotify shows the song in its window title) and the three big buttons
-    g.SetFont("s10 norm", "Segoe UI")
-    mediaNow := g.Add("Text", "x20 y40 w320 h24 Center +0x200 +0x4000 c" UI_MUTED, "")   ; 0x4000: "..." when too long
-    MediaIconButton(g, 20, 76, 96, 48, Chr(0xE892), MediaPrev, , "Previous track")
-    MediaIconButton(g, 124, 76, 112, 48, Chr(0xE768) "  " Chr(0xE769), MediaPlayPause, , "Play / pause")
-    MediaIconButton(g, 244, 76, 96, 48, Chr(0xE893), MediaNext, , "Next track")
-    g.SetFont("s8 norm", "Segoe UI")                                  ; a caption under each big button
+    card := CanvasCard(g, 36)
+    g.SetFont("s10 norm", UI_FONT)
+    mediaNow := g.Add("Text", "x20 y46 w320 h24 Center +0x200 +0x4000 c" UI_MUTED, "")   ; 0x4000: "..." when too long
+    MediaIconButton(g, 20, 78, 96, 48, Chr(0xE892), MediaPrev, , "Previous track")
+    MediaIconButton(g, 124, 78, 112, 48, Chr(0xE768) "  " Chr(0xE769), MediaPlayPause, , "Play / pause", "primary")
+    MediaIconButton(g, 244, 78, 96, 48, Chr(0xE893), MediaNext, , "Next track")
+    g.SetFont("s8 norm", UI_FONT)                                     ; a caption under each big button
     for cap in [[20, 96, "Previous"], [124, 112, "Play / pause"], [244, 96, "Next"]]
         g.Add("Text", Format("x{} y128 w{} h16 Center c{}", cap[1], cap[2], UI_MUTED), cap[3])
+    y := 128 + 16 + 10
+    card.h := y - card.y
 
-    ; --- Windows volume
-    y := 156
-    AddSeparator(g, y, 20, 320)
-    y += 16
+    ; --- app volume
+    y += 12
+    AddSection(g, y, "Volume")
+    y += 20
+    card := CanvasCard(g, y)
+    y += 10
     AddLabel(g, 20, y, 120, "App volume")
-    g.SetFont("s9 norm", "Segoe UI")
+    g.SetFont("s10 norm", UI_FONT)
     mediaPct := g.Add("Text", Format("x140 y{} w200 h24 +0x200 Right c{}", y, UI_TEXT), "")
     y += 32
+    AddSeparator(g, y, 20, 320)
+    y += 8
     MediaTextButton(g, 20, y, 40, 28, Chr(0x2212), MediaVolDown, "s12 bold", "Volume down")
-    g.SetFont("s9 norm", "Segoe UI")
-    mediaSlider := g.Add("Slider", Format("x64 y{} w180 h28 Range0-100 AltSubmit NoTicks -Theme Background{}", y + 2, UI_BG), 0)
+    g.SetFont("s9 norm", UI_FONT)
+    mediaSlider := g.Add("Slider", Format("x64 y{} w180 h28 Range0-100 AltSubmit NoTicks -Theme Background{}", y, UI_BG), 0)
     mediaSlider.OnEvent("Change", OnMediaSlider)
     MediaTextButton(g, 248, y, 40, 28, "+", MediaVolUp, "s12 bold", "Volume up")
     mediaMuteBtn := MediaIconButton(g, 296, y, 44, 28, Chr(0xE74F), MediaMute, "s11", "Mute / unmute")
-    y += 36
-    g.SetFont("s8 norm", "Segoe UI")
+    y += 28 + 8
+    g.SetFont("s8 norm", UI_FONT)
     g.Add("Text", Format("x20 y{} w320 h32 c{}", y, UI_MUTED)
         , "Changes only the app that is playing (Spotify, your browser, ...), like the Windows volume mixer. The game stays as it is.")
-    y += 40
+    y += 32 + 10
+    card.h := y - card.y
 
     ; --- hotkeys
-    AddSeparator(g, y, 20, 320)
-    y += 16
-    AddLabel(g, 20, y, 120, "Hotkeys")
-    AddHint(g, 150, y, 190, "empty = none").Opt("Right")
-    y += 32
+    y += 12
+    AddSection(g, y, "Hotkeys").Move(, , 160)     ; leaves room for the hint on the right
+    g.SetFont("s8 norm", UI_FONT)
+    g.Add("Text", Format("x200 y{} w140 h16 Right c{} Background{}", y, UI_MUTED, UI_GROUND), "empty = none")
+    y += 20
+    card := CanvasCard(g, y)
+    y += 10
     for a in MEDIA_ACTIONS {
-        g.SetFont("s9 norm", "Segoe UI")
+        if (A_Index > 1) {
+            AddSeparator(g, y + 8, 20, 320)       ; hairline between rows
+            y += 16
+        }
         AddLabel(g, 20, y, 200, a[2])
         ed := AddEdit(g, 270, y, 70, mediaKeys[a[1]], "Center")
         ed.OnEvent("LoseFocus", OnMediaHotkeyEdit.Bind(a[1]))
-        y += 32
+        y += 24
     }
-    g.SetFont("s8 norm", "Segoe UI")
-    g.Add("Text", Format("x20 y{} w320 h44 c{}", y, UI_MUTED)
+    y += 10
+    card.h := y - card.y
+
+    ; --- footer on the ground under the card, like an iOS list footer
+    y += 8
+    g.SetFont("s8 norm", UI_FONT)
+    g.Add("Text", Format("x20 y{} w320 h44 c{} Background{}", y, UI_MUTED, UI_GROUND)
         , "They work everywhere, also in the game, and aren't passed to it (start a key with ~ to pass it). "
         . "Examples: ^!Space = Ctrl+Alt+Space, F7, #Right = Win+Right.")
-    y += 60
+    y += 44 + 12
 
     mediaGui := g                                 ; only now can the refresh timer touch the window
+    CanvasFinish(g, y)
     ShowRemembered(g, "media", "w" MEDIA_W " h" y)
+    CanvasPaint(g)
     MediaRefresh()
     SetTimer(MediaRefresh, 500)                   ; volume changed elsewhere, a new song in Spotify
 }
 
 ; An icon button in the Windows icon font.
-MediaIconButton(g, x, y, w, h, glyph, onClick, fontSize := "s16", tip := "") {
-    return MediaAddButton(g, x, y, w, h, glyph, onClick, tip, fontSize " norm", MEDIA_ICON_FONT)
+; style: as in AddButton ("" grey pill, "primary" blue pill).
+MediaIconButton(g, x, y, w, h, glyph, onClick, fontSize := "s16", tip := "", style := "") {
+    return MediaAddButton(g, x, y, w, h, glyph, onClick, tip, fontSize " norm", MEDIA_ICON_FONT, style)
 }
 
 MediaTextButton(g, x, y, w, h, text, onClick, font, tip := "") {
     return MediaAddButton(g, x, y, w, h, text, onClick, tip, font, UI_FONT)
 }
 
-MediaAddButton(g, x, y, w, h, text, onClick, tip, font, face) {
-    btn := AddButton(g, x, y, w, h, text, onClick, font, "", face)   ; the same flat pill as every button
+MediaAddButton(g, x, y, w, h, text, onClick, tip, font, face, style := "") {
+    btn := AddButton(g, x, y, w, h, text, onClick, font, style, face)   ; the same flat pill as every button
     if (tip != "")
         mediaTips[btn.Hwnd] := tip
     return btn
@@ -404,7 +426,7 @@ MediaRefresh() {
             mediaSlider.Value := vol
         mediaSlider.Enabled := (exe != "")
         mediaPct.Text := (exe = "") ? "nothing playing" : MediaAppName(exe) "  " (muted ? "muted" : vol "%")
-        mediaPct.SetFont("s9 norm c" ((exe = "") ? UI_MUTED : muted ? COL_WARN : UI_TEXT), "Segoe UI")
+        mediaPct.SetFont("s10 norm c" ((exe = "") ? UI_MUTED : muted ? COL_WARN : UI_TEXT), UI_FONT)
         mediaMuteBtn.Text := muted ? Chr(0xE767) : Chr(0xE74F)   ; muted: show "unmute"
     }
     song := SpotifySong()

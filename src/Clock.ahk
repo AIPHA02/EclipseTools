@@ -146,8 +146,9 @@ SyncUseReply(j, buf, t4) {
         return
     offset := ((t2 - j.t1) + (t3 - t4)) / 2
     delay := (t4 - j.t1) - (t3 - t2)
-    if (delay < 0 || delay > 3000 || Abs(offset) > 86400000)
+    if (delay < -50 || delay > 3000 || Abs(offset) > 86400000)
         return
+    delay := Max(delay, 0)                   ; a few ms below zero is just clock rounding
     j.got += 1
     if (delay < j.bestDelay) {
         j.bestDelay := delay
@@ -247,7 +248,7 @@ ClockStatusText() {
         return "syncing…"
     if (clockState = "ok")
         return "synced " clockInfo
-    return clockLastOkTick ? "sync failed" : "not synced"
+    return (clockState = "fail") ? "sync failed" : "not synced"
 }
 
 ; accent = fresh sync, amber = syncing or old, red = never synced

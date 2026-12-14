@@ -65,7 +65,7 @@ The timers never trust the PC clock. At start-up, and every 10 minutes, the prog
 PokemmoTools.ahk     entry point: #Includes everything in src/
 src/                 the program (one file per tool, plus shared code)
   embedded/          generated: assets as base64 (see below)
-assets/              the original picture, sounds and video
+assets/              the launcher picture, icon, sounds and video
 tools/               build helpers (Python 3)
 .github/workflows/   builds the exe for releases
 ```
@@ -89,7 +89,8 @@ Issues and pull requests are welcome. Keep one tool per file, share UI code thro
 ## Assets
 
 - `assets/sounds/*.wav` were generated for this project and are covered by the MIT licence.
-- `assets/background.jpg` is the launcher picture and `assets/subway.mp4` is a Subway Surfers gameplay clip. Both are **not** covered by the MIT licence, and the game's artwork belongs to its publishers. To use your own clip, replace `assets/subway.mp4` (a muted vertical clip around 320×694 fits the window; keep it small, a few MB) and run `python tools/embed_assets.py`. Without a clip the Subway button just says so.
+- `assets/background.jpg` (the launcher picture) was drawn for this project by `tools/make_background.py` and is covered by the MIT licence. Edit the script and run `python tools/make_background.py` to change it.
+- `assets/subway.mp4` is a Subway Surfers gameplay clip. It is **not** covered by the MIT licence, and the game's artwork belongs to its publishers. To use your own clip, replace `assets/subway.mp4` (a muted vertical clip; keep it small, a few MB) and run `python tools/embed_assets.py`. Without a clip the Subway button just says so.
 
 ## Licence
 

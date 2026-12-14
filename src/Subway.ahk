@@ -1,4 +1,4 @@
-; ============================================================================
+﻿; ============================================================================
 ;  Subway Surfers (just a meme)
 ;  Click it in the launcher and a small muted gameplay loop plays in the corner
 ;  of the screen: always on top, no title bar. Drag it anywhere, right-click for
@@ -7,9 +7,9 @@
 ;  Windows Media Player control; if that isn't available, in an Edge / Chrome
 ;  app window instead.
 ; ============================================================================
-SUBWAY_VIDEO_FILE := TEMP_PREFIX "subway_v1.mp4"
-SUBWAY_PAGE_FILE  := TEMP_PREFIX "subway_v1.html"
-SUBWAY_SIZE       := [240, 520]       ; at 100% display scaling; the clip's shape (320x694)
+SUBWAY_VIDEO_FILE := TEMP_PREFIX "subway_v2.mp4"      ; bump the number when assets/subway.mp4 changes
+SUBWAY_PAGE_FILE  := TEMP_PREFIX "subway_v2.html"
+SUBWAY_SIZE       := [240, 520]       ; at 100% display scaling; the clip is 480x1040, exactly twice that
 SUBWAY_MARGIN     := 12               ; distance from the screen corner
 
 WMP_PLAYING := 3, WMP_BUFFERING := 6, WMP_TRANSITIONING := 9
@@ -19,6 +19,7 @@ subwayPlayer := ""
 subwayMenu := ""
 subwayBrowser := 0                    ; window id of the Edge / Chrome fallback
 subwayStarting := false               ; the browser fallback is being started
+subwayDrag := ""                      ; a drag in progress: {hwnd, mx, my, wx, wy, t, manual}
 
 InitSubway() {
     HotIf(MouseOverSubway)            ; drag with the left button, menu with the right one
@@ -59,7 +60,8 @@ PlaySubway() {
 }
 
 StopSubway(*) {
-    global subwayGui, subwayPlayer, subwayBrowser
+    global subwayGui, subwayPlayer, subwayBrowser, subwayDrag
+    subwayDrag := ""
     if IsObject(subwayGui) {
         try subwayPlayer.close()
         g := subwayGui
@@ -94,7 +96,7 @@ PlaySubwayInWindow() {
     w := Round(SUBWAY_SIZE[1] * k)
     h := Round(SUBWAY_SIZE[2] * k)
 
-    g := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale", "Subway Surfers")
+    g := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +0x2000000", "Subway Surfers")   ; 0x2000000: don't repaint under the video
     g.BackColor := "000000"
     g.OnEvent("Close", StopSubway)
     g.MarginX := 0, g.MarginY := 0
@@ -176,19 +178,47 @@ MouseOverSubway(*) {
     return win = hwnd || DllCall("GetAncestor", "Ptr", win, "UInt", 2, "Ptr") = hwnd    ; 2 = the top-level window
 }
 
-; Hold the left button on the video and drag.
+; Hold the left button on the video and drag. Windows runs its own move loop
+; (smooth, and the script does nothing per mouse move); a timer only notices the end.
 DragSubway(*) {
+    global subwayDrag
     hwnd := SubwayHwnd()
-    if !hwnd
+    if (!hwnd || IsObject(subwayDrag))
         return
-    MouseGetPos(&mx0, &my0)
-    WinGetPos(&wx0, &wy0, , , "ahk_id " hwnd)
-    while GetKeyState("LButton", "P") {
-        MouseGetPos(&mx, &my)
-        try WinMove(wx0 + mx - mx0, wy0 + my - my0, , , "ahk_id " hwnd)
-        Sleep(10)
+    MouseGetPos(&mx, &my)
+    WinGetPos(&wx, &wy, , , "ahk_id " hwnd)
+    subwayDrag := {hwnd: hwnd, mx: mx, my: my, wx: wx, wy: wy, t: A_TickCount, manual: false}
+    DllCall("ReleaseCapture")                                     ; the player holds the mouse
+    PostMessage(0xA1, 2, ((my & 0xFFFF) << 16) | (mx & 0xFFFF), , "ahk_id " hwnd)   ; WM_NCLBUTTONDOWN, HTCAPTION
+    SetTimer(WatchSubwayDrag, 25)
+}
+
+WatchSubwayDrag() {
+    global subwayDrag
+    d := subwayDrag
+    if !IsObject(d) {
+        SetTimer(WatchSubwayDrag, 0)
+        return
     }
-    SaveWindowPos(hwnd)
+    alive := WinExist("ahk_id " d.hwnd)
+    if (!alive || !GetKeyState("LButton", "P")) {                 ; the button is up: done
+        SetTimer(WatchSubwayDrag, 0)
+        subwayDrag := ""
+        if alive {
+            PostMessage(0x1F, 0, 0, , "ahk_id " d.hwnd)           ; WM_CANCELMODE: never leave a move loop stuck
+            h := d.hwnd
+            SetTimer(() => WinExist("ahk_id " h) && SaveWindowPos(h), -80)
+        }
+        return
+    }
+    MouseGetPos(&mx, &my)
+    if (!d.manual && A_TickCount - d.t > 250) {                   ; Windows didn't pick the drag up (some browser windows)
+        WinGetPos(&wx, &wy, , , "ahk_id " d.hwnd)
+        if (wx = d.wx && wy = d.wy && Abs(mx - d.mx) + Abs(my - d.my) > 12)
+            d.manual := true
+    }
+    if d.manual
+        try WinMove(d.wx + mx - d.mx, d.wy + my - d.my, , , "ahk_id " d.hwnd)
 }
 
 ShowSubwayMenu(*) {

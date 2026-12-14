@@ -17,7 +17,8 @@ GRID_ROWS         := 6
 GRID_LINE_PX      := 3
 HIGHLIGHT_LINE_PX := 4
 
-GRID_COLX := [104, 164, 224, 284, 348]     ; settings window columns: X, Y, W, H, Color
+GRID_COLX := [104, 164, 224, 284, 344]     ; settings window columns: X, Y, W, H, Color (52 wide, 8 apart; Color 72)
+GRID_MAX_PX := 100000                       ; sanity limit for any coordinate or size
 
 GRID_DEFAULTS := Map(
     "1440", Map(
@@ -53,11 +54,16 @@ LoadGridSettings() {
         cfg := Map("Name", GRID_DEFAULTS[mode]["Name"])
         for field in GRID_FIELDS {
             def := GRID_DEFAULTS[mode][field]
-            val := IniRead(CONFIG_FILE, mode, field, def)
-            if IsColorField(field)
-                cfg[field] := IsHexColor(val) ? val : def
-            else
-                cfg[field] := IsNumber(val) ? Round(val) : def
+            val := Trim(IniRead(CONFIG_FILE, mode, field, def))
+            if IsColorField(field) {
+                val := StrUpper(LTrim(val, "#"))
+                cfg[field] := (IsHexColor(val) && val != "000000") ? val : def
+            } else {
+                ok := IsNumber(val) && Abs(val) <= GRID_MAX_PX
+                if (ok && RegExMatch(field, "[WH]$") && Round(val) < 1)
+                    ok := false                       ; a grid or frame needs a size
+                cfg[field] := ok ? Round(val) : def
+            }
         }
         gridConfigs[mode] := cfg
     }
@@ -83,25 +89,34 @@ IsHexColor(s) => RegExMatch(s, "i)^[0-9A-F]{6}$")
 StartGridOverlay(mode, *) {
     global gridOverlay, gridVisible, gridMode, gridToggleKey
 
-    DestroyGridOverlay()
+    prev := gridOverlay                   ; replaced only once the new one is up: no flicker on re-launch
     gridMode := mode
     cfg := gridConfigs[mode]
+    t := GRID_LINE_PX
 
+    ; The window is just big enough for the grid and the frame (clipped to the screens),
+    ; not the whole desktop: less for Windows to composite, and nothing invisible on top of the game.
+    left   := Min(cfg["GridX"], cfg["HighlightX"])
+    top    := Min(cfg["GridY"], cfg["HighlightY"])
+    right  := Max(cfg["GridX"] + cfg["GridW"] + t, cfg["HighlightX"] + cfg["HighlightW"])
+    bottom := Max(cfg["GridY"] + cfg["GridH"] + t, cfg["HighlightY"] + cfg["HighlightH"])
     vx := SysGet(SM_XVIRTUALSCREEN)
     vy := SysGet(SM_YVIRTUALSCREEN)
-    vw := SysGet(SM_CXVIRTUALSCREEN)
-    vh := SysGet(SM_CYVIRTUALSCREEN)
+    left   := Max(left, vx)
+    top    := Max(top, vy)
+    right  := Min(right, vx + SysGet(SM_CXVIRTUALSCREEN))
+    bottom := Min(bottom, vy + SysGet(SM_CYVIRTUALSCREEN))
 
-    ; click-through, borderless window; black is the transparent color
+    ; click-through, borderless window; black is the transparent color.
+    ; -DPIScale: every number here is a real screen pixel, the same unit Pick area measures.
     ov := Gui("+AlwaysOnTop -Caption +ToolWindow +E0x80020 -DPIScale")    ; click-through + layered
     ov.BackColor := "000000"
     DllCall("SetLayeredWindowAttributes", "Ptr", ov.Hwnd, "UInt", 0, "UChar", 255, "UInt", 1)   ; black = see-through
 
-    x0 := cfg["GridX"] - vx
-    y0 := cfg["GridY"] - vy
+    x0 := cfg["GridX"] - left
+    y0 := cfg["GridY"] - top
     w := cfg["GridW"]
     h := cfg["GridH"]
-    t := GRID_LINE_PX
     color := cfg["GridColor"]
 
     Loop GRID_COLS + 1
@@ -109,14 +124,16 @@ StartGridOverlay(mode, *) {
     Loop GRID_ROWS + 1
         AddBar(ov, x0, y0 + Round((A_Index - 1) * h / GRID_ROWS), w + t, t, color)
 
-    AddFrame(ov, cfg["HighlightX"] - vx, cfg["HighlightY"] - vy
+    AddFrame(ov, cfg["HighlightX"] - left, cfg["HighlightY"] - top
                , cfg["HighlightW"], cfg["HighlightH"]
                , HIGHLIGHT_LINE_PX, cfg["HighlightColor"])
 
-    ov.Show(Format("x{} y{} w{} h{} NoActivate", vx, vy, vw, vh))
+    ov.Show(Format("x{} y{} w{} h{} NoActivate", left, top, Max(right - left, 1), Max(bottom - top, 1)))
 
     gridOverlay := ov
     gridVisible := true
+    if IsObject(prev)
+        prev.Destroy()
 
     ; the toggle key is only grabbed while an overlay exists
     if !SetGridHotkey(gridToggleKey) {
@@ -135,14 +152,6 @@ AddFrame(g, x, y, w, h, t, color) {
     AddBar(g, x, y + h - t, w, t, color)      ; bottom
     AddBar(g, x, y, t, h, color)              ; left
     AddBar(g, x + w - t, y, t, h, color)      ; right
-}
-
-DestroyGridOverlay() {
-    global gridOverlay, gridVisible
-    if IsObject(gridOverlay)
-        gridOverlay.Destroy()
-    gridOverlay := ""
-    gridVisible := false
 }
 
 ToggleGridOverlay(*) {
@@ -174,7 +183,7 @@ OpenGridGUI(*) {
     gridGui := g
 
     ; --- toggle key
-    y := 12
+    y := 16
     AddLabel(g, 20, y, 80, "Toggle key")
     gridEdits["toggle"] := AddEdit(g, GRID_COLX[1], y, 90, gridToggleKey)
     AddHint(g, 204, y, 200, "e.g. F1, ^t, #g")
@@ -183,26 +192,28 @@ OpenGridGUI(*) {
     AddSeparator(g, y, 20, GRID_W - 40)
 
     ; --- column labels, then one block per resolution
-    y += 12
+    y += 8
     for i, head in ["X", "Y", "W", "H", "Color"]
         AddHint(g, GRID_COLX[i] + 3, y, 60, head)
-    y += 28
+    y += 32
     for i, mode in GRID_MODES {
         y := AddGridModeBlock(g, mode, y)
         if (i < GRID_MODES.Length) {
             y += 8
             AddSeparator(g, y, 20, GRID_W - 40)
-            y += 12
+            y += 16
         }
     }
 
     ; --- bottom buttons
-    y += 20
+    y += 8
+    AddSeparator(g, y, 20, GRID_W - 40)
+    y += 16
     AddButton(g, 20, y, 168, 32, "Save", SaveGridFromGui, "s10 bold")
     AddButton(g, 196, y, 168, 32, "Reset defaults", ResetGridDefaults, "s10 bold")
     AddButton(g, 372, y, 168, 32, "Close", CloseGridGUI, "s10 bold")
 
-    ShowRemembered(g, "grid", "w" GRID_W " h" (y + 32 + 20))
+    ShowRemembered(g, "grid", "w" GRID_W " h" (y + 32 + 16))
 }
 
 ; Closing the window ends the tool, unless a grid is on screen: then the grid
@@ -252,9 +263,9 @@ CaptureGridArea(mode, prefix, *) {
     if IsObject(gridGui)
         gridGui.Minimize()
 
-    Hotkey("Space", onSpace, "On")
-    Hotkey("Escape", onCancel, "On")
     try {
+        Hotkey("*Space", onSpace, "On")           ; * = works even with a modifier held
+        Hotkey("*Escape", onCancel, "On")
         while (state.points.Length < 2 && !state.cancelled && IsObject(gridGui)) {
             MouseGetPos(&mx, &my)
             if (state.points.Length = 0) {
@@ -267,8 +278,8 @@ CaptureGridArea(mode, prefix, *) {
             Sleep(30)
         }
     } finally {
-        Hotkey("Space", "Off")
-        Hotkey("Escape", "Off")
+        try Hotkey("*Space", "Off")
+        try Hotkey("*Escape", "Off")
         ToolTip()
         gridPicking := false
     }
@@ -281,11 +292,17 @@ CaptureGridArea(mode, prefix, *) {
 
     a := state.points[1]
     b := state.points[2]
+    aw := Abs(b[1] - a[1])
+    ah := Abs(b[2] - a[2])
+    if (aw < 1 || ah < 1) {                       ; both corners on one line: nothing sensible to save
+        ShowTip("Both corners were on the same line. Try again.", 3000)
+        return
+    }
     gridEdits[mode "." prefix "X"].Value := Min(a[1], b[1])
     gridEdits[mode "." prefix "Y"].Value := Min(a[2], b[2])
-    gridEdits[mode "." prefix "W"].Value := Abs(b[1] - a[1])
-    gridEdits[mode "." prefix "H"].Value := Abs(b[2] - a[2])
-    ShowTip("Area set: " Abs(b[1] - a[1]) " × " Abs(b[2] - a[2]))
+    gridEdits[mode "." prefix "W"].Value := aw
+    gridEdits[mode "." prefix "H"].Value := ah
+    ShowTip("Area set: " aw " × " ah "   (press Save to apply)", 3000)
 }
 
 LockPoint(state, *) {
@@ -306,13 +323,18 @@ SaveGridFromGui(*) {
                 raw := LTrim(raw, "#")
                 if !IsHexColor(raw)
                     return GridBadInput(mode, field, "needs a 6-digit hex color, e.g. 00FFFF")
+                if (raw = "000000")
+                    return GridBadInput(mode, field, "pure black is see-through. Use 010101 for near-black.")
                 cfg[field] := StrUpper(raw)
             } else {
-                if !IsInteger(raw)
+                if (StrLen(raw) > 7 || !IsInteger(raw))
                     return GridBadInput(mode, field, "needs a whole number")
-                if (RegExMatch(field, "[WH]$") && Integer(raw) < 1)
+                n := Integer(raw)
+                if (Abs(n) > GRID_MAX_PX)
+                    return GridBadInput(mode, field, "is too large (limit " GRID_MAX_PX ")")
+                if (RegExMatch(field, "[WH]$") && n < 1)
                     return GridBadInput(mode, field, "must be at least 1")
-                cfg[field] := Integer(raw)
+                cfg[field] := n
             }
         }
         scratch[mode] := cfg
@@ -321,8 +343,11 @@ SaveGridFromGui(*) {
     newKey := Trim(gridEdits["toggle"].Value)
     if (newKey = "")
         newKey := gridToggleKey
-    if !IsHotkeyAvailable("grid", newKey, ToggleGridOverlay)
-        return MsgBox("'" newKey "' can't be used: it's not a valid hotkey, or it is already taken.`nExamples: Up, F1, ^t, #g", GRID_TITLE, "Icon!")
+    if !IsHotkeyAvailable("grid", newKey, ToggleGridOverlay) {
+        MsgBox("'" newKey "' can't be used: it's not a valid hotkey, or it is already taken.`nExamples: Up, F1, ^t, #g", GRID_TITLE, "Icon!")
+        gridEdits["toggle"].Value := gridToggleKey
+        return
+    }
 
     gridToggleKey := newKey
     for mode, cfg in scratch
@@ -336,8 +361,12 @@ SaveGridFromGui(*) {
     ShowTip("Saved", 1500)
 }
 
+; "1440p / Breed box X needs a whole number" - and the offending field gets the focus.
 GridBadInput(mode, field, msg) {
-    MsgBox(mode "p / " field ": " msg, GRID_TITLE, "Icon!")
+    name := RegExReplace(field, "^Highlight", "Breed box ")
+    name := RegExReplace(name, "^Grid", "Grid ")
+    MsgBox(mode "p / " name " " msg, GRID_TITLE, "Icon!")
+    try gridEdits[mode "." field].Focus()
 }
 
 ResetGridDefaults(*) {

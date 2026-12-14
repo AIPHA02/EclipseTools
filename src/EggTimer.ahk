@@ -1,4 +1,4 @@
-; ============================================================================
+﻿; ============================================================================
 ;  Egg Timer
 ;  Plays a heads-up sound N seconds before your egg hatches. Eggs hatch on a
 ;  server tick: one fixed second of the minute (you set it). The timer counts
@@ -45,7 +45,7 @@ LoadEggSettings() {
     eggTickSec := IsInteger(sec) ? Min(59, Max(0, Integer(sec))) : 0
     al := IniRead(CONFIG_FILE, "General", "AlertSeconds", EGG_DEFAULT_ALERT)
     eggAlertSecs := IsInteger(al) ? Min(120, Max(1, Integer(al))) : EGG_DEFAULT_ALERT
-    eggCompact := (IniRead(CONFIG_FILE, "General", "Compact", 0) != 0)
+    eggCompact := (IniRead(CONFIG_FILE, "General", "Compact", 0) = 1)
     eggTickOn := (IniRead(CONFIG_FILE, "Audio", "TickSoundOn", 1) != 0)
     eggResetKey := Trim(IniRead(CONFIG_FILE, "General", "ResetHotkey", "F2"))
     eggOneMinKey := Trim(IniRead(CONFIG_FILE, "General", "OneMinuteHotkey", "F3"))
@@ -122,16 +122,16 @@ EggTick() {
         if (eggEndMs - nowA <= 0) {              ; the egg hatched: the next cycle starts at once
             eggFlashUntil := nowA + 4000
             PlayAlertSound("hatch")
-            eggLastTick := TickIndex(eggEndMs)         ; this tick is announced
             while (eggEndMs - nowA <= 0)
                 eggEndMs += EggTicksTotal() * MS_PER_MIN
             eggAlerted := false
+            eggLastTick := TickIndex(nowA)             ; the hatch tick has its own sound
         }
         remain := eggEndMs - nowA
         tick := TickIndex(nowA)
         if (eggLastTick = -1) {
             eggLastTick := tick
-        } else if (tick != eggLastTick) {
+        } else if (tick > eggLastTick) {           ; ">" so a small clock correction can't replay a tick
             eggLastTick := tick
             if (eggTickOn && remain > eggAlertSecs * 1000)       ; not on top of the heads-up
                 PlayAlertSound("tick", QUIET_TICK_VOLUME)
@@ -171,6 +171,12 @@ OnEggAlertSeconds(ctrl, *) {
     if (Integer(v) != eggAlertSecs)
         ctrl.Value := eggAlertSecs
     SetTimer(SaveEggSettings, -400)
+}
+
+OnEggFieldLeave(which, ctrl, *) {
+    cur := (which = "tick") ? eggTickSec : eggAlertSecs
+    if (ctrl.Value != cur)                         ; only when it differs: a rewrite would re-trigger Change
+        ctrl.Value := cur
 }
 
 OnEggMethod(ctrl, *) {
@@ -243,8 +249,14 @@ OnEggHotkeyEdit(slot, ctrl, *) {
 
 ; The buttons show their hotkey.
 ShowEggHotkeyLabels() {
-    eggBtnReset.Text := "Reset" (eggResetKey != "" ? "  [" eggResetKey "]" : "")
-    eggBtnOneMin.Text := "1 min left" (eggOneMinKey != "" ? "  [" eggOneMinKey "]" : "")
+    eggBtnReset.Text := "Reset" EggKeyHint(eggResetKey)
+    eggBtnOneMin.Text := "1 min left" EggKeyHint(eggOneMinKey)
+}
+
+EggKeyHint(key) {
+    if (key = "")
+        return ""
+    return " [" (StrLen(key) > 8 ? SubStr(key, 1, 7) "…" : key) "]"
 }
 
 ; Collapse to just the countdown, so the window can stay on top while breeding.
@@ -258,14 +270,15 @@ ToggleEggCompact(*) {
 
 CloseEggGUI(*) {
     global eggGui, eggRunning
+    g := eggGui
+    eggGui := ""
     eggRunning := false
     SetTimer(EggTick, 0)
     DropSoundRows("headsUp", "tick", "hatch")
     UnbindHotkey("eggReset")
     UnbindHotkey("eggOneMin")
-    UntrackWindow(eggGui)
-    eggGui.Destroy()
-    eggGui := ""
+    UntrackWindow(g)
+    g.Destroy()
 }
 
 ; ============================================================================
@@ -290,26 +303,30 @@ OpenEggGUI(*) {
 
     ; --- countdown (the part that stays when compact)
     g.SetFont("s40 bold", "Consolas")
-    eggTime := g.Add("Text", "x20 y40 w320 h62 Center c" UI_MUTED, "-:--")
+    eggTime := g.Add("Text", "x20 y40 w320 h64 Center c" UI_MUTED, "-:--")
     g.SetFont("s10 norm", "Segoe UI")
-    eggStatus := g.Add("Text", "x20 y104 w320 h20 Center c" UI_MUTED, "")
-    eggBar := g.Add("Progress", "x20 y130 w320 h8 -Theme -Smooth Background" UI_LINE " c" ACCENT " Range0-1000", 0)
-    eggBtnReset := AddButton(g, 20, 152, 120, 32, "", StartEggCycle, "s10 bold")
-    eggBtnOneMin := AddButton(g, 148, 152, 132, 32, "", EggOneMinuteLeft, "s10 bold")
-    eggBtnStop := AddButton(g, 288, 152, 52, 32, "Stop", StopEggCycle, "s10 bold")
+    eggStatus := g.Add("Text", "x20 y104 w320 h24 +0x200 Center c" UI_MUTED, "")
+    eggBar := g.Add("Progress", "x20 y136 w320 h8 -Theme -Smooth Background" UI_LINE " c" ACCENT " Range0-1000", 0)
+    eggBtnReset := AddButton(g, 20, 160, 104, 32, "", StartEggCycle)
+    eggBtnOneMin := AddButton(g, 132, 160, 152, 32, "", EggOneMinuteLeft)
+    eggBtnStop := AddButton(g, 292, 160, 48, 32, "Stop", StopEggCycle)
     ShowEggHotkeyLabels()
     eggBtnStop.Enabled := false
-    eggCompactH := 152 + 32 + 16
+    eggCompactH := 160 + 32 + 16
 
     ; --- settings
     y := eggCompactH
     AddSeparator(g, y, 20, 320)
     y += 16
     AddLabel(g, 20, y, 200, "Tick second")
-    AddEdit(g, 270, y, 70, eggTickSec, "Center Number Limit2").OnEvent("Change", OnEggTickSecond)
+    ed := AddEdit(g, 270, y, 70, eggTickSec, "Center Number Limit2")
+    ed.OnEvent("Change", OnEggTickSecond)
+    ed.OnEvent("LoseFocus", OnEggFieldLeave.Bind("tick"))
     y += 32
     AddLabel(g, 20, y, 200, "Heads-up (seconds)")
-    AddEdit(g, 270, y, 70, eggAlertSecs, "Center Number Limit3").OnEvent("Change", OnEggAlertSeconds)
+    ed := AddEdit(g, 270, y, 70, eggAlertSecs, "Center Number Limit3")
+    ed.OnEvent("Change", OnEggAlertSeconds)
+    ed.OnEvent("LoseFocus", OnEggFieldLeave.Bind("alert"))
     y += 32
     AddLabel(g, 20, y, 90, "Method")
     g.SetFont("s9 norm", "Segoe UI")

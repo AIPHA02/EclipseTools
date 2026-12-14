@@ -1,7 +1,7 @@
 ; ============================================================================
 ;  Shared code: settings file, look & feel, window helpers, sound playback
 ; ============================================================================
-CONFIG_FILE := A_ScriptDir "\Settings.ini"      ; one file; every tool only touches its own keys
+CONFIG_FILE := PickConfigFile()                 ; one file; every tool only touches its own keys
 TEMP_PREFIX := A_Temp "\pokemmo_tools_"         ; files the program unpacks (sounds, video)
 MS_PER_MIN  := 60000
 
@@ -27,6 +27,22 @@ SM_CXVIRTUALSCREEN := 78, SM_CYVIRTUALSCREEN := 79
 ; ============================================================================
 ;  Small helpers
 ; ============================================================================
+; Settings.ini lives next to the program. If that folder is read-only (Program Files, a
+; protected Documents folder), use %AppData%\PokeMMO Tools instead so settings still save.
+PickConfigFile() {
+    path := A_ScriptDir "\Settings.ini"
+    try {
+        if FileExist(path)
+            FileOpen(path, "a").Close()           ; only checks that we may write to it
+        else
+            FileAppend("", path, "UTF-16")        ; created as Unicode so any file path survives
+        return path
+    }
+    dir := A_AppData "\PokeMMO Tools"
+    try DirCreate(dir)
+    return dir "\Settings.ini"
+}
+
 ShowTip(text, ms := 2500) {
     ToolTip(text)
     SetTimer(HideTip, -ms)            ; same function every time = re-arms the timer
@@ -47,12 +63,16 @@ WriteBase64File(b64, path) {
     size := 0
     DllCall("Crypt32\CryptStringToBinaryW", "Str", b64, "UInt", 0, "UInt", 1
           , "Ptr", 0, "UInt*", &size, "Ptr", 0, "Ptr", 0)
+    if (size < 1)
+        throw Error("Couldn't decode the built-in file")
     buf := Buffer(size)
     DllCall("Crypt32\CryptStringToBinaryW", "Str", b64, "UInt", 0, "UInt", 1
           , "Ptr", buf, "UInt*", &size, "Ptr", 0, "Ptr", 0)
-    f := FileOpen(path, "w")
+    tmp := path ".tmp"                            ; write beside it, then move into place,
+    f := FileOpen(tmp, "w")                       ; so a half-written file is never left behind
     f.RawWrite(buf, size)
     f.Close()
+    FileMove(tmp, path, true)
 }
 
 
@@ -347,7 +367,9 @@ AddSoundRow(g, kind, label, y, toggle := "") {
     RefreshSoundRows()
 }
 
-PickSoundFile(kind, *) {
+PickSoundFile(kind, ctrl := "", *) {
+    if IsObject(ctrl)
+        ctrl.Gui.Opt("+OwnDialogs")               ; the dialog stays above an always-on-top (PiP) window
     file := FileSelect(3, A_ScriptDir, "Select a sound", "Audio files (*.wav; *.mp3)")
     if (file = "")
         return

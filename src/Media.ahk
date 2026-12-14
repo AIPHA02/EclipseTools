@@ -213,8 +213,8 @@ AddMediaStrip(g, y) {
     MediaIconButton(g, 20, y, 64, 28, Chr(0xE892), MediaPrev, "s10", "Previous track")
     MediaIconButton(g, 88, y, 64, 28, Chr(0xE768) " " Chr(0xE769), MediaPlayPause, "s10", "Play / pause")
     MediaIconButton(g, 156, y, 64, 28, Chr(0xE893), MediaNext, "s10", "Next track")
-    MediaTextButton(g, 236, y, 50, 28, "Vol " Chr(0x2212), MediaVolDown, "s9 bold", "Volume down (only the app that is playing)")
-    MediaTextButton(g, 290, y, 50, 28, "Vol +", MediaVolUp, "s9 bold", "Volume up (only the app that is playing)")
+    MediaTextButton(g, 236, y, 50, 28, "Vol " Chr(0x2212), MediaVolDown, "s9 w600", "Volume down (only the app that is playing)")
+    MediaTextButton(g, 290, y, 50, 28, "Vol +", MediaVolUp, "s9 w600", "Volume up (only the app that is playing)")
 }
 
 ; ============================================================================
@@ -336,19 +336,15 @@ OpenMediaGUI(*) {
 
 ; An icon button in the Windows icon font.
 MediaIconButton(g, x, y, w, h, glyph, onClick, fontSize := "s16", tip := "") {
-    g.SetFont(fontSize " norm", MEDIA_ICON_FONT)
-    return MediaAddButton(g, x, y, w, h, glyph, onClick, tip)
+    return MediaAddButton(g, x, y, w, h, glyph, onClick, tip, fontSize " norm", MEDIA_ICON_FONT)
 }
 
 MediaTextButton(g, x, y, w, h, text, onClick, font, tip := "") {
-    g.SetFont(font, "Segoe UI")
-    return MediaAddButton(g, x, y, w, h, text, onClick, tip)
+    return MediaAddButton(g, x, y, w, h, text, onClick, tip, font, UI_FONT)
 }
 
-MediaAddButton(g, x, y, w, h, text, onClick, tip) {
-    btn := g.Add("Button", Format("x{} y{} w{} h{}", x, y, w, h), text)
-    btn.OnEvent("Click", onClick)
-    DarkControl(btn)
+MediaAddButton(g, x, y, w, h, text, onClick, tip, font, face) {
+    btn := AddButton(g, x, y, w, h, text, onClick, font, "", face)   ; the same flat pill as every button
     if (tip != "")
         mediaTips[btn.Hwnd] := tip
     return btn

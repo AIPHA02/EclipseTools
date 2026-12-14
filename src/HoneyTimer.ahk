@@ -134,40 +134,61 @@ OpenHoneyGUI(*) {
     honeyShown := ""
 
     g := NewWindow("Honey Tree Timer", CloseHoneyGUI)
-    AddPiPToggle(g, "honey", 340, 12)
+    CanvasStart(g, HONEY_W)                ; first: the cards are drawn behind every control
+    AddPiPToggle(g, "honey", 340, 10)
 
-    g.SetFont("s40 bold", "Consolas")
-    honeyTime := g.Add("Text", "x20 y40 w320 h64 Center c" UI_MUTED, "1:00:00")
-    g.SetFont("s10 norm", "Segoe UI")
-    honeyStatus := g.Add("Text", "x20 y104 w320 h24 +0x200 Center c" UI_MUTED, "")
-    honeyBtnStart := AddButton(g, 20, 140, 210, 32, "Start", HoneyStart, "s10 bold")
-    honeyBtnClear := AddButton(g, 238, 140, 102, 32, "Clear", HoneyClear, "s10 bold")
-
+    ; --- the countdown card
+    card := CanvasCard(g, 36)
+    g.SetFont("s40 w300", UI_FONT)
+    honeyTime := g.Add("Text", "x20 y44 w320 h64 Center c" UI_MUTED, "1:00:00")
+    g.SetFont("s10 norm", UI_FONT)
+    honeyStatus := g.Add("Text", "x20 y108 w320 h24 +0x200 Center c" UI_MUTED, "")
+    honeyBtnStart := AddButton(g, 20, 144, 208, 36, "Start", HoneyStart, "s10 w600", "primary")
+    honeyBtnClear := AddButton(g, 236, 144, 104, 36, "Clear", HoneyClear, "s10 w600")
+    y := 144 + 36
     if MEDIA_ENABLED {
-        AddMediaStrip(g, 182)             ; music controls
-        y := 182 + 28 + 16
-    } else {
-        y := 188
+        AddMediaStrip(g, y + 10)          ; music controls
+        y += 10 + 28
     }
-    AddSeparator(g, y, 20, 320)
-    y += 16
+    card.h := y + 12 - card.y
+
+    ; --- alert settings
+    y += 12 + 20
+    AddSection(g, y, "Alert")
+    y += 20
+    card := CanvasCard(g, y)
+    y += 10
     AddLabel(g, 20, y, 70, "Warn")
     honeyWarnEdit := AddEdit(g, 94, y, 56, honeyWarnMin, "Number Center Limit2")
     honeyWarnEdit.OnEvent("Change", OnHoneyWarnEdit)
     honeyWarnEdit.OnEvent("LoseFocus", OnHoneyWarnLeave)
-    AddHint(g, 158, y, 182, "minutes before the respawn · 0 = off")
+    AddHint(g, 158, y, 182, "minutes before · 0 = off")
     y += 32
+    AddSeparator(g, y, 20, 320)
+    y += 8
     AddVolumeRow(g, y)
     y += 32
-    AddSoundRow(g, "honey", "Alert", y)
-    y += 36
-
     AddSeparator(g, y, 20, 320)
-    y += 16
+    y += 8
+    AddSoundRow(g, "honey", "Alert", y)
+    y += 24 + 10
+    card.h := y - card.y
+
+    ; --- atomic clock
+    y += 20
+    AddSection(g, y, "Atomic clock")
+    y += 20
+    card := CanvasCard(g, y)
+    y += 10
     honeyFooter := AddClockFooter(g, y)
+    y += 24 + 10
+    card.h := y - card.y
+    y += 12
 
     honeyGui := g                         ; only now can the 500 ms tick touch the window
-    ShowRemembered(g, "honey", "w" HONEY_W " h" (y + 24 + 16))
+    CanvasFinish(g, y)
+    ShowRemembered(g, "honey", "w" HONEY_W " h" y)
+    CanvasPaint(g)
     HoneyRefresh()
 }
 
@@ -200,10 +221,10 @@ HoneyRefresh(nowA := 0) {
 
     if (state != honeyShown) {                   ; colours and buttons only change with the state
         honeyShown := state
-        honeyTime.SetFont("c" col " s40 bold", "Consolas")
-        honeyStatus.SetFont("c" col " s10 norm", "Segoe UI")
+        honeyTime.SetFont("c" (state = "run" ? UI_TEXT : col) " s40 w300", UI_FONT)
+        honeyStatus.SetFont("c" col " s10 norm", UI_FONT)
         honeyBtnStart.Text := (state = "run") ? "Restart" : "Start"
-        honeyBtnClear.Enabled := (state != "idle")
+        SetButtonEnabled(honeyBtnClear, state != "idle")
     }
     SetIfChanged(honeyTime, text)
     SetIfChanged(honeyStatus, status)

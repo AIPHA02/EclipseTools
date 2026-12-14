@@ -5,17 +5,23 @@ CONFIG_FILE := PickConfigFile()                 ; one file; every tool only touc
 TEMP_PREFIX := DataDir() "pokemmo_tools_"       ; files the program unpacks (sounds, picture, video)
 MS_PER_MIN  := 60000
 
-; ---- look (every window uses the same dark theme)
-UI_BG     := "181818"
-UI_TEXT   := "F2F2F2"
-UI_LABEL  := "D8D8D8"
-UI_MUTED  := "8A8A8A"
-UI_FIELD  := "2A2A2A"
-UI_LINE   := "333333"
-ACCENT    := "E3B54A"
-COL_GOOD  := "6FCF97"
-COL_WARN  := "F2994A"
-COL_BAD   := "EB5757"
+; ---- look: iOS-style dark "inset grouped" design. Rounded cards (UI_BG) sit on a black ground
+; (UI_GROUND); the window colour is the card colour, so every control blends into its card.
+UI_GROUND := "000000"                 ; behind the cards, and the title bar
+UI_BG     := "1C1C1E"                 ; cards (and the window colour)
+UI_FILL   := "2C2C2E"                 ; buttons and input fields on a card
+UI_TEXT   := "FFFFFF"
+UI_LABEL  := "FFFFFF"
+UI_MUTED  := "8E8E93"
+UI_FIELD  := "2C2C2E"
+UI_LINE   := "38383A"                 ; hairlines between rows
+ACCENT    := "0A84FF"                 ; iOS system blue
+COL_GOOD  := "30D158"
+COL_WARN  := "FF9F0A"
+COL_BAD   := "FF453A"
+UI_FONT   := "Segoe UI"
+CARD_X := 8, CARD_W := 344            ; cards in a 360 px wide window; content stays at x 20..340
+CARD_RADIUS := 12
 
 ; "always on top" (PiP) state per window
 pip := Map("launcher", false, "grid", false, "egg", false, "honey", false, "media", false)
@@ -201,6 +207,16 @@ DarkTitleBar(g) {
         if DllCall("dwmapi\DwmSetWindowAttribute", "Ptr", g.Hwnd, "Int", 20, "Int*", 1, "Int", 4)
             DllCall("dwmapi\DwmSetWindowAttribute", "Ptr", g.Hwnd, "Int", 19, "Int*", 1, "Int", 4)
     }
+    ; Windows 11: the title bar takes the ground colour, a quiet border, round corners (ignored elsewhere)
+    try DllCall("dwmapi\DwmSetWindowAttribute", "Ptr", g.Hwnd, "Int", 35, "UInt*", ColorRef(UI_GROUND), "Int", 4)
+    try DllCall("dwmapi\DwmSetWindowAttribute", "Ptr", g.Hwnd, "Int", 34, "UInt*", ColorRef(UI_LINE), "Int", 4)
+    try DllCall("dwmapi\DwmSetWindowAttribute", "Ptr", g.Hwnd, "Int", 33, "Int*", 2, "Int", 4)   ; DWMWCP_ROUND
+}
+
+; "RRGGBB" as a Windows COLORREF (0x00BBGGRR).
+ColorRef(hex) {
+    v := Integer("0x" hex)
+    return ((v & 0xFF) << 16) | (v & 0xFF00) | ((v >> 16) & 0xFF)
 }
 
 DarkControl(ctrl, theme := "DarkMode_Explorer") {       ; dark buttons / dropdowns on Windows 10/11
@@ -308,38 +324,187 @@ FlashTaskbar(g) {
     }
 }
 
-AddLabel(g, x, y, w, text, opts := "") {                 ; bold row label
-    g.SetFont("s9 bold", "Segoe UI")
+AddLabel(g, x, y, w, text, opts := "") {                 ; row label, like an iOS list row
+    g.SetFont("s10 norm", UI_FONT)
     return g.Add("Text", Format("x{} y{} w{} h24 +0x200 c{} {}", x, y, w, UI_LABEL, opts), text)
 }
 
 AddHint(g, x, y, w, text) {                              ; small grey text
-    g.SetFont("s8 norm", "Segoe UI")
+    g.SetFont("s8 norm", UI_FONT)
     return g.Add("Text", Format("x{} y{} w{} h24 +0x200 c{}", x, y, w, UI_MUTED), text)
 }
 
-AddSeparator(g, y, x, w) {
+; A section title above a card, on the black ground ("SOUNDS"), like iOS grouped lists.
+AddSection(g, y, text, x := 20) {
+    g.SetFont("s8 norm", UI_FONT)
+    return g.Add("Text", Format("x{} y{} w300 h16 c{} Background{}", x, y, UI_MUTED, UI_GROUND), StrUpper(text))
+}
+
+AddSeparator(g, y, x, w) {                               ; hairline between rows of a card
     g.Add("Text", Format("x{} y{} w{} h1 Background{}", x, y, w, UI_LINE))
 }
 
 AddEdit(g, x, y, w, value, opts := "") {
-    g.SetFont("s9 norm", "Segoe UI")
+    g.SetFont("s10 norm", UI_FONT)
     return g.Add("Edit", Format("x{} y{} w{} h24 c{} Background{} -E0x200 {}", x, y, w, UI_TEXT, UI_FIELD, opts), value)
 }
 
-AddButton(g, x, y, w, h, text, onClick, font := "s9 bold") {
-    g.SetFont(font, "Segoe UI")
-    btn := g.Add("Button", Format("x{} y{} w{} h{}", x, y, w, h), text)
-    btn.OnEvent("Click", onClick)
-    DarkControl(btn)
+; A flat button: a rounded pill drawn on the window's canvas with the text on top (see Canvas below).
+; style: "" = grey pill with blue text, "primary" = blue pill with white text, "plain" = blue text only.
+; In a window without a canvas the pill is a plain rectangle. Returns the text control (click target).
+AddButton(g, x, y, w, h, text, onClick, font := "s10 norm", style := "", face := UI_FONT) {
+    fill := (style = "primary") ? ACCENT : (style = "plain") ? UI_BG : UI_FILL
+    col  := (style = "primary") ? "FFFFFF" : ACCENT
+    r := (style = "plain") ? 0 : Min(8, h // 2)
+    if (r && CanvasOf(g))
+        CanvasPill(g, x, y, w, h, fill)
+    g.SetFont(font, face)
+    ; the text sits inside the pill's straight part, so its square corners never show
+    btn := g.Add("Text", Format("x{} y{} w{} h{} +0x200 Center c{} Background{}", x + r // 2, y + 1, w - r, h - 2, col, fill), text)
+    btn.OnEvent("Click", FlatButtonClick.Bind(onClick))
+    flatButtons[btn.Hwnd] := {on: true, color: col}
     return btn
 }
 
+flatButtons := Map()                  ; text control handle -> {on, color}
+
+FlatButtonClick(onClick, ctrl, info*) {
+    if (flatButtons.Has(ctrl.Hwnd) && !flatButtons[ctrl.Hwnd].on)
+        return                        ; switched off: looks grey and does nothing
+    onClick.Call(ctrl, info*)
+}
+
+; Switches a flat button on or off (grey text). Use this instead of .Enabled, which would draw the
+; text the old Windows way.
+SetButtonEnabled(btn, on) {
+    if !flatButtons.Has(btn.Hwnd) {
+        btn.Enabled := on
+        return
+    }
+    b := flatButtons[btn.Hwnd]
+    if (b.on = (on ? true : false))
+        return
+    b.on := on ? true : false
+    btn.SetFont("c" (on ? b.color : UI_MUTED))
+}
+
+; ============================================================================
+;  Canvas: the rounded cards and button pills of a window, drawn smoothly (anti-aliased) by GDI+
+;  into one picture that sits behind all controls. Call CanvasStart right after creating the window
+;  (before any control, so the picture is at the bottom), register shapes while building, and
+;  CanvasPaint once the window is shown. Coordinates are the window's own (DPI-scaled) units.
+; ============================================================================
+canvases := Map()                     ; window handle -> {pic, w, h, shapes, drawn}
+gdipReady := 0                        ; GDI+ session token (0 = not started or not available)
+
+EnsureGdip() {
+    global gdipReady
+    if gdipReady
+        return true
+    si := Buffer(A_PtrSize = 8 ? 24 : 16, 0)  ; GdiplusStartupInput, version 1
+    NumPut("UInt", 1, si)
+    token := 0
+    try {
+        DllCall("LoadLibrary", "Str", "gdiplus", "Ptr")   ; keep it loaded: DllCall would unload it again
+        if !DllCall("gdiplus\GdiplusStartup", "UPtr*", &token, "Ptr", si, "Ptr", 0)
+            gdipReady := token
+    }
+    return gdipReady != 0
+}
+
+CanvasStart(g, w, h := 1) {
+    pic := g.Add("Picture", Format("x0 y0 w{} h{} 0xE", w, h))   ; 0xE: a bitmap we set ourselves
+    canvases[g.Hwnd] := {pic: pic, w: w, h: h, shapes: [], drawn: ""}
+}
+
+; The window's final height, once every row is placed.
+CanvasFinish(g, h) {
+    if (c := CanvasOf(g)) {
+        c.h := h
+        c.pic.Move(0, 0, c.w, h)
+    }
+}
+
+CanvasOf(g) => (IsObject(g) && canvases.Has(g.Hwnd)) ? canvases[g.Hwnd] : ""
+
+; A card: returns the shape, so its height can be set once the rows are placed (shape.h := ...).
+CanvasCard(g, y, h := 0, x := CARD_X, w := CARD_W) {
+    c := CanvasOf(g)
+    shape := {kind: "card", x: x, y: y, w: w, h: h, color: UI_BG, r: CARD_RADIUS}
+    if c
+        c.shapes.Push(shape)
+    return shape
+}
+
+CanvasPill(g, x, y, w, h, color) {
+    if (c := CanvasOf(g))
+        c.shapes.Push({kind: "pill", x: x, y: y, w: w, h: h, color: color, r: Min(8, h // 2)})
+}
+
+; Draws the ground and every shape at the picture's real pixel size. Cheap to call again: it only
+; redraws when the size changed. force: draw again anyway (a shape changed).
+CanvasPaint(g, force := false) {
+    c := CanvasOf(g)
+    if !c
+        return
+    try WinGetPos(, , &pw, &ph, c.pic.Hwnd)
+    catch
+        return
+    if (pw < 1 || ph < 1)
+        return
+    key := pw "x" ph
+    if (!force && key = c.drawn)
+        return
+    if !EnsureGdip() {                        ; no GDI+: plain colours, still readable
+        c.pic.Opt("Background" UI_GROUND)
+        return
+    }
+    c.drawn := key
+    sc := pw / c.w                            ; pixels per window unit (display scaling)
+    bmp := 0, gfx := 0, hbm := 0
+    if DllCall("gdiplus\GdipCreateBitmapFromScan0", "Int", pw, "Int", ph, "Int", 0, "Int", 0x26200A, "Ptr", 0, "Ptr*", &bmp)
+        return
+    DllCall("gdiplus\GdipGetImageGraphicsContext", "Ptr", bmp, "Ptr*", &gfx)
+    DllCall("gdiplus\GdipSetSmoothingMode", "Ptr", gfx, "Int", 4)          ; anti-aliased
+    DllCall("gdiplus\GdipSetPixelOffsetMode", "Ptr", gfx, "Int", 4)        ; half: crisp edges
+    DllCall("gdiplus\GdipGraphicsClear", "Ptr", gfx, "UInt", 0xFF000000 | Integer("0x" UI_GROUND))
+    for sh in c.shapes {
+        if (sh.h <= 0 || sh.w <= 0)
+            continue
+        brush := 0, path := 0
+        DllCall("gdiplus\GdipCreateSolidFill", "UInt", 0xFF000000 | Integer("0x" sh.color), "Ptr*", &brush)
+        DllCall("gdiplus\GdipCreatePath", "Int", 0, "Ptr*", &path)
+        x := sh.x * sc, y := sh.y * sc, w := sh.w * sc, h := sh.h * sc, d := 2 * sh.r * sc
+        d := Min(d, w, h)
+        DllCall("gdiplus\GdipAddPathArc", "Ptr", path, "Float", x, "Float", y, "Float", d, "Float", d, "Float", 180, "Float", 90)
+        DllCall("gdiplus\GdipAddPathArc", "Ptr", path, "Float", x + w - d, "Float", y, "Float", d, "Float", d, "Float", 270, "Float", 90)
+        DllCall("gdiplus\GdipAddPathArc", "Ptr", path, "Float", x + w - d, "Float", y + h - d, "Float", d, "Float", d, "Float", 0, "Float", 90)
+        DllCall("gdiplus\GdipAddPathArc", "Ptr", path, "Float", x, "Float", y + h - d, "Float", d, "Float", d, "Float", 90, "Float", 90)
+        DllCall("gdiplus\GdipClosePathFigure", "Ptr", path)
+        DllCall("gdiplus\GdipFillPath", "Ptr", gfx, "Ptr", brush, "Ptr", path)
+        DllCall("gdiplus\GdipDeletePath", "Ptr", path)
+        DllCall("gdiplus\GdipDeleteBrush", "Ptr", brush)
+    }
+    DllCall("gdiplus\GdipCreateHBITMAPFromBitmap", "Ptr", bmp, "Ptr*", &hbm, "UInt", 0xFF000000 | Integer("0x" UI_GROUND))
+    DllCall("gdiplus\GdipDeleteGraphics", "Ptr", gfx)
+    DllCall("gdiplus\GdipDisposeImage", "Ptr", bmp)
+    if !hbm
+        return
+    old := DllCall("SendMessage", "Ptr", c.pic.Hwnd, "UInt", 0x172, "Ptr", 0, "Ptr", hbm, "Ptr")   ; STM_SETIMAGE
+    if old
+        DllCall("DeleteObject", "Ptr", old)
+    if (DllCall("SendMessage", "Ptr", c.pic.Hwnd, "UInt", 0x173, "Ptr", 0, "Ptr", 0, "Ptr") != hbm)   ; the control kept a copy
+        DllCall("DeleteObject", "Ptr", hbm)
+    WinRedraw(g.Hwnd)                         ; the picture was drawn over the controls: draw them on top again
+}
+
+; ============================================================================
 ; The PiP (always on top) toggle: identical, top-right, in every window.
 ; `right` = x of the right edge, `y` = top. Pass transparent for a window with a background picture.
 AddPiPToggle(g, key, right, y, transparent := false) {
     g.SetFont("s9 norm", "Segoe UI")
-    ctl := g.Add("Text", Format("x{} y{} w84 h20 Right {} vTxtPiP", right - 84, y, transparent ? "BackgroundTrans" : ""))
+    bg := transparent ? "BackgroundTrans" : CanvasOf(g) ? "Background" UI_GROUND : ""   ; on the ground, above the cards
+    ctl := g.Add("Text", Format("x{} y{} w84 h20 Right {} vTxtPiP", right - 84, y, bg))
     ctl.OnEvent("Click", TogglePiP.Bind(g, key))
     ApplyPiP(g, key)
 }
@@ -353,7 +518,7 @@ ApplyPiP(g, key) {
     on := pip[key]
     g.Opt(on ? "+AlwaysOnTop" : "-AlwaysOnTop")
     g["TxtPiP"].Text := on ? "Pinned" : "Pin on top"
-    g["TxtPiP"].SetFont("s9 norm c" (on ? ACCENT : UI_MUTED), "Segoe UI")
+    g["TxtPiP"].SetFont("s9 norm c" (on ? ACCENT : UI_MUTED), UI_FONT)
     try WinRedraw(g.Hwnd)                 ; no leftover pixels from the previous text
 }
 
@@ -365,7 +530,7 @@ AddClockFooter(g, y) {
     g.SetFont("s12 bold", "Consolas")
     time := g.Add("Text", "x40 y" y " w84 h24 +0x200 c" UI_TEXT, "--:--:--")
     status := AddHint(g, 130, y, 140, "")
-    AddButton(g, 274, y, 66, 24, "Sync", StartClockSync)
+    AddButton(g, 274, y, 66, 24, "Sync", StartClockSync, "s9 norm")
     return {dot: dot, time: time, status: status, dotColor: ""}
 }
 
@@ -479,16 +644,16 @@ BuiltinSoundPath(kind) {
 AddSoundRow(g, kind, label, y, toggle := "") {
     scale := (kind = "tick") ? QUIET_TICK_VOLUME : 1
     if IsObject(toggle) {
-        g.SetFont("s9 bold", "Segoe UI")
+        g.SetFont("s10 norm", UI_FONT)
         chk := g.Add("Checkbox", Format("x20 y{} w70 h24 -Theme c{} {}", y, UI_LABEL, toggle.on ? "Checked" : ""), label)
         chk.OnEvent("Click", toggle.handler)
     } else {
         AddLabel(g, 20, y, 70, label)
     }
     name := AddHint(g, 94, y, 100, "")
-    AddButton(g, 200, y, 44, 24, "Pick", PickSoundFile.Bind(kind))
-    AddButton(g, 248, y, 44, 24, "Test", (*) => PlayAlertSound(kind, scale))
-    reset := AddButton(g, 296, y, 44, 24, "Reset", (*) => SetSoundFile(kind, ""))
+    AddButton(g, 200, y, 44, 24, "Pick", PickSoundFile.Bind(kind), "s9 norm")
+    AddButton(g, 248, y, 44, 24, "Test", (*) => PlayAlertSound(kind, scale), "s9 norm")
+    reset := AddButton(g, 296, y, 44, 24, "Reset", (*) => SetSoundFile(kind, ""), "s9 norm")
     soundRows[kind] := {name: name, reset: reset}
     RefreshSoundRows()
 }
@@ -510,8 +675,7 @@ RefreshSoundRows() {
             path := soundFiles[kind]
             SplitPath(path, &file)
             SetIfChanged(row.name, StrLen(file) > 15 ? SubStr(file, 1, 14) "…" : file)
-            if (row.reset.Enabled != (path != ""))
-                row.reset.Enabled := (path != "")
+            SetButtonEnabled(row.reset, path != "")
         }
     }
 }

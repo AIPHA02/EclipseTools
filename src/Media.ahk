@@ -19,7 +19,7 @@ MEDIA_NAMES := Map("spotify.exe", "Spotify", "chrome.exe", "Chrome", "msedge.exe
                  , "opera.exe", "Opera", "opera_gx.exe", "Opera GX", "brave.exe", "Brave", "vlc.exe", "VLC")
 MEDIA_ICON_FONT := "Segoe MDL2 Assets"   ; icon font built into Windows 10 and 11
 
-; action, label in the window, default hotkey ("" = none)
+; action and its label in the window (every hotkey starts empty = none)
 MEDIA_ACTIONS := [["PlayPause", "Play / pause"], ["Next", "Next track"], ["Prev", "Previous track"]
                 , ["VolUp", "Volume up"], ["VolDown", "Volume down"], ["Mute", "Mute"]]
 MEDIA_HANDLERS := Map("PlayPause", MediaPlayPause, "Next", MediaNext, "Prev", MediaPrev
@@ -38,8 +38,10 @@ LoadMediaSettings() {
     bad := ""
     for a in MEDIA_ACTIONS {
         key := mediaKeys[a[1]]
-        if (key != "" && !BindHotkey("media" a[1], key, MEDIA_HANDLERS[a[1]]))
+        if (key != "" && (MediaIsMediaKey(key) || !BindHotkey("media" a[1], key, MEDIA_HANDLERS[a[1]]))) {
             bad .= (bad = "" ? "" : ", ") "'" key "'"
+            mediaKeys[a[1]] := ""                 ; the field shows that it isn't active
+        }
     }
     if (bad != "")
         ShowTip("Media hotkey " bad " can't be used (invalid or taken). Change it in Media Controls.", 4500)
@@ -164,11 +166,19 @@ MediaTarget(sessions) {
     return best
 }
 
-; {pct, muted} of an app (from its first session), or "" if it has no session.
+; {pct, muted} of an app, or "" if it has no session. A browser can have old idle sessions,
+; so a session that is making sound is preferred.
 MediaAppState(sessions, exe) {
+    pick := ""
     for x in sessions {
-        if (x.exe != exe)
-            continue
+        if (x.exe = exe && (!IsObject(pick) || x.sound)) {
+            pick := x
+            if x.sound
+                break
+        }
+    }
+    if IsObject(pick) {
+        x := pick
         v := 0.0, m := 0
         try ComCall(4, x.vol, "Float*", &v)                            ; GetMasterVolume
         try ComCall(6, x.vol, "Int*", &m)                              ; GetMute
@@ -212,6 +222,11 @@ OnMediaHotkeyEdit(action, ctrl, *) {
     old := mediaKeys[action]
     if (key = old)
         return
+    if MediaIsMediaKey(key) {
+        ShowTip("Your keyboard's media and volume keys already work. Pick another key.", 3500)
+        ctrl.Value := old
+        return
+    }
     cb := MEDIA_HANDLERS[action]
     if (!IsHotkeyAvailable("media" action, key, cb) || !BindHotkey("media" action, key, cb)) {
         ShowTip("'" key "' can't be used: not a valid hotkey, or already taken.", 3500)
@@ -226,14 +241,19 @@ OnMediaHotkeyEdit(action, ctrl, *) {
     }
 }
 
+; The keyboard's own media keys can't be hotkeys here: sending the key from its own hotkey would loop.
+MediaIsMediaKey(key) => RegExMatch(key, "i)(Media_|Volume_|Launch_Media)") ? true : false
+
 ; ============================================================================
 ;  Window
 ; ============================================================================
 OpenMediaGUI(*) {
     global mediaGui, mediaNow, mediaSlider, mediaPct, mediaMuteBtn, mediaShownVol, mediaShownMute, mediaShownApp
 
-    if IsObject(mediaGui)
-        return ShowWindow(mediaGui)
+    if IsObject(mediaGui) {
+        ShowWindow(mediaGui)
+        return MediaRefresh()
+    }
     mediaShownVol := -1, mediaShownMute := -1, mediaShownApp := "-"
 
     g := NewWindow("Media Controls", CloseMediaGUI)
@@ -259,7 +279,7 @@ OpenMediaGUI(*) {
     y += 32
     MediaTextButton(g, 20, y, 40, 28, Chr(0x2212), MediaVolDown, "s12 bold", "Volume down")
     g.SetFont("s9 norm", "Segoe UI")
-    mediaSlider := g.Add("Slider", Format("x64 y{} w180 h28 Range0-100 NoTicks -Theme Background{}", y + 2, UI_BG), 0)
+    mediaSlider := g.Add("Slider", Format("x64 y{} w180 h28 Range0-100 AltSubmit NoTicks -Theme Background{}", y + 2, UI_BG), 0)
     mediaSlider.OnEvent("Change", OnMediaSlider)
     MediaTextButton(g, 248, y, 40, 28, "+", MediaVolUp, "s12 bold", "Volume up")
     mediaMuteBtn := MediaIconButton(g, 296, y, 44, 28, Chr(0xE74F), MediaMute, "s11", "Mute / unmute")
@@ -354,7 +374,8 @@ CloseMediaGUI(g, *) {
 
 MediaRefresh() {
     global mediaShownVol, mediaShownMute, mediaShownApp
-    if (!IsObject(mediaGui) || !DllCall("IsWindowVisible", "Ptr", mediaGui.Hwnd))
+    if (!IsObject(mediaGui) || !DllCall("IsWindowVisible", "Ptr", mediaGui.Hwnd)
+        || WinGetMinMax("ahk_id " mediaGui.Hwnd) = -1)       ; hidden or minimized: nothing to show
         return
     sessions := MediaSessions()
     exe := MediaTarget(sessions)

@@ -156,11 +156,23 @@ BindHotkey(slot, key, callback) {
 UnbindHotkey(slot) => BindHotkey(slot, "", "")
 
 IsHotkeyTaken(slot, key) {
+    key := HotkeyId(key)
     for other, taken in slotKeys {
-        if (other != slot && taken = key)
+        if (other != slot && HotkeyId(taken) = key)
             return true
     }
     return false
+}
+
+; ^!Space and !^Space are the same hotkey: compare with the modifier symbols in a fixed order.
+HotkeyId(key) {
+    if !RegExMatch(key, "^([#!^+<>*~$]*)(.*)$", &m)
+        return StrLower(key)
+    mods := ""
+    for ch in StrSplit("#!^+<>*~$")
+        if InStr(m[1], ch)
+            mods .= ch
+    return mods StrLower(m[2])
 }
 
 ; Can this slot use `key`? It must be a valid hotkey that no other slot holds.

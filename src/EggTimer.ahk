@@ -354,8 +354,8 @@ OpenEggGUI(*) {
     eggBtnStop := AddButton(g, 296, 160, 44, 32, "Stop", StopEggCycle)
     ShowEggHotkeyLabels()
     eggBtnStop.Enabled := false
-    AddMediaStrip(g, 200)                     ; music controls, also in the compact view
-    eggCompactH := 200 + 28 + 16
+    AddMediaStrip(g, 202)                     ; music controls, also in the compact view
+    eggCompactH := 202 + 28 + 16
 
     ; --- settings
     y := eggCompactH

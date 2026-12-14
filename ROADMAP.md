@@ -39,12 +39,11 @@ The program can't be run where it's written, so every check that catches mistake
 
 ## Phase 3: Grid Overlay
 
-- [ ] **P1 M: Fit the grid by dragging.** A setup mode where you drag the grid's corners onto the
-      PC box instead of typing numbers. The overlay stays click-through outside setup mode.
+- ~~**Fit the grid by dragging.**~~ Dropped: it showed an error in testing, and **Pick area** already does the job.
 - [ ] **P2 S: Built-in profiles** for common resolutions (1920×1080, 2560×1440 at common UI scalings),
       collected from users' share codes.
-- [ ] **P2 S: Line thickness and opacity** settings.
-- [ ] **P3 S: Second monitor** check: the overlay follows the monitor the game is on.
+- [ ] **P2 S: Line thickness and opacity** settings. *(built, in testing; Reset button included)*
+- [ ] **P3 S: Second monitor** check. *(built, in testing)*
 
 ## Phase 4: Egg Timer
 

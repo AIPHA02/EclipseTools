@@ -71,7 +71,6 @@ gridProfileDdl := ""                  ; its profile dropdown
 gridOverlay := ""                     ; the overlay window, while one exists
 gridVisible := false
 gridPicking := false                  ; an area is being picked right now
-gridSetup := ""                       ; the running "Fit on screen" setup (see StartGridSetup), or ""
 
 ; ============================================================================
 ;  Settings
@@ -281,7 +280,7 @@ ParseGridShareCode(text, &profile) {
 StartGridOverlay(*) {
     global gridOverlay, gridVisible, gridToggleKey
 
-    if (gridActive < 1 || gridActive > gridProfiles.Length || IsObject(gridSetup))
+    if (gridActive < 1 || gridActive > gridProfiles.Length)
         return
     prev := gridOverlay                   ; replaced only once the new one is up: no flicker on re-launch
     cfg := gridProfiles[gridActive]
@@ -327,7 +326,7 @@ StartGridOverlay(*) {
     note := cfg["Name"] "`n[" gridToggleKey "] shows / hides the grid"
     if (!GridMonitorAt(cfg["GridX"] + cfg["GridW"] // 2, cfg["GridY"] + cfg["GridH"] // 2)
      && !GridMonitorAt(cfg["BreedX"] + cfg["BreedW"] // 2, cfg["BreedY"] + cfg["BreedH"] // 2))
-        note .= "`nIt is outside every screen: press Fit on screen to bring it back."
+        note .= "`nIt is outside every screen: use Pick area or change X / Y to bring it back."
     ShowTip(note, 4000)
 }
 
@@ -336,7 +335,6 @@ AddBar(g, x, y, w, h, color) {
 }
 
 ; [x, y, w, h] of every line of the 10x6 grid whose top-left corner is at x0, y0.
-; The overlay and the setup mode both draw from this, so they always look the same.
 GridLineRects(x0, y0, w, h, t) {
     rects := []
     Loop GRID_COLS + 1
@@ -351,10 +349,6 @@ FrameRects(x, y, w, h, t) => [[x, y, w, t], [x, y + h - t, w, t], [x, y, t, h], 
 
 ToggleGridOverlay(*) {
     global gridVisible
-    if IsObject(gridSetup) {                  ; the toggle key during setup cancels it, like Esc
-        EndGridSetup(false)
-        return
-    }
     if !IsObject(gridOverlay) {
         ShowTip("No grid yet: press Launch in the Grid Overlay window.")
         return
@@ -367,340 +361,6 @@ ToggleGridOverlay(*) {
 }
 
 SetGridHotkey(key) => BindHotkey("grid", key, ToggleGridOverlay)
-
-; ============================================================================
-;  Fit on screen: drag the grid and the Breed frame into place
-;  Three windows while it runs, all destroyed again when it ends:
-;    catcher  covers every screen at 1/255 opacity: invisible, but it gets every click,
-;             so nothing reaches the game meanwhile. WS_EX_NOACTIVATE: clicking it
-;             neither takes the focus from the hint bar nor raises it above the bar.
-;    lines    the grid and the frame with corner handles, drawn like the overlay; click-through.
-;    bar      the hint with Done / Cancel. Its Default button and Escape event give
-;             Enter = done and Esc = cancel while the bar has the focus: no global hotkeys.
-;  A drag is followed by a 15 ms timer that stops when the button is released.
-; ============================================================================
-GRID_SETUP_MIN  := Map("Grid", [100, 60], "Breed", [24, 16])      ; smallest W, H a drag can make
-GRID_SETUP_HINT := "Drag the grid onto the PC box · Enter = done · Esc = cancel"
-
-StartGridSetup(*) {
-    global gridSetup
-    if (IsObject(gridSetup) || gridPicking)
-        return
-    if !ApplyGridEditor(false, false)             ; start from what the fields show (checked and saved)
-        return
-    p := gridProfiles[gridActive]
-    ; grab: how near an edge (in screen pixels) counts as on it
-    s := {idx: gridActive, drag: "", rects: Map(), catcher: "", lines: "", bar: "", info: ""
-        , vx: SysGet(SM_XVIRTUALSCREEN), vy: SysGet(SM_YVIRTUALSCREEN), t: p["LineWidth"]
-        , hadOverlay: IsObject(gridOverlay), wasVisible: gridVisible, grab: Max(6, GridDpi(8))}
-    s.vr := s.vx + SysGet(SM_CXVIRTUALSCREEN)
-    s.vb := s.vy + SysGet(SM_CYVIRTUALSCREEN)
-    for which in ["Grid", "Breed"]
-        s.rects[which] := FitSetupRect(s, which, p)
-
-    gridSetup := s
-    if s.hadOverlay
-        gridOverlay.Hide()                        ; the setup draws its own copy
-    if IsObject(gridGui)
-        gridGui.Opt("+Disabled")                  ; nothing in it may change the profile meanwhile
-    try {
-        BuildSetupWindows(s, p)
-    } catch as err {
-        EndGridSetup(false)
-        MsgBox("Couldn't start the setup:`n" err.Message, GRID_TITLE, "Icon!")
-        return
-    }
-    OnMessage(0x201, GridSetupMouseDown)          ; WM_LBUTTONDOWN
-    OnMessage(0x203, GridSetupMouseDown)          ; WM_LBUTTONDBLCLK: a quick second grab arrives as this
-    OnMessage(0x20, GridSetupCursor)              ; WM_SETCURSOR
-    SetTimer(GridSetupWatch, 500)
-    ShowSetupNumbers(s)
-}
-
-; Ends the setup. save: keep the new numbers in the profile and show the normal grid;
-; otherwise everything is as it was before the setup.
-EndGridSetup(save) {
-    global gridSetup, gridVisible
-    s := gridSetup
-    if !IsObject(s)
-        return
-    gridSetup := ""                               ; first: nothing below can start it again
-    SetTimer(GridSetupTick, 0)
-    SetTimer(GridSetupWatch, 0)
-    OnMessage(0x201, GridSetupMouseDown, 0)
-    OnMessage(0x203, GridSetupMouseDown, 0)
-    OnMessage(0x20, GridSetupCursor, 0)
-    for w in [s.bar, s.lines, s.catcher]
-        if IsObject(w)
-            try w.Destroy()
-
-    if (save && s.idx <= gridProfiles.Length) {
-        p := gridProfiles[s.idx].Clone()
-        for which, q in s.rects
-            for axis, v in q
-                p[which axis] := v
-        gridProfiles[s.idx] := p
-        SaveGridProfile(p)
-    }
-    if IsObject(gridGui) {
-        gridGui.Opt("-Disabled")
-        LoadGridEditor()                          ; the saved numbers, or the old ones after a cancel
-        try {                                     ; the focus goes back where the setup started
-            if (WinGetMinMax("ahk_id " gridGui.Hwnd) = 0)
-                WinActivate("ahk_id " gridGui.Hwnd)
-        }
-    }
-    if (save || s.hadOverlay)
-        StartGridOverlay()                        ; the normal, click-through grid (rebuilt: the numbers may be new)
-    if (!save && s.hadOverlay && !s.wasVisible && IsObject(gridOverlay)) {
-        gridOverlay.Hide()                        ; it was hidden before the setup: keep it hidden
-        gridVisible := false
-    }
-}
-
-; A safety net: if the hint bar is gone (closed some other way), the invisible catcher must go too.
-GridSetupWatch() {
-    s := gridSetup
-    if !IsObject(s) {
-        SetTimer(GridSetupWatch, 0)
-        return
-    }
-    alive := false
-    try alive := IsObject(s.bar) && WinExist("ahk_id " s.bar.Hwnd)
-    if !alive
-        EndGridSetup(false)
-}
-
-; Logical pixels (at 100 % display scaling) to real screen pixels, for the -DPIScale windows.
-GridDpi(n) => Round(n * A_ScreenDPI / 96)
-
-GridClamp(v, lo, hi) => Max(lo, Min(v, hi))
-
-; The profile's rectangle as a Map X Y W H, made to fit the screens so every part can be grabbed.
-; One whose middle is on no monitor (a profile from another monitor layout) starts on the main monitor.
-FitSetupRect(s, which, p) {
-    w := GridClamp(p[which "W"], GRID_SETUP_MIN[which][1], s.vr - s.vx)
-    h := GridClamp(p[which "H"], GRID_SETUP_MIN[which][2], s.vb - s.vy)
-    x := p[which "X"]
-    y := p[which "Y"]
-    if !GridMonitorAt(x + w // 2, y + h // 2) {
-        MonitorGet(MonitorGetPrimary(), &ml, &mt, &mr, &mb)
-        w := Min(w, mr - ml)
-        h := Min(h, mb - mt)
-        x := ml + (mr - ml - w) // 2
-        y := mt + (mb - mt - h) // 2
-    }
-    x := GridClamp(x, s.vx, s.vr - w)
-    y := GridClamp(y, s.vy, s.vb - h)
-    return Map("X", x, "Y", y, "W", w, "H", h)
-}
-
-BuildSetupWindows(s, p) {
-    pos := Format("x{} y{} w{} h{} NoActivate", s.vx, s.vy, s.vr - s.vx, s.vb - s.vy)
-
-    c := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x08080000")     ; no-activate + layered
-    c.BackColor := "000000"
-    DllCall("SetLayeredWindowAttributes", "Ptr", c.Hwnd, "UInt", 0, "UChar", 1, "UInt", 2)   ; 1/255: invisible, still clickable
-    s.catcher := c
-
-    ln := Gui("+AlwaysOnTop -Caption +ToolWindow +E0x80020 -DPIScale")      ; click-through + layered
-    ln.BackColor := "000000"
-    DllCall("SetLayeredWindowAttributes", "Ptr", ln.Hwnd, "UInt", 0, "UChar", 255, "UInt", 1)   ; black = see-through
-    s.lines := ln
-    s.ctrls := Map()
-    for which in ["Grid", "Breed"] {
-        count := ((which = "Grid") ? GRID_COLS + GRID_ROWS + 2 : 4) + 4      ; the lines, then 4 corner handles
-        list := []
-        Loop count
-            list.Push(ln.Add("Text", "x0 y0 w1 h1 Background" p[which "Color"]))
-        s.ctrls[which] := list
-    }
-    LayoutSetupLines(s)
-    c.Show(pos)
-    ln.Show(pos)
-    s.bar := BuildSetupBar(s)
-}
-
-; Puts every line and handle where the rectangles are now (window coordinates).
-LayoutSetupLines(s) {
-    t := s.t
-    hs := Max(GridDpi(10), 3 * t)                 ; corner handle size
-    for which, q in s.rects {
-        x := q["X"] - s.vx
-        y := q["Y"] - s.vy
-        if (which = "Grid")
-            rects := GridLineRects(x, y, q["W"], q["H"], t)
-        else
-            rects := FrameRects(x, y, q["W"], q["H"], t + 1)
-        for cx in [x, x + q["W"]]
-            for cy in [y, y + q["H"]]
-                rects.Push([cx - hs // 2, cy - hs // 2, hs, hs])
-        ctrls := s.ctrls[which]
-        SendMessage(0xB, 0, 0, , "ahk_id " s.lines.Hwnd)   ; WM_SETREDRAW off: all lines move in one frame
-        for i, r in rects
-            ctrls[i].Move(r[1], r[2], r[3], r[4])
-        SendMessage(0xB, 1, 0, , "ahk_id " s.lines.Hwnd)
-    }
-    DllCall("RedrawWindow", "Ptr", s.lines.Hwnd, "Ptr", 0, "Ptr", 0, "UInt", 0x185)   ; invalidate, erase, all children, now
-}
-
-; The hint bar, at the top of the monitor the grid is on (at the bottom if it would cover the grid).
-BuildSetupBar(s) {
-    b := Gui("+AlwaysOnTop -Caption +ToolWindow +Border -DPIScale", GRID_TITLE)   ; -DPIScale: sizes via GridDpi
-    b.BackColor := UI_BG
-    b.OnEvent("Escape", (*) => EndGridSetup(false))
-    b.OnEvent("Close", (*) => EndGridSetup(false))
-    b.SetFont("s9 bold", "Segoe UI")
-    b.Add("Text", Format("x{} y{} w{} h{} +0x200 c{}", GridDpi(16), GridDpi(8), GridDpi(440), GridDpi(22), ACCENT), GRID_SETUP_HINT)
-    b.SetFont("s8 norm", "Segoe UI")
-    b.Add("Text", Format("x{} y{} w{} h{} +0x200 c{}", GridDpi(16), GridDpi(30), GridDpi(440), GridDpi(20), UI_LABEL)
-        , "Drag a box to move it, or its edges and corners to resize it.")
-    s.info := b.Add("Text", Format("x{} y{} w{} h{} +0x200 c{}", GridDpi(16), GridDpi(50), GridDpi(440), GridDpi(20), UI_MUTED), "")
-    done := AddButton(b, GridDpi(468), GridDpi(24), GridDpi(76), GridDpi(30), "Done", (*) => EndGridSetup(true))
-    done.Opt("+Default")
-    AddButton(b, GridDpi(552), GridDpi(24), GridDpi(76), GridDpi(30), "Cancel", (*) => EndGridSetup(false))
-
-    bw := GridDpi(644), bh := GridDpi(78), gap := GridDpi(12)
-    g := s.rects["Grid"]
-    mon := GridMonitorAt(g["X"] + g["W"] // 2, g["Y"] + g["H"] // 2)
-    MonitorGetWorkArea(mon ? mon : MonitorGetPrimary(), &ml, &mt, &mr, &mb)
-    x := ml + (mr - ml - bw) // 2
-    y := mt + gap
-    if (y < g["Y"] + g["H"] && y + bh + gap > g["Y"])
-        y := mb - bh - gap
-    b.Show(Format("x{} y{} w{} h{}", x, y, bw, bh))
-    done.Focus()
-    return b
-}
-
-; The number of the monitor that contains the point, or 0 if it is on none.
-GridMonitorAt(x, y) {
-    Loop MonitorGetCount() {
-        MonitorGet(A_Index, &l, &t, &r, &b)
-        if (x >= l && x < r && y >= t && y < b)
-            return A_Index
-    }
-    return 0
-}
-
-; Live numbers in the hint bar and in the Grid window's fields.
-ShowSetupNumbers(s) {
-    g := s.rects["Grid"], br := s.rects["Breed"]
-    if IsObject(s.info)
-        SetIfChanged(s.info, Format("Grid  X {}  Y {}  {} × {}      Breed box  X {}  Y {}  {} × {}"
-            , g["X"], g["Y"], g["W"], g["H"], br["X"], br["Y"], br["W"], br["H"]))
-    if !IsObject(gridGui)
-        return
-    for which, q in s.rects
-        for axis, v in q
-            SetIfChanged(gridEdits[which axis], String(v))
-}
-
-; What the mouse is on: {which, l, t, r, b} with the edges it grabs (none = move the box), or "".
-GridSetupHit(s, mx, my) {
-    m := s.grab
-    for which in ["Breed", "Grid"] {              ; the small frame first: it may sit on the grid
-        q := s.rects[which]
-        right := q["X"] + q["W"], bottom := q["Y"] + q["H"]
-        if (mx < q["X"] - m || mx > right + m || my < q["Y"] - m || my > bottom + m)
-            continue
-        dl := Abs(mx - q["X"]), dr := Abs(mx - right), dt := Abs(my - q["Y"]), db := Abs(my - bottom)
-        mx2 := Min(m, q["W"] // 4), my2 := Min(m, q["H"] // 4)   ; a small box keeps a middle to move it by
-        return {which: which
-            , l: (dl <= mx2 && dl <= dr), r: (dr <= mx2 && dr < dl)
-            , t: (dt <= my2 && dt <= db), b: (db <= my2 && db < dt)}
-    }
-    return ""
-}
-
-GridSetupMouseDown(wParam, lParam, msg, hwnd) {
-    s := gridSetup
-    if (!IsObject(s) || !IsObject(s.catcher) || hwnd != s.catcher.Hwnd || IsObject(s.drag))
-        return
-    MouseGetPos(&mx, &my)
-    hit := GridSetupHit(s, mx, my)
-    if !IsObject(hit)
-        return
-    hit.mx := mx, hit.my := my
-    hit.start := s.rects[hit.which].Clone()
-    s.drag := hit
-    if IsObject(s.bar)                            ; keep the bar above the catcher
-        DllCall("SetWindowPos", "Ptr", s.bar.Hwnd, "Ptr", -1, "Int", 0, "Int", 0, "Int", 0, "Int", 0, "UInt", 0x13)   ; HWND_TOPMOST; no move, size, activate
-    SetTimer(GridSetupTick, 15)
-}
-
-; Follows the mouse while the button is held.
-GridSetupTick() {
-    Critical                                      ; Esc or Done must not end the setup halfway through a move
-    s := gridSetup
-    if (!IsObject(s) || !IsObject(s.drag)) {
-        SetTimer(GridSetupTick, 0)
-        return
-    }
-    d := s.drag
-    MouseGetPos(&mx, &my)
-    q := DraggedRect(s, d, mx - d.mx, my - d.my)
-    old := s.rects[d.which]
-    if (q["X"] != old["X"] || q["Y"] != old["Y"] || q["W"] != old["W"] || q["H"] != old["H"]) {
-        s.rects[d.which] := q
-        LayoutSetupLines(s)
-        ShowSetupNumbers(s)
-    }
-    if !GetKeyState("LButton", "P") {             ; released: this drag is over
-        s.drag := ""
-        SetTimer(GridSetupTick, 0)
-    }
-}
-
-; The dragged rectangle after the mouse moved dx, dy: moved, or resized on the grabbed edges.
-; Never smaller than GRID_SETUP_MIN, never outside the screens.
-DraggedRect(s, d, dx, dy) {
-    a := d.start
-    minW := GRID_SETUP_MIN[d.which][1], minH := GRID_SETUP_MIN[d.which][2]
-    left := a["X"], top := a["Y"], right := a["X"] + a["W"], bottom := a["Y"] + a["H"]
-    if !(d.l || d.r || d.t || d.b) {
-        left := GridClamp(left + dx, s.vx, s.vr - a["W"])
-        top  := GridClamp(top + dy, s.vy, s.vb - a["H"])
-        return Map("X", left, "Y", top, "W", a["W"], "H", a["H"])
-    }
-    if d.l
-        left := GridClamp(left + dx, s.vx, right - minW)
-    if d.r
-        right := GridClamp(right + dx, left + minW, s.vr)
-    if d.t
-        top := GridClamp(top + dy, s.vy, bottom - minH)
-    if d.b
-        bottom := GridClamp(bottom + dy, top + minH, s.vb)
-    return Map("X", left, "Y", top, "W", right - left, "H", bottom - top)
-}
-
-; WM_SETCURSOR over the catcher: the cursor shows what a drag would do there.
-GridSetupCursor(wParam, lParam, msg, hwnd) {
-    s := gridSetup
-    if (!IsObject(s) || !IsObject(s.catcher) || wParam != s.catcher.Hwnd)
-        return
-    if IsObject(s.drag) {
-        hit := s.drag
-    } else {
-        MouseGetPos(&mx, &my)
-        hit := GridSetupHit(s, mx, my)
-    }
-    id := 32512                                   ; IDC_ARROW: nothing to drag here
-    if IsObject(hit) {
-        if ((hit.l && hit.t) || (hit.r && hit.b))
-            id := 32642                           ; IDC_SIZENWSE
-        else if ((hit.r && hit.t) || (hit.l && hit.b))
-            id := 32643                           ; IDC_SIZENESW
-        else if (hit.l || hit.r)
-            id := 32644                           ; IDC_SIZEWE
-        else if (hit.t || hit.b)
-            id := 32645                           ; IDC_SIZENS
-        else
-            id := 32646                           ; IDC_SIZEALL: move
-    }
-    DllCall("SetCursor", "Ptr", DllCall("LoadCursor", "Ptr", 0, "Ptr", id, "Ptr"))
-    return true
-}
 
 ; ============================================================================
 ;  Settings window
@@ -762,10 +422,9 @@ OpenGridGUI(*) {
 
     ; --- bottom buttons
     y += 16
-    AddButton(g, 20, y, 124, 32, "Launch", LaunchGrid, "s10 bold")
-    AddButton(g, 152, y, 124, 32, "Fit on screen", StartGridSetup, "s10 bold")
-    AddButton(g, 284, y, 124, 32, "Save", SaveGridFromGui, "s10 bold")
-    AddButton(g, 416, y, 124, 32, "Close", CloseGridGUI, "s10 bold")
+    AddButton(g, 20, y, 164, 32, "Launch", LaunchGrid, "s10 bold")
+    AddButton(g, 198, y, 164, 32, "Save", SaveGridFromGui, "s10 bold")
+    AddButton(g, 376, y, 164, 32, "Close", CloseGridGUI, "s10 bold")
     y += 40
     AddHint(g, 20, y, GRID_W - 40, "Needs borderless or windowed mode. Exclusive fullscreen hides the overlay.")
 
@@ -777,7 +436,6 @@ OpenGridGUI(*) {
 ; stays (toggle key + tray icon).
 CloseGridGUI(*) {
     global gridGui, gridProfileDdl
-    EndGridSetup(false)                           ; closing the window cancels a running setup
     g := gridGui
     gridGui := ""
     gridProfileDdl := ""

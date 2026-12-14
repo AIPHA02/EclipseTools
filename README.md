@@ -66,7 +66,7 @@ Every push to `main` also updates a **Test build** pre-release with the newest c
 
 **Line width and opacity:** each profile has its own *Line width* (1–6 px, default 3; the Breed frame is 1 px thicker) and *Opacity* (20–100 %, default 100). They apply on **Launch** or **Save**.
 
-**Sharing:** **Copy share code** puts a one-line code on the clipboard. Paste it into a forum post or message. Someone else presses **Paste share code**, checks the name and adds your layout as a new profile. The code only contains the name and the numbers (format described at the top of `src/GridOverlay.ahk`). Codes start with `PMTGRID2:` and include line width and opacity; a profile with the default line width and opacity is copied as a `PMTGRID1:` code, which older versions can read too. Old `PMTGRID1:` codes still work and get the defaults.
+**Sharing:** **Copy share code** puts a one-line code on the clipboard. Paste it into a forum post or message. Someone else presses **Paste share code**, checks the name and adds your layout as a new profile. The code only contains the name and the numbers (format described at the top of `src/GridOverlay.ahk`). A profile with its own line width or opacity is copied as a `PMTGRID2:` code that carries both; one with the defaults is copied as a `PMTGRID1:` code, which older versions can read too. Old `PMTGRID1:` codes still work and get the defaults.
 
 ### Egg Timer
 - **Tick second:** eggs hatch on a server tick, always at the same second of the minute, and it only changes when the server restarts. Type that second (0–59), or press **Hatched now** the moment an egg hatches. Until it is set, the timer says so and does not start.

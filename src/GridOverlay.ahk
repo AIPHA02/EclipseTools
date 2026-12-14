@@ -389,10 +389,10 @@ StartGridSetup(*) {
     if !ApplyGridEditor(false, false)             ; start from what the fields show (checked and saved)
         return
     p := gridProfiles[gridActive]
+    ; grab: how near an edge (in screen pixels) counts as on it
     s := {idx: gridActive, drag: "", rects: Map(), catcher: "", lines: "", bar: "", info: ""
-        , vx: SysGet(SM_XVIRTUALSCREEN), vy: SysGet(SM_YVIRTUALSCREEN)
-        , hadOverlay: IsObject(gridOverlay), grab: Max(6, GridDpi(8))   ; grab: how near an edge counts as on it
-        , t: p["LineWidth"]}
+        , vx: SysGet(SM_XVIRTUALSCREEN), vy: SysGet(SM_YVIRTUALSCREEN), t: p["LineWidth"]
+        , hadOverlay: IsObject(gridOverlay), wasVisible: gridVisible, grab: Max(6, GridDpi(8))}
     s.vr := s.vx + SysGet(SM_CXVIRTUALSCREEN)
     s.vb := s.vy + SysGet(SM_CYVIRTUALSCREEN)
     for which in ["Grid", "Breed"]
@@ -419,7 +419,7 @@ StartGridSetup(*) {
 ; Ends the setup. save: keep the new numbers in the profile and show the normal grid;
 ; otherwise everything is as it was before the setup.
 EndGridSetup(save) {
-    global gridSetup
+    global gridSetup, gridVisible
     s := gridSetup
     if !IsObject(s)
         return
@@ -443,11 +443,17 @@ EndGridSetup(save) {
     if IsObject(gridGui) {
         gridGui.Opt("-Disabled")
         LoadGridEditor()                          ; the saved numbers, or the old ones after a cancel
+        try {                                     ; the focus goes back where the setup started
+            if (WinGetMinMax("ahk_id " gridGui.Hwnd) = 0)
+                WinActivate("ahk_id " gridGui.Hwnd)
+        }
     }
-    if save
-        StartGridOverlay()                        ; back to the normal, click-through grid
-    else if (s.hadOverlay && IsObject(gridOverlay) && gridVisible)
-        gridOverlay.Show("NoActivate")
+    if (save || s.hadOverlay)
+        StartGridOverlay()                        ; the normal, click-through grid (rebuilt: the numbers may be new)
+    if (!save && s.hadOverlay && !s.wasVisible && IsObject(gridOverlay)) {
+        gridOverlay.Hide()                        ; it was hidden before the setup: keep it hidden
+        gridVisible := false
+    }
 }
 
 ; A safety net: if the hint bar is gone (closed some other way), the invisible catcher must go too.
@@ -457,7 +463,9 @@ GridSetupWatch() {
         SetTimer(GridSetupWatch, 0)
         return
     }
-    if (!IsObject(s.bar) || !WinExist("ahk_id " s.bar.Hwnd))
+    alive := false
+    try alive := IsObject(s.bar) && WinExist("ahk_id " s.bar.Hwnd)
+    if !alive
         EndGridSetup(false)
 }
 

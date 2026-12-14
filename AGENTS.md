@@ -59,7 +59,8 @@ AutoHotkey can't run on Linux, so most checking is careful reading plus these to
 - After changing anything in `assets/`: `python tools/embed_assets.py`, and decoded base64 equals the file.
 - After changing the launcher picture or rows: the fractions in `src/Launcher.ahk` match
   `tools/make_background.py` (pixel values divided by 960 wide and 1440 high).
-- The GitHub Actions build on `main` is green.
+- The GitHub Actions build on `main` is green. It runs `tools/check_static.py` and AutoHotkey's own
+  `/Validate` syntax check before compiling, so a script that wouldn't load fails the build.
 
 ## Reviewer checklist
 

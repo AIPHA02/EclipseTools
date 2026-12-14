@@ -20,9 +20,9 @@ Size: **S** = an evening, **M** = a few evenings, **L** = a project.
 
 The program can't be run where it's written, so every check that catches mistakes earlier is worth a lot.
 
-- [ ] **P1 S: Syntax check in the build.** CI runs `AutoHotkey64.exe /Validate dist\PokemmoTools.ahk`
+- [x] **P1 S: Syntax check in the build.** *(done, tested with a deliberately broken script)* CI runs `AutoHotkey64.exe /Validate dist\PokemmoTools.ahk`
       (or the source) before compiling, so a typo fails the build instead of the user's start.
-- [ ] **P1 S: Static checks in CI.** Run `tools/check_static.py` on every push.
+- [x] **P1 S: Static checks in CI.** Run `tools/check_static.py` on every push. *(done)*
 - [ ] **P1 S: Release Media Controls** as 1.1.0 once Phase 0 testing is done.
 - [ ] **P2 S: Error log.** Unexpected errors go to `%LocalAppData%\PokeMMO Tools\error.log`
       (time, version, message, line) instead of only a dialog, so bug reports can include it.

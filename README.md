@@ -2,7 +2,17 @@
 
 Small Windows helpers for [PokeMMO](https://pokemmo.com): a grid to click the right Pokémon in the PC box, an egg timer that follows the server tick, and a honey tree timer. Free, open source, one exe, nothing to install.
 
-<!-- Add screenshots here once you have them, for example: ![Launcher](docs/images/launcher.png) -->
+## Screenshots
+
+<p align="center"><img src="docs/images/launcher.png" alt="The launcher with the four tools" width="320"></p>
+
+**Grid Overlay**: a click-through grid over the PC box, with a frame for the Breed button.
+
+<img src="docs/images/grid-overlay.png" alt="The grid drawn over the PC Deposit Box in PokeMMO" width="760">
+
+**Egg Timer**: full view with all settings, and the compact view to keep next to the game.
+
+<img src="docs/images/egg-timer.png" alt="The egg timer in its full and compact views" width="560">
 
 | Tool | What it does |
 | --- | --- |

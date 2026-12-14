@@ -84,6 +84,7 @@ jobs:
 
       - name: Check the script (static checks and AutoHotkey syntax check)
         shell: pwsh
+        timeout-minutes: 5
         run: |
           python tools/check_static.py
           if ($LASTEXITCODE -ne 0) { throw "Static checks failed (see above)" }
@@ -91,7 +92,13 @@ jobs:
           # /Validate loads the script with all its includes and exits without running it;
           # /ErrorStdOut sends any error to stderr instead of a dialog (nobody could click it here)
           $p = Start-Process -FilePath $ahk -ArgumentList '/ErrorStdOut', '/Validate', 'PokemmoTools.ahk' `
-               -Wait -PassThru -NoNewWindow -RedirectStandardError validate-errors.txt -RedirectStandardOutput validate-out.txt
+               -PassThru -NoNewWindow -RedirectStandardError validate-errors.txt -RedirectStandardOutput validate-out.txt
+          # A warning (e.g. a variable that is never assigned) opens a dialog that nobody can click here:
+          # if AutoHotkey hasn't finished after a minute, that's what happened, and it counts as an error.
+          if (-not $p.WaitForExit(60000)) {
+            $p.Kill()
+            throw "AutoHotkey didn't finish the check: it is probably showing a warning dialog (an unassigned variable or a missing function). Run the script locally to see it."
+          }
           Get-Content validate-errors.txt, validate-out.txt -ErrorAction SilentlyContinue
           if ($p.ExitCode -ne 0) { throw "AutoHotkey found an error in the script (exit code $($p.ExitCode))" }
           "Syntax check passed"

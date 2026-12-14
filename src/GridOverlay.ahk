@@ -362,6 +362,18 @@ ToggleGridOverlay(*) {
 
 SetGridHotkey(key) => BindHotkey("grid", key, ToggleGridOverlay)
 
+GridClamp(v, lo, hi) => Max(lo, Min(v, hi))
+
+; The number of the monitor that contains the point, or 0 if it is on none.
+GridMonitorAt(x, y) {
+    Loop MonitorGetCount() {
+        MonitorGet(A_Index, &l, &t, &r, &b)
+        if (x >= l && x < r && y >= t && y < b)
+            return A_Index
+    }
+    return 0
+}
+
 ; ============================================================================
 ;  Settings window
 ; ============================================================================

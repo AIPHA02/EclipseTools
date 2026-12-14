@@ -278,7 +278,9 @@ ParseGridShareCode(text, &profile) {
 ; ============================================================================
 ;  The overlay
 ; ============================================================================
-StartGridOverlay(*) {
+; show = false builds the grid hidden (it was hidden with the toggle key before a cancelled setup).
+; As a button's event callback, `show` gets the button: that counts as true.
+StartGridOverlay(show := true, *) {
     global gridOverlay, gridVisible, gridToggleKey
 
     if (gridActive < 1 || gridActive > gridProfiles.Length || IsObject(gridSetup))
@@ -312,10 +314,10 @@ StartGridOverlay(*) {
     for r in FrameRects(cfg["BreedX"] - left, cfg["BreedY"] - top, cfg["BreedW"], cfg["BreedH"], t + 1)
         AddBar(ov, r[1], r[2], r[3], r[4], cfg["BreedColor"])
 
-    ov.Show(Format("x{} y{} w{} h{} NoActivate", left, top, Max(right - left, 1), Max(bottom - top, 1)))
+    ov.Show(Format("x{} y{} w{} h{} {}", left, top, Max(right - left, 1), Max(bottom - top, 1), show ? "NoActivate" : "Hide"))
 
     gridOverlay := ov
-    gridVisible := true
+    gridVisible := show ? true : false
     if IsObject(prev)
         prev.Destroy()
 
@@ -328,7 +330,8 @@ StartGridOverlay(*) {
     if (!GridMonitorAt(cfg["GridX"] + cfg["GridW"] // 2, cfg["GridY"] + cfg["GridH"] // 2)
      && !GridMonitorAt(cfg["BreedX"] + cfg["BreedW"] // 2, cfg["BreedY"] + cfg["BreedH"] // 2))
         note .= "`nIt is outside every screen: press Fit on screen to bring it back."
-    ShowTip(note, 4000)
+    if show
+        ShowTip(note, 4000)
 }
 
 AddBar(g, x, y, w, h, color) {
@@ -450,12 +453,8 @@ EndGridSetup(save) {
                 WinActivate("ahk_id " gridGui.Hwnd)
         }
     }
-    if (save || s.hadOverlay)
-        StartGridOverlay()                        ; the normal, click-through grid (rebuilt: the numbers may be new)
-    if (!save && s.hadOverlay && !s.wasVisible && IsObject(gridOverlay)) {
-        gridOverlay.Hide()                        ; it was hidden before the setup: keep it hidden
-        gridVisible := false
-    }
+    if (save || s.hadOverlay)                     ; the normal, click-through grid (rebuilt: the numbers may be new);
+        StartGridOverlay(save || s.wasVisible)    ; a grid hidden before a cancelled setup stays hidden
 }
 
 ; A safety net: if the hint bar is gone (closed some other way), the invisible catcher must go too.
@@ -515,9 +514,9 @@ BuildSetupWindows(s, p) {
             list.Push(ln.Add("Text", "x0 y0 w1 h1 Background" p[which "Color"]))
         s.ctrls[which] := list
     }
-    LayoutSetupLines(s)
     c.Show(pos)
-    ln.Show(pos)
+    ln.Show(pos)                                  ; shown first: laying out a hidden window would show it early
+    LayoutSetupLines(s)
     s.bar := BuildSetupBar(s)
 }
 
@@ -758,7 +757,7 @@ OpenGridGUI(*) {
     AddLabel(g, GRID_COLX[3], y, 56, "Opacity")
     gridEdits["Opacity"] := AddEdit(g, GRID_COLX[4], y, 52, "")
     AddHint(g, GRID_COLX[5] + 3, y, 80, "20–100 %")
-    AddButton(g, 440, y, 100, 24, "Reset", ResetGridStyle)   ; back to 3 px and 100 %
+    AddButton(g, 432, y, 108, 24, "Reset", ResetGridStyle)   ; back to 3 px and 100 %; lines up with Pick area
     y += 40
     AddSeparator(g, y, 20, GRID_W - 40)
 
@@ -909,7 +908,7 @@ CopyGridCode(*) {
     try {
         A_Clipboard := GridShareCode(gridProfiles[gridActive])
     } catch {
-        ShowTip("Could not use the clipboard. Another program may be holding it, try again.", 3500)
+        ShowTip("Couldn't use the clipboard. Another program may be holding it: try again.", 3500)
         return
     }
     ShowTip("Share code copied. Paste it into a post or a message.", 3000)
@@ -921,7 +920,7 @@ PasteGridCode(*) {
         return
     try clip := A_Clipboard
     catch {
-        ShowTip("Could not read the clipboard. Another program may be holding it, try again.", 3500)
+        ShowTip("Couldn't read the clipboard. Another program may be holding it: try again.", 3500)
         return
     }
     err := ParseGridShareCode(SubStr(clip, 1, 2000), &p)
@@ -1045,7 +1044,7 @@ ApplyGridEditor(announce, refresh) {
                 return false
             }
             if (raw = "000000") {
-                GridBadInput(cfg, field, "pure black is see-through. Use 010101 for near-black.")
+                GridBadInput(cfg, field, "can't be pure black (000000): that color is see-through. Use 010101 for near-black.")
                 return false
             }
             cfg[field] := StrUpper(raw)
@@ -1077,6 +1076,8 @@ ApplyGridEditor(announce, refresh) {
     }
 
     gridToggleKey := newKey
+    if IsObject(gridOverlay)                      ; a grid is on screen: the new key works at once
+        SetGridHotkey(gridToggleKey)
     gridProfiles[gridActive] := cfg
     SaveGridProfile(cfg)
     try {

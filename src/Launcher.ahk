@@ -4,7 +4,7 @@
 ;  which can be minimized and has its own "Pin on top" toggle.
 ; ============================================================================
 APP_TITLE   := "PokeMMO Tools"
-LAUNCHER_BG := TEMP_PREFIX "background.jpg"
+LAUNCHER_BG := TEMP_PREFIX (MEDIA_ENABLED ? "background.jpg" : "background_nomedia.jpg")   ; each version its own file
 
 ; The picture (assets/background.jpg, 960x1440, 2:3) draws one row per tool; the edition without Media
 ; Controls uses assets/background_nomedia.jpg (960x1280, 3:4, four rows). These numbers are fractions of the
@@ -47,6 +47,7 @@ BuildLauncher() {
 
     launcher := Gui("+Resize -MaximizeBox +MinSize255x" LAUNCHER_MIN_H, APP_TITLE)
     launcher.BackColor := UI_BG
+    DarkTitleBar(launcher)
 
     ; the picture is inside this script; if it can't be unpacked, the window is just plain dark
     bg := BackgroundB64()
@@ -111,6 +112,7 @@ RefreshSubwayRow() {
 LauncherClose(*) {
     running := false
     try running := EggTimerRunning() || HoneyTimerRunning()
+    try launcher.Opt("+OwnDialogs")           ; the question stays in front of a pinned launcher
     if (running && MsgBox("A timer is still running. Exit anyway?", APP_TITLE, "YesNo Icon? Default2") != "Yes")
         return true                           ; keep the window open
     ExitApp()
@@ -137,7 +139,7 @@ ResizeLauncher(g, minMax, w, h) {
 }
 
 ; --- Sharp background -------------------------------------------------------
-; A Picture control stretches its image roughly. Instead the 1024 px original is
+; A Picture control stretches its image roughly. Instead the 960 px original is
 ; scaled with GDI+ (high quality bicubic) to the exact pixel size of the window,
 ; so the picture stays crisp at any size and display scaling.
 
@@ -146,6 +148,7 @@ InitBackground() {
     si := Buffer(A_PtrSize = 8 ? 24 : 16, 0)  ; GdiplusStartupInput, version 1
     NumPut("UInt", 1, si)
     try {
+        DllCall("LoadLibrary", "Str", "gdiplus", "Ptr")   ; keep it loaded: DllCall would unload it again
         if DllCall("gdiplus\GdiplusStartup", "UPtr*", &gdipToken, "Ptr", si, "Ptr", 0)
             return
         DllCall("gdiplus\GdipCreateBitmapFromFile", "WStr", LAUNCHER_BG, "Ptr*", &bgImage)
@@ -199,6 +202,9 @@ DrawBackground(w, h, mode) {
     old := DllCall("SendMessage", "Ptr", pic.Hwnd, "UInt", 0x172, "Ptr", 0, "Ptr", hbm, "Ptr")   ; STM_SETIMAGE
     if old
         DllCall("DeleteObject", "Ptr", old)
+    ; for a bitmap with an alpha channel the control keeps its own copy: then ours must be deleted
+    if (DllCall("SendMessage", "Ptr", pic.Hwnd, "UInt", 0x173, "Ptr", 0, "Ptr", 0, "Ptr") != hbm)   ; STM_GETIMAGE
+        DllCall("DeleteObject", "Ptr", hbm)
     WinRedraw(launcher.Hwnd)                  ; the new picture covers the labels: draw them on top again
 }
 

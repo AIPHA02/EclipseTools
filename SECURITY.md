@@ -1,10 +1,10 @@
 # Security
 
 ## What the program does
-- **Network:** it asks time servers for the current time (UDP port 123 on `time.cloudflare.com`, `time.google.com` and `pool.ntp.org`). If that is blocked it asks `https://www.cloudflare.com/cdn-cgi/trace` for the time instead (less precise). Nothing else is sent. There is no telemetry, no account and no update check. You can turn the sync off with `Enabled=0` in the `[Clock]` section of `Settings.ini`, but the egg timer needs the synced clock and will not run without it.
+- **Network:** it asks time servers for the current time (UDP port 123 on `time.cloudflare.com`, `time.google.com` and `pool.ntp.org`). If that is blocked it asks `https://www.cloudflare.com/cdn-cgi/trace` for the time instead (less precise). Nothing else is sent. There is no telemetry, no account and no update check. You can turn the sync off with `Enabled=0` in the `[Clock]` section of `Settings.ini`; the timers then use your PC clock, which may be a few seconds off. If the Subway clip falls back to Edge or Chrome, that browser may make its own connections.
 - **Files:** it writes `Settings.ini` next to the program (or into `%AppData%\PokeMMO Tools` if that folder is read-only) and unpacks its sounds and pictures into `%LocalAppData%\PokeMMO Tools`.
 - **The game:** it does not read, change or inject anything into PokeMMO, and it does not send keys or clicks. The grid is a transparent window drawn on top of the screen.
-- **Hotkeys:** the toggle and timer hotkeys are global while their window is open. They are not passed on to the game unless you start the key with `~`.
+- **Hotkeys:** the grid toggle key works once the grid has been launched, the egg timer keys once the Egg Timer has been opened, and media hotkeys (if you set any) from the start. They stay active until you exit. They are not passed on to the game unless you start the key with `~`. While you pick grid corners, `Space` and `Esc` don't reach the game either.
 
 ## Checking a download
 Every release has a `SHA256SUMS.txt` and a GitHub build attestation that proves each exe (`PokemmoTools.exe` and `PokemmoTools-NoMedia.exe`) was built by this repository's workflow from a given commit:

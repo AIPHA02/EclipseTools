@@ -1,14 +1,16 @@
-# Builds PokemmoTools.exe on GitHub's servers, so nobody has to install AutoHotkey or compile it themselves.
+# Builds both versions on GitHub's servers, so nobody has to install AutoHotkey or compile them:
+# PokemmoTools.exe (with Media Controls) and PokemmoTools-NoMedia.exe (without).
 #
 #   Release:    create a release with a new tag on GitHub (v1.2.3 or 1.2.3), or push such a tag.
-#               The exe, its SHA-256 checksum and a build attestation are attached.
-#   Test build: every push to main publishes the exe to the "Test build" pre-release
+#               Both exes, their SHA-256 checksums and a build attestation are attached.
+#   Test build: every push to main publishes both exes to the "Test build" pre-release
 #               (releases/tag/nightly). It is replaced on each push and never counts as the latest release.
-#   Manual run: Actions tab -> "Build exe" -> Run workflow. The exe is attached to the run (Artifacts).
+#   Manual run: Actions tab -> "Build exe" -> Run workflow. The exes are attached to the run (Artifacts).
+#   Checks:     before compiling, tools/check_static.py and AutoHotkey's own syntax check run on both.
 #
 # Supply chain: AutoHotkey and Ahk2Exe are pinned to exact versions and verified against a SHA-256,
 # every third-party action is pinned to a commit. Only the publish job can write to releases.
-# Signing: see SIGNING.md. If the secrets described there exist, the exe is signed automatically.
+# Signing: see SIGNING.md. If the secrets described there exist, both exes are signed automatically.
 name: Build exe
 
 on:
@@ -43,23 +45,30 @@ jobs:
       HAS_SIGNING_CERT: ${{ secrets.SIGN_PFX_BASE64 != '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false   # the build needs no git access after checkout
 
       - name: Work out the version
         shell: pwsh
+        env:                    # passed as data, never pasted into the script (a tag name could contain code)
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
-          $ref = "${{ github.ref }}"
-          if ($ref -like "refs/tags/*") {
-            $display = "${{ github.ref_name }}".TrimStart("v")
+          if ($env:REF -like "refs/tags/*") {
+            $display = $env:REF_NAME.TrimStart("v")
+            if ($display -notmatch '^[0-9A-Za-z.\-]+$') { throw "Unexpected characters in the tag name" }
           } else {
-            $display = "dev-" + "${{ github.sha }}".Substring(0, 7)
+            $display = "dev-" + $env:SHA.Substring(0, 7)
           }
-          if ($display -match '^\d+\.\d+\.\d+$') { $numeric = "$display.0" } else { $numeric = "0.0.0.${{ github.run_number }}" }
+          if ($display -match '^\d+\.\d+\.\d+$') { $numeric = "$display.0" } else { $numeric = "0.0.0.$env:RUN_NUMBER" }
           Write-Host "Version: $display ($numeric)"
           # the placeholders live in src/Version.ahk and in both edition files
           function Set-Placeholder($file, $pattern, $value) {
             $text = Get-Content $file -Raw
             if ($text -notmatch $pattern) { throw "Placeholder $pattern not found in $file" }
-            $text = [regex]::Replace($text, $pattern, { param($m) $m.Groups[1].Value + $value }, 1)
+            $text = ([regex]$pattern).Replace($text, { param($m) $m.Groups[1].Value + $value }, 1)   # first match only
             [IO.File]::WriteAllText((Resolve-Path $file), $text, (New-Object Text.UTF8Encoding($true)))
           }
           Set-Placeholder "src\Version.ahk"     '(?m)^(APP_VERSION\s*:=\s*")[^"]*'                       $display
@@ -67,7 +76,6 @@ jobs:
             Set-Placeholder $edition '(?m)^(;@Ahk2Exe-SetVersion\s+)\S+'           $numeric
             Set-Placeholder $edition '(?m)^(;@Ahk2Exe-SetProductVersion\s+)\S+'    $display
           }
-          "VERSION=$display" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
 
       - name: Get AutoHotkey v2 and the Ahk2Exe compiler (pinned, checksum verified)
         shell: pwsh
@@ -124,8 +132,11 @@ jobs:
               "/base", "`"$base`"",
               "/silent"
             )
-            $p = Start-Process -FilePath $compiler -ArgumentList $ahkArgs -Wait -PassThru
+            $p = Start-Process -FilePath $compiler -ArgumentList $ahkArgs -Wait -PassThru -NoNewWindow `
+                 -RedirectStandardOutput ahk2exe-out.txt -RedirectStandardError ahk2exe-err.txt
+            Get-Content ahk2exe-out.txt, ahk2exe-err.txt -ErrorAction SilentlyContinue
             Write-Host "Ahk2Exe exit code for $name`: $($p.ExitCode)"
+            if ($p.ExitCode -ne 0) { throw "Ahk2Exe failed for $name (exit code $($p.ExitCode))" }
             if (-not (Test-Path "dist\$name.exe")) { throw "Ahk2Exe did not produce dist\$name.exe" }
             $size = (Get-Item "dist\$name.exe").Length
             Write-Host "$name.exe: $size bytes"

@@ -70,7 +70,7 @@ HoneyClear(*) {
 }
 
 HoneyTick() {
-    global honeyLoadPending, honeyAlerted, honeyWarned
+    global honeyLoadPending, honeyAlerted, honeyWarned, honeyEnd
     nowA := AtomicNowMs()
     if honeyLoadPending {
         if (clockLastOkTick = 0 && (clockState = "none" || clockState = "syncing")) {
@@ -78,6 +78,10 @@ HoneyTick() {
             return                          ; wait for the first clock sync
         }
         honeyLoadPending := false
+        if (honeyEnd > nowA + HONEY_MS + 60000) { ; more than an hour ahead: a hand-edited or broken value
+            honeyEnd := 0
+            SaveHoney()
+        }
         honeyAlerted := (honeyEnd > 0 && honeyEnd <= nowA)   ; ended while the program was closed: no replay
         honeyWarned := (honeyEnd > 0 && honeyEnd - nowA <= honeyWarnMin * MS_PER_MIN)   ; ...nor a past warning
     }
@@ -133,9 +137,9 @@ OpenHoneyGUI(*) {
     AddPiPToggle(g, "honey", 340, 12)
 
     g.SetFont("s40 bold", "Consolas")
-    honeyTime := g.Add("Text", "x20 y40 w320 h62 Center c" UI_MUTED, "1:00:00")
+    honeyTime := g.Add("Text", "x20 y40 w320 h64 Center c" UI_MUTED, "1:00:00")
     g.SetFont("s10 norm", "Segoe UI")
-    honeyStatus := g.Add("Text", "x20 y104 w320 h20 Center c" UI_MUTED, "")
+    honeyStatus := g.Add("Text", "x20 y104 w320 h24 +0x200 Center c" UI_MUTED, "")
     honeyBtnStart := AddButton(g, 20, 140, 210, 32, "Start", HoneyStart, "s10 bold")
     honeyBtnClear := AddButton(g, 238, 140, 102, 32, "Clear", HoneyClear, "s10 bold")
 

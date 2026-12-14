@@ -1,10 +1,10 @@
 # PokeMMO Tools
 
-Small Windows helpers for [PokeMMO](https://pokemmo.com): a grid to click the right Pokémon in the PC box, an egg timer that follows the server tick, and a honey tree timer. Free, open source, one exe, nothing to install.
+Small Windows helpers for [PokeMMO](https://pokemmo.com): a grid to click the right Pokémon in the PC box, an egg timer that follows the server tick, and a honey tree timer, plus music controls you can use without leaving the game. Free, open source, one exe, nothing to install.
 
 ## Screenshots
 
-<p align="center"><img src="docs/images/launcher.png" alt="The launcher with the four tools" width="320"></p>
+<p align="center"><img src="docs/images/launcher.png" alt="The launcher" width="320"></p>
 
 **Grid Overlay**: a click-through grid over the PC box, with a frame for the Breed button.
 
@@ -86,10 +86,10 @@ Every push to `main` also updates a **Test build** pre-release with the newest c
 - **Compact** shrinks the window to the countdown, so it can stay on top of the game. **Hatched this session** counts the hatches since you started the program.
 
 ### Honey Tree Timer
-Press **Start** when you use honey on the first tree of your route. The timer runs for exactly one hour and survives closing the program. **Warn** sets an early warning in minutes before the respawn (0 turns it off). Closing the window keeps the timer running.
+Press **Start** when you use honey on the first tree of your route. The timer runs for exactly one hour and survives closing the program. **Warn** sets an early warning, 0–30 minutes before the respawn (0 turns it off). **Clear** stops the timer. Closing the window keeps the timer running.
 
 ### Media Controls
-A small row of the same buttons (previous, play/pause, next, volume down, volume up) also sits in the Egg Timer, even in its compact view, and in the Honey Tree Timer. Controls whatever Windows is playing: Spotify, YouTube in your browser and other players. **Previous**, **Play / pause** and **Next** work like the media keys on a keyboard, so the player doesn't need to be in front. The volume buttons and slider change only the app that is playing, like the Windows volume mixer: Spotify gets louder or quieter, the game and the Windows volume stay as they are. While Spotify plays, the window shows the song. Under **Hotkeys** you can set your own keys for every button, for example `^!Space` for Ctrl+Alt+Space. They work everywhere, also inside the game, as long as the program runs. Leave a field empty for no hotkey.
+A small row of the same buttons (previous, play/pause, next, volume down, volume up) also sits in the Egg Timer, even in its compact view, and in the Honey Tree Timer. Controls whatever Windows is playing: Spotify, YouTube in your browser and other players. **Previous**, **Play / pause** and **Next** work like the media keys on a keyboard, so the player doesn't need to be in front. The volume buttons and slider change only the app that is playing, like the Windows volume mixer: Spotify gets louder or quieter, the game and the Windows volume stay as they are. **Mute** mutes only that app. While Spotify plays, the window shows the song. Under **Hotkeys** you can set your own keys for every button, for example `^!Space` for Ctrl+Alt+Space. They work everywhere, also inside the game, as long as the program runs. Like the other hotkeys, they are not passed to the game unless the key starts with `~`. Leave a field empty for no hotkey. Media Controls are only in `PokemmoTools.exe`.
 
 ### Sounds
 Every sound can be replaced with your own `.wav` or `.mp3` (**Pick**), tested (**Test**) or reset to the built-in one. The volume slider only changes these sounds, never the Windows volume.
@@ -98,11 +98,11 @@ Every window reopens where you left it. To play your own video in the Subway Sur
 
 ## Settings
 
-Everything is stored in `Settings.ini`: `[General]` (grid toggle key, tick second, heads-up seconds, method, egg hotkeys), `[Grid]` (active profile) and one `[GridProfile n]` section per profile (name, grid and Breed box position, size and color, `LineWidth` 1–6, `Opacity` 20–100), `[Audio]` (volume, chosen sound files), `[Honey]` (the running timer, early warning), `[Clock]` and `[Windows]` (window positions).
+Everything is stored in `Settings.ini`: `[General]` (grid toggle key, tick second, heads-up seconds, method, egg hotkeys, compact view), `[Grid]` (active profile) and one `[GridProfile n]` section per profile (name, grid and Breed box position, size and color, `LineWidth` 1–6, `Opacity` 20–100), `[Audio]` (volume, chosen sound files, tick sound on/off), `[Honey]` (the running timer, `WarnMinutes` 0–30), `[Media]` (media hotkeys: `PlayPauseHotkey`, `NextHotkey`, `PrevHotkey`, `VolUpHotkey`, `VolDownHotkey`, `MuteHotkey`), `[Clock]` (`Enabled=0` turns all network access off) and `[Windows]` (window positions).
 
 ## The atomic clock
 
-The timers never trust the PC clock. At start-up, and every 10 minutes, the program asks internet time servers (`time.cloudflare.com`, `time.google.com`, `pool.ntp.org`) over NTP, measures how far the PC clock is off, and applies that offset. If NTP is blocked it falls back to an HTTPS time check (less precise). The status line in each timer shows the result, for example `synced ±20 ms`. Nothing else is sent anywhere.
+The timers never trust the PC clock. At start-up, and every 10 minutes, the program asks internet time servers (`time.cloudflare.com`, `time.google.com`, `pool.ntp.org`) over NTP, measures how far the PC clock is off, and applies that offset. If NTP is blocked it falls back to an HTTPS time check (less precise). The status line in each timer shows the result, for example `synced ±20 ms`. Nothing else is sent anywhere. (If the Subway clip has to fall back to Edge or Chrome, that browser may make its own connections.)
 
 ## Contributing
 

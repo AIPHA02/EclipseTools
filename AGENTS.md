@@ -19,7 +19,10 @@ change must work in both. Owner: Yugi
 2. **Commits** are authored as `Yugi <AIPHA02@users.noreply.github.com>`. No `Co-Authored-By`,
    no AI or session trailers, and no personal email address anywhere in the repo or history.
 3. **Assets:** only add pictures, sounds or video the owner made or has the rights to.
-   No drawings or icons of known copyrighted characters, mascots or logos.
+   No new drawings or icons of known copyrighted characters, mascots or logos, and never redraw or
+   re-render the existing ones. Current exceptions chosen by the owner, listed honestly in `ASSETS.md`:
+   the fan drawing in the launcher pictures, the icon (official artwork; to be replaced with an original)
+   and the Subway Surfers clip. `assets/background_nomedia.jpg` is kept as it is, not regenerated.
 4. **Releases** are made by Yugi in the GitHub web interface. Agents never create or move tags.
 5. **Never publish untested changes as a release.** Everything goes to `main` first, which builds
    the `nightly` test release, and Yugi tests it.
@@ -61,7 +64,8 @@ AutoHotkey can't run on Linux, so most checking is careful reading plus these to
 - `python tools/bundle.py` runs without errors.
 - After changing anything in `assets/`: `python tools/embed_assets.py`, and decoded base64 equals the file.
 - After changing the launcher picture or rows: the fractions in `src/Launcher.ahk` match
-  `tools/make_background.py` (pixel values divided by 960 wide and 1440 high).
+  `tools/make_background.py` (pixel values divided by 960 wide and the picture's height: 1440, or 1280
+  for `background_nomedia.jpg`).
 - The GitHub Actions build on `main` is green. It runs `tools/check_static.py` and AutoHotkey's own
   `/Validate` syntax check before compiling, so a script that wouldn't load fails the build.
 

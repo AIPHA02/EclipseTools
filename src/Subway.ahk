@@ -24,11 +24,18 @@ subwayStarting := false               ; the browser fallback is being started
 subwayDrag := ""                      ; a drag in progress: {hwnd, mx, my, wx, wy, t, manual}
 
 InitSubway() {
-    HotIf(MouseOverSubway)            ; drag with the left button, menu with the right one
-    Hotkey("~LButton", DragSubway, "On")
-    Hotkey("RButton", ShowSubwayMenu, "On")
-    HotIf()
+    SubwayMouseKeys(false)
     OnExit(CloseSubwayOnExit)
+}
+
+; Drag with the left button, menu with the right one, while the mouse is over the video.
+; Only switched on while a video plays: otherwise every click anywhere (also in the game)
+; would wait for the script to check where the mouse is.
+SubwayMouseKeys(on) {
+    HotIf(MouseOverSubway)
+    Hotkey("~LButton", DragSubway, on ? "On" : "Off")
+    Hotkey("RButton", ShowSubwayMenu, on ? "On" : "Off")
+    HotIf()
 }
 
 CloseSubwayOnExit(*) {
@@ -51,14 +58,16 @@ PlaySubway() {
         try {
             UnpackSubwayVideo()
         } catch as err {
+            try launcher.Opt("+OwnDialogs")       ; in front of a pinned launcher
             MsgBox("Couldn't unpack the video:`n" err.Message, "Subway Surfers", "Icon!")
             return
         }
     }
     if !FileExist(SubwayVideoPath()) {
-        ShowTip("No video: put a file named subway.mp4 next to PokemmoTools.exe.", 4500)
+        ShowTip("No video: put a file named subway.mp4 next to the program.", 4500)
         return
     }
+    SubwayMouseKeys(true)
     if !PlaySubwayInWindow()
         PlaySubwayInBrowser()
 }
@@ -69,6 +78,7 @@ SubwayVideoPath() => FileExist(SUBWAY_USER_FILE) ? SUBWAY_USER_FILE : SUBWAY_VID
 StopSubway(*) {
     global subwayGui, subwayPlayer, subwayBrowser, subwayDrag
     subwayDrag := ""
+    SubwayMouseKeys(false)
     if IsObject(subwayGui) {
         try subwayPlayer.close()
         g := subwayGui
@@ -156,8 +166,8 @@ CheckSubwayPlaying(attempt) {
 BuildSubwayMenu() {
     global subwayMenu
     subwayMenu := Menu()
-    subwayMenu.Add("Always on top", ToggleSubwayTop)
-    subwayMenu.Check("Always on top")
+    subwayMenu.Add("Pin on top", ToggleSubwayTop)
+    subwayMenu.Check("Pin on top")
     subwayMenu.Add("Close", StopSubway)
 }
 
@@ -166,7 +176,7 @@ ToggleSubwayTop(*) {
     if !hwnd
         return
     WinSetAlwaysOnTop(-1, "ahk_id " hwnd)
-    subwayMenu.ToggleCheck("Always on top")
+    subwayMenu.ToggleCheck("Pin on top")
 }
 
 ; The video window, whichever kind is open (0 = none).

@@ -144,7 +144,7 @@ BindHotkey(slot, key, callback) {
         }
     }
     old := slotKeys.Has(slot) ? slotKeys[slot] : ""
-    if (old != "" && old != key)
+    if (old != "" && HotkeyId(old) != HotkeyId(key))   ; F9 -> ~F9 is the same hotkey: don't switch it off
         try Hotkey(old, "Off")
     if (key != "")
         slotKeys[slot] := key
@@ -164,12 +164,13 @@ IsHotkeyTaken(slot, key) {
     return false
 }
 
-; ^!Space and !^Space are the same hotkey: compare with the modifier symbols in a fixed order.
+; How AutoHotkey tells hotkeys apart: ^!Space and !^Space are one hotkey, and ~ and $ only change
+; how an existing hotkey behaves (~F9 and F9 are one hotkey). * makes a different one.
 HotkeyId(key) {
     if !RegExMatch(key, "^([#!^+<>*~$]*)(.*)$", &m)
         return StrLower(key)
     mods := ""
-    for ch in StrSplit("#!^+<>*~$")
+    for ch in StrSplit("#!^+<>*")
         if InStr(m[1], ch)
             mods .= ch
     return mods StrLower(m[2])
@@ -181,7 +182,7 @@ IsHotkeyAvailable(slot, key, callback) {
         return true
     if IsHotkeyTaken(slot, key)
         return false
-    if (slotKeys.Has(slot) && slotKeys[slot] = key)
+    if (slotKeys.Has(slot) && HotkeyId(slotKeys[slot]) = HotkeyId(key))
         return true
     try {
         Hotkey(key, callback, "Off")
@@ -195,7 +196,11 @@ IsHotkeyAvailable(slot, key, callback) {
 ;  Window helpers
 ; ============================================================================
 DarkTitleBar(g) {
-    try DllCall("dwmapi\DwmSetWindowAttribute", "Ptr", g.Hwnd, "Int", 20, "Int*", 1, "Int", 4)
+    ; attribute 20 on Windows 10 2004 and later and Windows 11; 19 on older Windows 10
+    try {
+        if DllCall("dwmapi\DwmSetWindowAttribute", "Ptr", g.Hwnd, "Int", 20, "Int*", 1, "Int", 4)
+            DllCall("dwmapi\DwmSetWindowAttribute", "Ptr", g.Hwnd, "Int", 19, "Int*", 1, "Int", 4)
+    }
 }
 
 DarkControl(ctrl, theme := "DarkMode_Explorer") {       ; dark buttons / dropdowns on Windows 10/11
@@ -222,10 +227,14 @@ ShowRemembered(g, key, opts) {
         WinGetPos(&x, &y, &wd, &ht, "ahk_id " g.Hwnd)
         if (x != pos[1] || y != pos[2])           ; display scaling can shift it: put it back exactly
             WinMove(pos[1], pos[2], , , "ahk_id " g.Hwnd)
-        ; a window that grew since its position was saved must not hang off the bottom of the screen
-        MonitorGetWorkArea(MonitorGetPrimary(), &wl, &wt, &wr, &wb)
-        if (pos[2] + ht > wb && pos[1] >= wl && pos[1] < wr)
-            WinMove(pos[1], Max(wt, wb - ht), , , "ahk_id " g.Hwnd)
+        ; a window that grew since its position was saved must not hang off its monitor
+        n := MonitorOf(pos[1] + 40, pos[2] + 10)
+        if n {
+            MonitorGetWorkArea(n, &wl, &wt, &wr, &wb)
+            nx := Max(wl, Min(pos[1], wr - wd)), ny := Max(wt, Min(pos[2], wb - ht))
+            if (nx != pos[1] || ny != pos[2])
+                WinMove(nx, ny, , , "ahk_id " g.Hwnd)
+        }
     }
     TrackWindow(g, key)
 }
@@ -240,16 +249,25 @@ UntrackWindow(g) {
     trackedWindows.Delete(g.Hwnd)
 }
 
-; Saved [x, y] of a window, or "" if there is none or that spot is no longer on a screen.
+; Saved [x, y] of a window, or "" if there is none or the title bar would be on no monitor
+; (a monitor was unplugged, or the spot is in a gap between monitors of different sizes).
 SavedWindowPos(key) {
     if !RegExMatch(IniRead(CONFIG_FILE, "Windows", key, ""), "^(-?\d+),(-?\d+)$", &m)
         return ""
     x := Integer(m[1]), y := Integer(m[2])
-    left := SysGet(SM_XVIRTUALSCREEN), top := SysGet(SM_YVIRTUALSCREEN)
-    right := left + SysGet(SM_CXVIRTUALSCREEN), bottom := top + SysGet(SM_CYVIRTUALSCREEN)
-    if (x < left - 40 || x > right - 120 || y < top || y > bottom - 80)
+    if !MonitorOf(x + 40, y + 10)                 ; a point on the title bar, a little in from the corner
         return ""
     return [x, y]
+}
+
+; The number of the monitor whose work area contains the point, or 0.
+MonitorOf(x, y) {
+    Loop MonitorGetCount() {
+        MonitorGetWorkArea(A_Index, &l, &t, &r, &b)
+        if (x >= l && x < r && y >= t && y < b)
+            return A_Index
+    }
+    return 0
 }
 
 ; WM_EXITSIZEMOVE: the user finished dragging a window.
@@ -401,6 +419,8 @@ PlayAlertSound(kind, scale := 1) {
         return
     }
     vol := Min(100, Max(0, Round(masterVolume * scale)))
+    if (vol = 0)                                  ; volume 0: stay silent (the fallback below has no volume)
+        return
     if (!PlayFileAtVolume(path, vol, kind) && scale >= 1)    ; a quiet sound is skipped rather than played loud
         SoundPlay(path)
 }
@@ -409,7 +429,9 @@ PlayAlertSound(kind, scale := 1) {
 ; without blocking. Every call schedules its own repeat, so overlapping calls can't disturb each other.
 PlayAlertTwice(kind, scale := 1) {
     PlayAlertSound(kind, scale)
-    gap := Min(4000, Max(700, lastAlertLenMs + 250))        ; a repeat must not cut the first play short
+    if (lastAlertLenMs > 3750)                    ; a long custom sound plays once: a repeat would cut it off
+        return
+    gap := Max(700, lastAlertLenMs + 250)         ; a repeat must not cut the first play short
     SetTimer(() => PlayAlertSound(kind, scale), -gap)
 }
 

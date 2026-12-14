@@ -38,7 +38,7 @@ LoadMediaSettings() {
     bad := ""
     for a in MEDIA_ACTIONS {
         key := mediaKeys[a[1]]
-        if (key != "" && (MediaIsMediaKey(key) || !BindHotkey("media" a[1], key, MEDIA_HANDLERS[a[1]]))) {
+        if (key != "" && (MediaIsMediaKey(key) || MediaKeyClash(key) || !BindHotkey("media" a[1], key, MEDIA_HANDLERS[a[1]]))) {
             bad .= (bad = "" ? "" : ", ") "'" key "'"
             mediaKeys[a[1]] := ""                 ; the field shows that it isn't active
         }
@@ -50,9 +50,11 @@ LoadMediaSettings() {
 ; ============================================================================
 ;  Actions
 ; ============================================================================
-MediaPlayPause(*) => Send("{Media_Play_Pause}")
-MediaNext(*) => Send("{Media_Next}")
-MediaPrev(*) => Send("{Media_Prev}")
+; {Blind}: keys held for the hotkey (e.g. Ctrl+Alt) stay as they are. Without it AutoHotkey would
+; release and press them again around the media key, and those key events would reach the game.
+MediaPlayPause(*) => Send("{Blind}{Media_Play_Pause}")
+MediaNext(*) => Send("{Blind}{Media_Next}")
+MediaPrev(*) => Send("{Blind}{Media_Prev}")
 MediaVolUp(*) => MediaChangeVolume(MEDIA_STEP)
 MediaVolDown(*) => MediaChangeVolume(-MEDIA_STEP)
 
@@ -88,13 +90,16 @@ MediaChangeVolume(delta) {
 MediaVolumeTip(exe, pct, muted) {
     if (IsObject(mediaGui) && WinActive("ahk_id " mediaGui.Hwnd))
         return
+    ToolTip(, , , 2)                              ; the button's hover tip would sit right next to it
     ShowTip(MediaAppName(exe) ": " (muted ? "muted" : pct "%"), 1000)
 }
 
 OnMediaSlider(ctrl, *) {
     global mediaTargetExe
     sessions := MediaSessions()
-    exe := (mediaTargetExe != "" && MediaAppState(sessions, mediaTargetExe) != "") ? mediaTargetExe : MediaTarget(sessions)
+    ; the app the window shows is the one the slider changes
+    exe := (mediaShownApp != "" && mediaShownApp != "-" && IsObject(MediaAppState(sessions, mediaShownApp)))
+        ? mediaShownApp : MediaTarget(sessions)
     if (exe = "")
         return
     mediaTargetExe := exe
@@ -222,6 +227,11 @@ OnMediaHotkeyEdit(action, ctrl, *) {
     old := mediaKeys[action]
     if (key = old)
         return
+    if MediaKeyClash(key) {
+        ShowTip("'" key "' is already used by the Egg Timer or the Grid Overlay.", 3500)
+        ctrl.Value := old
+        return
+    }
     if MediaIsMediaKey(key) {
         ShowTip("Your keyboard's media and volume keys already work. Pick another key.", 3500)
         ctrl.Value := old
@@ -239,6 +249,16 @@ OnMediaHotkeyEdit(action, ctrl, *) {
     } catch {
         ShowTip("Couldn't write " CONFIG_FILE, 4000)
     }
+}
+
+; Is the key one the Egg Timer or the grid uses? Those are only registered when their window or
+; overlay opens, so the general "taken" check can't see them yet when the media keys are set.
+MediaKeyClash(key) {
+    id := HotkeyId(key)
+    for other in [eggResetKey, eggOneMinKey, gridToggleKey]
+        if (other != "" && HotkeyId(other) = id)
+            return true
+    return false
 }
 
 ; The keyboard's own media keys can't be hotkeys here: sending the key from its own hotkey would loop.
@@ -292,21 +312,21 @@ OpenMediaGUI(*) {
     ; --- hotkeys
     AddSeparator(g, y, 20, 320)
     y += 16
-    AddLabel(g, 20, y, 200, "Hotkeys")
+    AddLabel(g, 20, y, 120, "Hotkeys")
     AddHint(g, 150, y, 190, "empty = none").Opt("Right")
     y += 32
     for a in MEDIA_ACTIONS {
         g.SetFont("s9 norm", "Segoe UI")
-        g.Add("Text", Format("x20 y{} w200 h24 +0x200 c{}", y, UI_LABEL), a[2])
-        ed := AddEdit(g, 250, y, 90, mediaKeys[a[1]], "Center")
+        AddLabel(g, 20, y, 200, a[2])
+        ed := AddEdit(g, 270, y, 70, mediaKeys[a[1]], "Center")
         ed.OnEvent("LoseFocus", OnMediaHotkeyEdit.Bind(a[1]))
         y += 32
     }
     g.SetFont("s8 norm", "Segoe UI")
     g.Add("Text", Format("x20 y{} w320 h44 c{}", y, UI_MUTED)
-        , "They work everywhere, also in the game. Examples: ^!Space = Ctrl+Alt+Space, F7, #Right = Win+Right. "
-        . "Your keyboard's own media keys keep working too.")
-    y += 52
+        , "They work everywhere, also in the game, and aren't passed to it (start a key with ~ to pass it). "
+        . "Examples: ^!Space = Ctrl+Alt+Space, F7, #Right = Win+Right.")
+    y += 60
 
     mediaGui := g                                 ; only now can the refresh timer touch the window
     ShowRemembered(g, "media", "w" MEDIA_W " h" y)

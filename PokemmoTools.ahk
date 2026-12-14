@@ -3,7 +3,7 @@
 ;@Ahk2Exe-SetMainIcon assets\icon.ico
 ;@Ahk2Exe-SetName PokeMMO Tools
 ;@Ahk2Exe-SetDescription PokeMMO Tools: grid overlay and timers
-;@Ahk2Exe-SetCopyright MIT licence
+;@Ahk2Exe-SetCopyright (c) 2026 Yugi. Code: MIT. Pictures and video: see ASSETS.md
 ;@Ahk2Exe-SetCompanyName Yugi (open source)
 ;@Ahk2Exe-SetOrigFilename PokemmoTools.exe
 ;@Ahk2Exe-SetVersion 0.0.0.0

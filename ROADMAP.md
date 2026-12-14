@@ -10,7 +10,7 @@ Size: **S** = an evening, **M** = a few evenings, **L** = a project.
 ## Phase 0: Finish what's open (owner: Yugi, on GitHub)
 
 - [ ] Publish release **1.0.1** from branch `release-1.0` (the "Missed tick" rename).
-- [ ] Test the nightly: media buttons in the compact egg timer, app volume, hotkeys, icons.
+- [ ] Test the nightly (both exes): media buttons in the compact egg timer, app volume, hotkeys, icons, Fit on screen, and the four-row launcher of the NoMedia exe.
 - [ ] Ask PokeMMO staff whether the tool is OK to share (support ticket or forum help section).
 - [ ] Delete the old tags `v1.0.0` and `v1.0.2` (their commits contain old metadata).
 - [ ] GitHub settings: "Keep my email addresses private" and "Block command line pushes that expose my email".

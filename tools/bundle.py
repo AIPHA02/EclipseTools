@@ -26,6 +26,8 @@ def bundle(name: str) -> None:
         return f"; ===== {rel} =====\n{body}\n"
 
     flat = INCLUDE.sub(expand, root)
+    # the bundle lives in dist/, so the icon path must point one folder up for Ahk2Exe
+    flat = flat.replace(";@Ahk2Exe-SetMainIcon assets\\icon.ico", ";@Ahk2Exe-SetMainIcon ..\\assets\\icon.ico")
     out = ROOT / "dist" / name
     out.parent.mkdir(exist_ok=True)
     out.write_text(flat, encoding="utf-8-sig", newline="\n")

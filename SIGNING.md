@@ -1,15 +1,15 @@
 # Code signing
 
-**Status: the exe is not signed yet.** A signature needs a certificate issued to a verified person or organisation, and that cannot be created from inside a repository. Everything on the build side is ready, so signing is one setting away once a certificate exists.
+**Status: the exes are not signed yet.** A signature needs a certificate issued to a verified person or organisation, and that cannot be created from inside a repository. Everything on the build side is ready, so signing is one setting away once a certificate exists.
 
 ## What already protects a download
-- The exe is built by GitHub's servers from the tagged commit, never on a personal computer.
+- Both exes are built by GitHub's servers from the tagged commit, never on a personal computer.
 - AutoHotkey and the Ahk2Exe compiler are pinned to exact versions and verified against a SHA-256 in `.github/workflows/release.yml`. Third-party actions are pinned to commits.
 - Every release carries `SHA256SUMS.txt` and a **build attestation** (provenance signed by GitHub). Verify it with the GitHub CLI:
   ```
   gh attestation verify PokemmoTools.exe --repo AIPHA02/ScraggyTools
   ```
-- The exe has a version number, a company name and a product name in its file properties.
+- Each exe has a version number, a company name and a product name in its file properties.
 
 ## Getting a real signature
 Since 2023 certificate authorities no longer hand out a `.pfx` file you can copy around: the private key has to stay on a hardware token or in a cloud service. That decides which routes work for an automatic build:
@@ -23,7 +23,7 @@ Since 2023 certificate authorities no longer hand out a `.pfx` file you can copy
 Only works if you have a certificate whose key can still be exported (older certificates, or a test certificate). The workflow signs with it automatically:
 1. Convert it to text: `certutil -encode mycert.pfx mycert.txt` and copy the base64 text without the `-----BEGIN/END-----` lines.
 2. In the repository open **Settings → Secrets and variables → Actions** and add `SIGN_PFX_BASE64` (the text from step 1) and `SIGN_PFX_PASSWORD`.
-3. Push or publish a release. The build signs the exe with SHA-256 and a timestamp and fails if the signature does not verify.
+3. Push or publish a release. The build signs both exes with SHA-256 and a timestamp and fails if a signature does not verify.
 
 ## SmartScreen and antivirus
 Even a signed exe can show a SmartScreen warning until it has built up reputation, which takes downloads and time. Compiled AutoHotkey programs are also flagged by some antivirus products by mistake. If that happens, send the file to the vendor as a false positive; for Microsoft Defender use <https://www.microsoft.com/wdsi/filesubmission>.

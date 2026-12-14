@@ -3,14 +3,12 @@
 
 Checks per file: balanced braces/brackets, functions that assign a name used as a global
 without declaring it (assume-local mistakes), and calls to functions that exist nowhere.
-Known false positive: "AddSoundRow assigns 'scale'" (a parameter, not a global).
 Names AutoHotkey itself provides (ComCall, SoundSetVolume, ...) show up under
 "unknown call names"; only names that look like ours are a problem.
 
 Usage:  python tools/check_static.py
 """
 import re,sys,glob,os
-KNOWN_OK = {("AddSoundRow", "scale")}   # a parameter, not a global: false positive
 new_flags = []
 root=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 files=sorted(glob.glob(os.path.join(root,"src","*.ahk")))   # src/embedded/* is generated base64: not checked
@@ -37,7 +35,9 @@ src={f:strip(open(f,encoding="utf-8-sig").read()) for f in files}
 allt="\n".join(src.values())
 # balance
 for f,t in src.items():
-    print(os.path.basename(f),[ (a+b,t.count(a),t.count(b)) for a,b in ["()","[]","{}"] if t.count(a)!=t.count(b)] or "balanced")
+    unbal=[ (a+b,t.count(a),t.count(b)) for a,b in ["()","[]","{}"] if t.count(a)!=t.count(b)]
+    print(os.path.basename(f), unbal or "balanced")
+    if unbal: new_flags.append(f"unbalanced brackets in {os.path.basename(f)}: {unbal}")
 # function defs
 fdef=re.compile(r'^(\w+)\(([^)]*)\)\s*(\{|=>)',re.M)
 funcs={}
@@ -45,19 +45,21 @@ for f,t in src.items():
     for m in fdef.finditer(t):
         nm=m.group(1)
         if nm.lower() in ("if","while","for","loop","switch","catch","try"): continue
-        if nm.lower() in funcs: print("DUP FUNC",nm)
+        if nm.lower() in funcs:
+            print("DUP FUNC",nm); new_flags.append(f"function defined twice: {nm}")
         funcs[nm.lower()]=(f,m)
 # globals: top-level assignments
 glob_={}
 for f,t in src.items():
     depth=0
     for line in t.split("\n"):
-        if depth==0:
+        if depth==0 and not fdef.match(line):     # a default parameter (f(x := 1) {) is not a global
             for m in re.finditer(r'(?:^|,)\s*(\w+)\s*:=',line):
                 glob_[m.group(1).lower()]=m.group(1)
         depth+=line.count("{")-line.count("}")
 for g in glob_:
-    if g in funcs: print("NAME CLASH var/func",g)
+    if g in funcs:
+        print("NAME CLASH var/func",g); new_flags.append(f"a variable and a function share the name {g}")
 # per function checks
 bad=0
 for f,t in src.items():
@@ -83,14 +85,14 @@ for f,t in src.items():
         # locals declared
         for lm in re.finditer(r'^\s*(?:local|static)\b(.*)$',body,re.M):
             for v in re.findall(r'\w+',lm.group(1)): decl.add(v.lower())
-        for am in re.finditer(r'(?<![\w.%])(\w+)\s*(:=|\.=|\+=|-=|\*=)',body):
-            v=am.group(1)
+        assigns=[am.group(1) for am in re.finditer(r'(?<![\w.%])(\w+)\s*(:=|\.=|\+=|-=|\*=|//=|/=|\|=|&=|\^=|<<=|>>=|\+\+|--)',body)]
+        assigns+=[am.group(2) for am in re.finditer(r'(\+\+|--)(\w+)',body)]
+        for v in assigns:
             if v.lower() in glob_ and v.lower() not in decl and v not in params:
                 # is it assigned also at top as a different local? flag
                 print(f"  ASSUME-LOCAL? {nm}: assigns '{v}' without global decl")
                 bad+=1
-                if (nm, v) not in KNOWN_OK:
-                    new_flags.append(f"{nm}: {v}")
+                new_flags.append(f"{nm} assigns '{v}' without 'global {v}'")
         # for-loop vars / catch vars are locals: ignore
 print("assume-local flags:",bad)
 # calls
@@ -115,10 +117,19 @@ StrCompare VerCompare FormatTime DateAdd FileGetTime FileExist SetWorkingDir Str
 unknown_bad = sorted(n for n in undef if n not in AHK_KNOWN)
 if unknown_bad:
     new_flags.append("calls to functions that exist nowhere: " + ", ".join(unknown_bad))
-# used-but-never-assigned globals (read): names in UPPER or lower used that aren't defined anywhere
-words=set(re.findall(r'(?<![\w.%"])([A-Za-z_]\w*)\b(?!\s*\()',allt))
+# A line with an odd number of double quotes outside comments usually means a broken string, which
+# stops the whole script from loading. (Continuation sections in ( ) are rare here; none use quotes.)
+for f in files + sorted(glob.glob(os.path.join(root, "*.ahk"))):
+    for n, line in enumerate(open(f, encoding="utf-8-sig").read().split("\n"), 1):
+        code = re.sub(r'"(?:[^"`\n]|`.)*"', '""', line)        # whole strings out
+        code = re.sub(r"'(?:[^'`\n]|`.)*'", "''", code)
+        code = re.sub(r"(^|\s);.*$", "", code)                  # comments out
+        if code.count('"') % 2:
+            new_flags.append(f"odd number of quotes: {os.path.basename(f)}:{n}")
 
 if new_flags:
-    print("FAILED: new assume-local flags:", ", ".join(new_flags))
+    print("FAILED:")
+    for flag in new_flags:
+        print("  -", flag)
     sys.exit(1)
 print("OK")

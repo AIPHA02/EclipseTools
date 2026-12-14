@@ -17,6 +17,9 @@ clockState := "none"                  ; none | syncing | ok | fail | off
 clockInfo := ""
 clockLastOkTick := 0
 syncJob := ""
+httpJob := ""                         ; the HTTPS fallback while it is running (asynchronous)
+ntpIpCache := Map()                   ; host -> last address that answered, so DNS isn't asked every time
+CLOCK_RETRY_MS := 30000               ; after a failed sync, try again this soon (not 10 minutes later)
 
 ; call once at start-up: syncs now and then every 10 minutes
 StartClockService() {
@@ -29,6 +32,22 @@ StartClockService() {
     }
     StartClockSync()
     SetTimer(StartClockSync, CLOCK_RESYNC_MS)
+    OnMessage(0x1E, ClockOnTimeChange)        ; WM_TIMECHANGE: Windows set the PC clock
+    OnMessage(0x218, ClockOnPower)            ; WM_POWERBROADCAST: back from sleep or hibernate
+}
+
+; One-shot syncs use their own function: SetTimer on StartClockSync itself would replace its
+; 10-minute repeat with a single run, and the regular resync would stop.
+ClockSyncSoon() => StartClockSync()
+
+; The offset is measured against the PC clock, so when Windows changes that clock the offset is stale.
+ClockOnTimeChange(*) {
+    SetTimer(ClockSyncSoon, -2000)
+}
+
+ClockOnPower(wParam, *) {
+    if (wParam = 7 || wParam = 0x12)          ; PBT_APMRESUMESUSPEND / PBT_APMRESUMEAUTOMATIC
+        SetTimer(ClockSyncSoon, -5000)       ; give the network a moment to come back
 }
 
 SysUtcMs() {
@@ -45,7 +64,7 @@ StartClockSync(*) {
         ShowTip("Network time sync is off ([Clock] Enabled=0 in Settings.ini).", 4000)
         return
     }
-    if IsObject(syncJob)
+    if (IsObject(syncJob) || IsObject(httpJob))
         return
     syncJob := {server: 0, phase: "next", sock: 0, ip: 0, host: "", sample: 0, got: 0, wsa: false
               , nextAt: 0, deadline: 0, t1: 0, nonceA: 0, nonceB: 0, bestDelay: 1e12, bestOffset: 0}
@@ -69,7 +88,7 @@ SyncStep() {
             SyncAbort(j)                      ; give up on the whole job, but never leak the socket
             SetTimer(SyncStep, 0)
             syncJob := ""
-            clockState := "fail"
+            ClockSyncFailed()
         }
     }
 }
@@ -95,7 +114,8 @@ SyncAdvance(j) {
                 return
             }
             j.host := NTP_SERVERS[j.server]
-            j.ip := NtpResolve(j.host)
+            ; a cached address avoids a DNS lookup, which blocks the program while it waits
+            j.ip := ntpIpCache.Has(j.host) ? ntpIpCache[j.host] : NtpResolve(j.host)
             if !j.ip
                 return                       ; DNS failed: next tick tries the next server
             j.sock := NtpOpen()
@@ -116,7 +136,7 @@ SyncAdvance(j) {
             j.deadline := now + 600
             j.phase := "wait"
         case "wait":
-            buf := Buffer(48, 0)
+            buf := Buffer(128, 0)                         ; room for extension fields; 48 bytes are used
             r := NtpRecv(j.sock, buf)
             if (r >= 48) {
                 if SyncUseReply(j, buf, SysUtcMs()) {     ; a bad or stale reply is ignored: keep waiting
@@ -144,6 +164,7 @@ SyncServerDone(j) {
         j.sock := 0
     }
     if (j.got > 0) {
+        ntpIpCache[j.host] := j.ip                    ; this address works: no DNS next time
         clockOffsetMs := j.bestOffset
         clockState := "ok"
         clockInfo := Format("±{} ms", Round(j.bestDelay / 2))
@@ -152,6 +173,8 @@ SyncServerDone(j) {
         SetTimer(SyncStep, 0)
         NtpCleanup(j)
     } else {
+        if ntpIpCache.Has(j.host)                     ; the cached address didn't answer: ask DNS next time
+            ntpIpCache.Delete(j.host)
         j.phase := "next"
     }
 }
@@ -161,8 +184,14 @@ SyncAllFailed(j) {
     SetTimer(SyncStep, 0)
     syncJob := ""
     SyncAbort(j)                              ; closes the socket and cleans up Winsock
-    if !HttpTimeSync()
-        clockState := "fail"
+    StartHttpTimeSync()
+}
+
+; A sync that found no time at all: say so and try again soon.
+ClockSyncFailed() {
+    global clockState
+    clockState := "fail"
+    SetTimer(ClockSyncSoon, -CLOCK_RETRY_MS)
 }
 
 ; Standard NTP maths: offset = ((T2-T1) + (T3-T4)) / 2, delay = (T4-T1) - (T3-T2)
@@ -229,7 +258,10 @@ NtpOpen() {
     if (sock = -1 || sock = 0xFFFFFFFF || sock = 0)
         return 0
     nonBlocking := 1
-    DllCall("ws2_32\ioctlsocket", "UPtr", sock, "UInt", 0x8004667E, "UInt*", &nonBlocking)
+    if (DllCall("ws2_32\ioctlsocket", "UPtr", sock, "UInt", 0x8004667E, "UInt*", &nonBlocking, "Int") != 0) {
+        DllCall("ws2_32\closesocket", "UPtr", sock)      ; a blocking socket would freeze the program
+        return 0
+    }
     return sock
 }
 
@@ -253,7 +285,7 @@ NtpSend(j) {
 
 ; >= 48: got a packet, 0: nothing yet, -1: error
 NtpRecv(sock, buf) {
-    n := DllCall("ws2_32\recvfrom", "UPtr", sock, "Ptr", buf, "Int", 48, "Int", 0
+    n := DllCall("ws2_32\recvfrom", "UPtr", sock, "Ptr", buf, "Int", buf.Size, "Int", 0
                , "Ptr", 0, "Ptr", 0, "Int")
     if (n >= 48)
         return n
@@ -273,26 +305,51 @@ NtpTs(buf, off) {
 ; Fallback when UDP/123 is blocked: one HTTPS GET to Cloudflare's trace page, which returns
 ; "ts=<unix seconds with decimals>". Accuracy is about half the round-trip time. (The HTTP "Date"
 ; header would be simpler but only has whole seconds, which is too coarse for a tick timer.)
-HttpTimeSync() {
-    global clockOffsetMs, clockState, clockInfo, clockLastOkTick
+; Asynchronous: a 20 ms timer checks for the answer, so the timers never freeze while it waits.
+StartHttpTimeSync() {
+    global httpJob, clockState
     try {
         whr := ComObject("WinHttp.WinHttpRequest.5.1")
-        whr.SetTimeouts(1500, 1500, 1500, 1500)
+        whr.SetTimeouts(3000, 3000, 3000, 3000)
         t1 := SysUtcMs()
-        whr.Open("GET", "https://www.cloudflare.com/cdn-cgi/trace", false)
+        whr.Open("GET", "https://www.cloudflare.com/cdn-cgi/trace", true)
         whr.Send()
-        t4 := SysUtcMs()
-        if (whr.Status = 200 && RegExMatch(whr.ResponseText, "m)^ts=(\d+)(?:\.(\d+))?", &m)) {
+        httpJob := {whr: whr, t1: t1, deadline: A_TickCount + 6000}
+        clockState := "syncing"
+        SetTimer(HttpTimeSyncPoll, 20)
+    } catch {
+        httpJob := ""
+        ClockSyncFailed()
+    }
+}
+
+HttpTimeSyncPoll() {
+    global httpJob, clockOffsetMs, clockState, clockInfo, clockLastOkTick
+    j := httpJob
+    if !IsObject(j) {
+        SetTimer(HttpTimeSyncPoll, 0)
+        return
+    }
+    done := false
+    try done := j.whr.WaitForResponse(0)
+    if (!done && A_TickCount < j.deadline)
+        return
+    SetTimer(HttpTimeSyncPoll, 0)
+    httpJob := ""
+    t4 := SysUtcMs()
+    try {
+        if (done && j.whr.Status = 200 && RegExMatch(j.whr.ResponseText, "m)^ts=(\d+)(?:\.(\d+))?", &m)) {
             frac := (m[2] != "") ? Number("0." m[2]) * 1000 : 0
             serverMs := Number(m[1]) * 1000 + frac
-            clockOffsetMs := serverMs + (t4 - t1) / 2 - t4
+            clockOffsetMs := serverMs + (t4 - j.t1) / 2 - t4
             clockState := "ok"
-            clockInfo := "web ±" Round((t4 - t1) / 2) " ms"
+            clockInfo := "web ±" Round((t4 - j.t1) / 2) " ms"
             clockLastOkTick := A_TickCount
-            return true
+            return
         }
     }
-    return false
+    try j.whr.Abort()
+    ClockSyncFailed()
 }
 
 ClockStatusText() {

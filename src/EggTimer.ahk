@@ -24,6 +24,7 @@ eggOneMinKey := "F3"
 eggRunning    := false
 eggEndMs      := 0                    ; the hatch tick
 eggUnsynced   := false                ; started before the first clock sync: redo it once synced
+eggStartSys   := 0                    ; when the cycle was started, on the PC clock (for re-aligning)
 eggAlerted    := false                ; heads-up already played this cycle
 eggLastTick   := -1                   ; index of the last tick we already announced
 eggFlashUntil := 0                    ; show "HATCH!" until then
@@ -87,8 +88,9 @@ TickIndex(nowA) => Floor((nowA - eggTickSec * 1000) / MS_PER_MIN)
 
 ; The egg hatches on the Nth upcoming server tick after you press reset.
 StartEggCycle(*) {
-    global eggRunning, eggEndMs, eggAlerted, eggFlashUntil, eggUnsynced, eggLastTick
+    global eggRunning, eggEndMs, eggAlerted, eggFlashUntil, eggUnsynced, eggLastTick, eggStartSys
     nowA := AtomicNowMs()
+    eggStartSys := SysUtcMs()                  ; kept on the PC clock, so a later sync can re-align it
     eggEndMs := Round(nowA + MsToNextTick(nowA)) + (EggTicksTotal() - 1) * MS_PER_MIN   ; exact ms: ticks sit on whole seconds
     eggRunning := true
     eggAlerted := false
@@ -105,11 +107,15 @@ StopEggCycle(*) {
 ; The egg missed its hatch: it hatches on the next server tick (at most 1 minute
 ; away), and the heads-up sound plays again before it.
 EggOneMinuteLeft(*) {
-    global eggEndMs, eggAlerted, eggFlashUntil
+    global eggEndMs, eggAlerted, eggFlashUntil, eggStartSys, eggHatched
     if !eggRunning
         return
     nowA := AtomicNowMs()
+    if (nowA < eggFlashUntil)                  ; "HATCH!" was showing but the egg didn't hatch: don't count it
+        eggHatched := Max(0, eggHatched - 1)
     eggEndMs := Round(nowA + MsToNextTick(nowA))
+    ; a cycle start that puts the hatch on this next tick, for any later re-alignment
+    eggStartSys := SysUtcMs() - (EggTicksTotal() - 1) * MS_PER_MIN
     eggAlerted := false
     eggFlashUntil := 0
 }
@@ -121,14 +127,16 @@ EggTick() {
         return
     }
     if (eggRunning && eggUnsynced && clockLastOkTick != 0)
-        StartEggCycle()                           ; first sync landed: re-align to the real clock
+        RealignEggCycle()                         ; first sync landed: re-align to the real clock
     nowA := AtomicNowMs()
     if eggRunning {
         if (eggEndMs - nowA <= 0) {              ; the egg hatched: the next cycle starts at once
-            eggFlashUntil := nowA + 4000
-            eggHatched += 1
-            PlayAlertTwice("hatch")
-            try FlashTaskbar(eggGui)
+            if (nowA - eggEndMs <= 5000) {       ; long past (sleep, a stall): move on without a sound
+                eggFlashUntil := nowA + 4000
+                eggHatched += 1
+                PlayAlertTwice("hatch")
+                try FlashTaskbar(eggGui)
+            }
             while (eggEndMs - nowA <= 0)
                 eggEndMs += EggTicksTotal() * MS_PER_MIN
             eggAlerted := false
@@ -192,8 +200,7 @@ OnEggMethod(ctrl, *) {
     global eggMethod
     eggMethod := ctrl.Value
     SetTimer(SaveEggSettings, -400)
-    if eggRunning
-        StartEggCycle()
+    RealignEggCycle()
 }
 
 OnEggTickToggle(ctrl, *) {
@@ -202,9 +209,21 @@ OnEggTickToggle(ctrl, *) {
     SaveEggSettings()
 }
 
+; Re-computes the hatch from the moment the cycle was started (not from now), so a late first sync,
+; a new tick second or a new method keeps the ticks that already passed. Plays no sound.
 RealignEggCycle() {
-    if eggRunning
-        StartEggCycle()
+    global eggEndMs, eggAlerted, eggLastTick, eggUnsynced
+    eggUnsynced := false
+    if !eggRunning
+        return
+    nowA := AtomicNowMs()
+    startA := eggStartSys + clockOffsetMs      ; the start, on the atomic clock as it is known now
+    endMs := Round(startA + MsToNextTick(startA)) + (EggTicksTotal() - 1) * MS_PER_MIN
+    while (endMs <= nowA)                      ; whole cycles that already passed
+        endMs += EggTicksTotal() * MS_PER_MIN
+    eggEndMs := endMs
+    eggAlerted := (endMs - nowA <= eggAlertSecs * 1000)   ; already inside the heads-up: no late alert
+    eggLastTick := TickIndex(nowA)
 }
 
 ; The player presses this the moment an egg hatches: that second of the minute is the tick second.
@@ -369,6 +388,7 @@ OpenEggGUI(*) {
     y += 16
     eggHatchTxt := AddHint(g, 20, y, 240, "Hatched this session: " eggHatched)
     resetTxt := AddHint(g, 288, y, 52, "Reset")
+    resetTxt.Opt("Right")                      ; lines up with the right edge of the buttons below
     resetTxt.SetFont("c" UI_LABEL)
     resetTxt.OnEvent("Click", OnEggHatchReset)
     y += 32
@@ -389,7 +409,7 @@ OpenEggGUI(*) {
     y += 32
     AddLabel(g, 20, y, 90, "Method")
     g.SetFont("s9 norm", "Segoe UI")
-    ddl := g.Add("DropDownList", Format("x120 y{} w220 Choose{}", y, eggMethod)
+    ddl := g.Add("DropDownList", Format("x124 y{} w216 Choose{}", y, eggMethod)
                , ["Flame Body (5 min)", "Flame Body + donator (4 min)"])
     ddl.OnEvent("Change", OnEggMethod)
     DarkControl(ddl, "DarkMode_CFD")

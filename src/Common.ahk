@@ -363,10 +363,33 @@ AddButton(g, x, y, w, h, text, onClick, font := "s10 norm", style := "", face :=
     btn := g.Add("Text", Format("x{} y{} w{} h{} +0x200 Center c{} Background{}", x + r // 2, y + 1, w - r, h - 2, col, fill), text)
     btn.OnEvent("Click", FlatButtonClick.Bind(onClick))
     flatButtons[btn.Hwnd] := {on: true, color: col}
+    if !windowButtons.Has(g.Hwnd)
+        windowButtons[g.Hwnd] := []
+    windowButtons[g.Hwnd].Push(btn.Hwnd)
     return btn
 }
 
 flatButtons := Map()                  ; text control handle -> {on, color}
+windowButtons := Map()                ; window handle -> its flat buttons' handles
+
+; Before a window is destroyed: drop what the shared lists keep about it, so a new window that
+; Windows gives the same handle later never inherits it.
+ForgetWindow(g) {
+    try {
+        h := g.Hwnd
+        if canvases.Has(h)
+            canvases.Delete(h)
+        if windowButtons.Has(h) {
+            for b in windowButtons[h] {
+                if flatButtons.Has(b)
+                    flatButtons.Delete(b)
+                if mediaTips.Has(b)
+                    mediaTips.Delete(b)
+            }
+            windowButtons.Delete(h)
+        }
+    }
+}
 
 FlatButtonClick(onClick, ctrl, info*) {
     if (flatButtons.Has(ctrl.Hwnd) && !flatButtons[ctrl.Hwnd].on)

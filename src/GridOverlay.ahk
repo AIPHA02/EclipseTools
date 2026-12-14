@@ -434,8 +434,10 @@ EndGridSetup(save) {
     OnMessage(0x203, GridSetupMouseDown, 0)
     OnMessage(0x20, GridSetupCursor, 0)
     for w in [s.bar, s.lines, s.catcher]
-        if IsObject(w)
+        if IsObject(w) {
+            ForgetWindow(w)
             try w.Destroy()
+        }
 
     if (save && s.idx <= gridProfiles.Length) {
         p := gridProfiles[s.idx].Clone()
@@ -815,6 +817,7 @@ CloseGridGUI(*) {
     gridProfileDdl := ""
     if IsObject(g) {
         UntrackWindow(g)
+        ForgetWindow(g)
         g.Destroy()
     }
     if IsObject(gridOverlay)

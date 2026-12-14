@@ -93,18 +93,24 @@ DrawBackground(w, h, mode) {
     global bgDrawn
     if (w < 1 || h < 1)
         return
-    key := w "x" h ":" mode
+    key := w "x" h "@" A_ScreenDPI ":" mode
     if (key = bgDrawn)
         return
+    try pic := launcher["BgPic"]
+    catch
+        return                                ; no picture could be unpacked: plain dark window
     bgDrawn := key
-    pic := launcher["BgPic"]
     pic.Move(0, 0, w, h)
     if !bgImage {                             ; no GDI+: let the control scale it (less sharp)
         try pic.Value := "*w" w " *h" h " " LAUNCHER_BG
         return
     }
+    ; Move() takes DPI-scaled units, but the bitmap must match the control's real pixels
+    WinGetPos(, , &pw, &ph, pic.Hwnd)
+    if (pw < 1 || ph < 1)
+        return
     dst := 0, gfx := 0, hbm := 0, srcW := 0, srcH := 0
-    if DllCall("gdiplus\GdipCreateBitmapFromScan0", "Int", w, "Int", h, "Int", 0, "Int", 0x26200A, "Ptr", 0, "Ptr*", &dst)
+    if DllCall("gdiplus\GdipCreateBitmapFromScan0", "Int", pw, "Int", ph, "Int", 0, "Int", 0x26200A, "Ptr", 0, "Ptr*", &dst)
         return
     DllCall("gdiplus\GdipGetImageGraphicsContext", "Ptr", dst, "Ptr*", &gfx)
     DllCall("gdiplus\GdipSetInterpolationMode", "Ptr", gfx, "Int", mode)
@@ -112,7 +118,7 @@ DrawBackground(w, h, mode) {
     DllCall("gdiplus\GdipGetImageWidth", "Ptr", bgImage, "UInt*", &srcW)
     DllCall("gdiplus\GdipGetImageHeight", "Ptr", bgImage, "UInt*", &srcH)
     DllCall("gdiplus\GdipDrawImageRectRectI", "Ptr", gfx, "Ptr", bgImage
-        , "Int", 0, "Int", 0, "Int", w, "Int", h, "Int", 0, "Int", 0, "Int", srcW, "Int", srcH
+        , "Int", 0, "Int", 0, "Int", pw, "Int", ph, "Int", 0, "Int", 0, "Int", srcW, "Int", srcH
         , "Int", 2, "Ptr", 0, "Ptr", 0, "Ptr", 0)                              ; 2 = source in pixels
     DllCall("gdiplus\GdipCreateHBITMAPFromBitmap", "Ptr", dst, "Ptr*", &hbm, "UInt", 0xFF000000 | Integer("0x" UI_BG))
     DllCall("gdiplus\GdipDeleteGraphics", "Ptr", gfx)

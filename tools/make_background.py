@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the launcher picture (assets/background.jpg, 960x1440).
+"""Build the launcher pictures (assets/background.jpg 960x1440, assets/background_nomedia.jpg 960x1280).
 
 Layout, top to bottom: a hero card with the author's pencil drawing (assets/drawing.png),
 five flat rows with a vector icon and a chevron, and a quiet footer for the version and the
@@ -25,12 +25,14 @@ SRC = ROOT / "assets" / "drawing.png"
 OUT = ROOT / "assets" / "background.jpg"
 W, H = 960, 1440                          # 2:3, like the launcher window
 
-# --- palette (the UI_* colours in src/Common.ahk, plus one accent) ---
-BG = "181818"
-ROW_FILL = "212121"
-ROW_LINE = "2E2E2E"
-GOLD = "E3B54A"
-CHEVRON = "6E6E6E"
+# --- palette (the UI_* colours in src/Common.ahk): iOS-style dark "inset grouped" ---
+BG = "000000"                             # UI_GROUND
+ROW_FILL = "1C1C1E"                       # UI_BG: the card that holds the rows
+ROW_LINE = "38383A"                       # UI_LINE: hairlines between rows
+CHEVRON = "5A5A5E"
+GLYPH = "FFFFFF"
+# one colour per tool, like the icons in iOS Settings: Grid, Egg, Honey, Media, Subway
+ICON_COLORS = ["0A84FF", "30D158", "FF9F0A", "FF375F", "BF5AF2"]
 
 # --- geometry (8 px grid) ---
 MARGIN = 40
@@ -170,31 +172,45 @@ ICONS = [icon_grid, icon_egg, icon_honey, icon_music, icon_train]
 
 
 # ------------------------------------------------------------------------ main
-def ui_layer():
-    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+ICON_SQUIRCLE = 80                                    # the coloured rounded square behind each glyph
+GROUP_PAD = 8                                         # the card reaches 8 px above the first and below the last row
+
+
+def ui_layer(height, rows):
+    """The grouped card with one row per tool: coloured icon, hairline, chevron (labels are real text)."""
+    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, height)
     c = cairo.Context(s)
     c.set_antialias(cairo.ANTIALIAS_BEST)
-    for top, icon in zip(ROW_TOPS, ICONS):
-        # row: flat fill with a 2 px inner hairline
-        rounded(c, ROW_X, top, ROW_W, ROW_H, ROW_RADIUS)
-        c.set_source_rgba(*rgb(ROW_FILL))
+    top = ROW_TOPS[0] - GROUP_PAD
+    bottom = ROW_TOPS[rows - 1] + ROW_H + GROUP_PAD
+    rounded(c, ROW_X, top, ROW_W, bottom - top, 28)
+    c.set_source_rgba(*rgb(ROW_FILL))
+    c.fill()
+    icons = ICONS[:rows - 1] + [ICONS[-1]]            # without Media: Grid, Egg, Honey, Subway
+    colors = ICON_COLORS[:rows - 1] + [ICON_COLORS[-1]]
+    for i in range(rows):
+        row_top = ROW_TOPS[i]
+        cy = row_top + ROW_H / 2
+        if i:                                         # hairline from the text to the right edge, iOS style
+            c.rectangle(176, row_top - GROUP_PAD - 1, ROW_X + ROW_W - 176, 2)
+            c.set_source_rgba(*rgb(ROW_LINE))
+            c.fill()
+        sx, sy = ICON_X, cy - ICON_SQUIRCLE / 2
+        rounded(c, sx, sy, ICON_SQUIRCLE, ICON_SQUIRCLE, 20)
+        c.set_source_rgba(*rgb(colors[i]))
         c.fill()
-        rounded(c, ROW_X + 1, top + 1, ROW_W - 2, ROW_H - 2, ROW_RADIUS - 1)
-        c.set_source_rgba(*rgb(ROW_LINE))
-        c.set_line_width(2)
-        c.stroke()
-        # icon, optically centred in the row
-        c.save()
-        c.translate(ICON_X, top + (ROW_H - ICON_BOX) / 2)
-        c.set_source_rgba(*rgb(GOLD))
+        c.save()                                      # the white glyph, scaled into the squircle
+        k = 0.78
+        c.translate(sx + (ICON_SQUIRCLE - ICON_BOX * k) / 2, sy + (ICON_SQUIRCLE - ICON_BOX * k) / 2)
+        c.scale(k, k)
+        c.set_source_rgba(*rgb(GLYPH))
         c.set_line_width(STROKE)
         c.set_line_cap(cairo.LINE_CAP_ROUND)
         c.set_line_join(cairo.LINE_JOIN_ROUND)
-        icon(c)
+        icons[i](c)
         c.restore()
-        # chevron
-        c.save()
-        c.translate(ROW_X + ROW_W - 56, top + ROW_H / 2)
+        c.save()                                      # chevron
+        c.translate(ROW_X + ROW_W - 56, cy)
         c.set_source_rgba(*rgb(CHEVRON))
         c.set_line_width(STROKE)
         c.set_line_cap(cairo.LINE_CAP_ROUND)
@@ -205,22 +221,29 @@ def ui_layer():
         c.stroke()
         c.restore()
     s.flush()
-    buf = np.frombuffer(s.get_data(), np.uint8).reshape(H, s.get_stride() // 4, 4)[:, :W].copy()
+    buf = np.frombuffer(s.get_data(), np.uint8).reshape(height, s.get_stride() // 4, 4)[:, :W].copy()
     return Image.fromarray(buf[:, :, [2, 1, 0, 3]], "RGBA")      # cairo is BGRA, premultiplied
 
 
-def main():
-    base = Image.new("RGB", (W, H), "#" + BG)
+def build(out, height, rows):
+    """One launcher picture. The hero (the author's drawing) is copied pixel for pixel from the existing
+    picture, so it is never redrawn; only the ground and the rows are new."""
     hx, hy, hw, hh = HERO
-    base.paste(hero_image(), (hx, hy), rounded_mask(hw, hh, HERO_RADIUS))
-    ui = ui_layer()
-    # the ui layer is premultiplied; composite it by hand so the soft edges stay clean
+    hero = Image.open(out).convert("RGB").crop((hx, hy, hx + hw, hy + hh))
+    base = Image.new("RGB", (W, height), "#" + BG)
+    base.paste(hero, (hx, hy), rounded_mask(hw, hh, HERO_RADIUS))
+    ui = ui_layer(height, rows)
     arr = np.asarray(base, np.float32)
     u = np.asarray(ui, np.float32)
     a = u[:, :, 3:4] / 255
-    out = np.clip(u[:, :, :3] + arr * (1 - a), 0, 255).astype(np.uint8)
-    Image.fromarray(out, "RGB").save(OUT, quality=93, subsampling=0)
-    print(OUT, OUT.stat().st_size, "bytes")
+    img = np.clip(u[:, :, :3] + arr * (1 - a), 0, 255).astype(np.uint8)
+    Image.fromarray(img, "RGB").save(out, quality=93, subsampling=0)
+    print(out, out.stat().st_size, "bytes")
+
+
+def main():
+    build(OUT, H, 5)                                             # with Media Controls: 960x1440
+    build(ROOT / "assets" / "background_nomedia.jpg", 1280, 4)   # without: 960x1280
 
 
 if __name__ == "__main__":

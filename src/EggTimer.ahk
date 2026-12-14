@@ -355,99 +355,137 @@ OpenEggGUI(*) {
 
     g := NewWindow("Egg Timer", CloseEggGUI)
     eggGui := g
+    CanvasStart(g, EGG_W)                     ; first: the cards are drawn behind every control
 
-    ; --- toolbar
-    g.SetFont("s9 bold", "Segoe UI")
-    eggCompactTxt := g.Add("Text", "x20 y12 w100 h20 c" UI_LABEL, eggCompact ? "▼ Expand" : "▲ Compact")
+    ; --- toolbar, on the ground above the cards
+    g.SetFont("s9 norm", UI_FONT)
+    eggCompactTxt := g.Add("Text", "x20 y10 w100 h20 c" ACCENT " Background" UI_GROUND, eggCompact ? "▼ Expand" : "▲ Compact")
     eggCompactTxt.OnEvent("Click", ToggleEggCompact)
-    AddPiPToggle(g, "egg", 340, 12)
+    AddPiPToggle(g, "egg", 340, 10)
 
-    ; --- countdown (the part that stays when compact)
-    g.SetFont("s40 bold", "Consolas")
-    eggTime := g.Add("Text", "x20 y40 w320 h64 Center c" UI_MUTED, "-:--")
-    g.SetFont("s10 norm", "Segoe UI")
-    eggStatus := g.Add("Text", "x20 y104 w320 h24 +0x200 Center c" UI_MUTED, "")
-    eggBar := g.Add("Progress", "x20 y136 w320 h8 -Theme -Smooth Background" UI_LINE " c" ACCENT " Range0-1000", 0)
-    eggBtnReset := AddButton(g, 20, 160, 140, 32, "", RestartEggCycle)
-    eggBtnOneMin := AddButton(g, 168, 160, 120, 32, "", EggOneMinuteLeft)
-    eggBtnStop := AddButton(g, 296, 160, 44, 32, "Stop", StopEggCycle)
+    ; --- the countdown card (the part that stays when compact)
+    card := CanvasCard(g, 36)
+    g.SetFont("s40 w300", UI_FONT)
+    eggTime := g.Add("Text", "x20 y44 w320 h64 Center c" UI_MUTED, "-:--")
+    g.SetFont("s10 norm", UI_FONT)
+    eggStatus := g.Add("Text", "x20 y108 w320 h24 +0x200 Center c" UI_MUTED, "")
+    eggBar := g.Add("Progress", "x20 y140 w320 h6 -Theme -Smooth Background" UI_LINE " c" ACCENT " Range0-1000", 0)
+    eggBtnReset := AddButton(g, 20, 158, 140, 36, "", RestartEggCycle, "s10 w600", "primary")
+    eggBtnOneMin := AddButton(g, 168, 158, 120, 36, "", EggOneMinuteLeft, "s10 w600")
+    eggBtnStop := AddButton(g, 296, 158, 44, 36, "Stop", StopEggCycle, "s10 w600")
     ShowEggHotkeyLabels()
     mediaTips[eggBtnOneMin.Hwnd] := "Missed an egg tick? The egg hatches on the next tick."   ; hover tooltip
     mediaTips[eggBtnReset.Hwnd] := "Start a new cycle when your eggs start"
-    eggBtnStop.Enabled := false
+    SetButtonEnabled(eggBtnStop, false)
+    y := 158 + 36
     if MEDIA_ENABLED {
-        AddMediaStrip(g, 202)                 ; music controls, also in the compact view
-        eggCompactH := 202 + 28 + 16
-    } else {
-        eggCompactH := 160 + 32 + 16
+        AddMediaStrip(g, y + 10)              ; music controls, also in the compact view
+        y += 10 + 28
     }
+    card.h := y + 12 - card.y
+    eggCompactH := y + 12 + 10
 
-    ; --- settings
-    y := eggCompactH
-    AddSeparator(g, y, 20, 320)
-    y += 16
+    ; --- the cycle
+    y += 12 + 20
+    AddSection(g, y, "Cycle")
+    y += 20
+    card := CanvasCard(g, y)
+    y += 10
     eggHatchTxt := AddHint(g, 20, y, 240, "Hatched this session: " eggHatched)
+    eggHatchTxt.SetFont("s10")
     resetTxt := AddHint(g, 288, y, 52, "Reset")
-    resetTxt.Opt("Right")                      ; lines up with the right edge of the buttons below
-    resetTxt.SetFont("c" UI_LABEL)
+    resetTxt.Opt("Right")                      ; lines up with the right edge of the fields below
+    resetTxt.SetFont("s10 c" ACCENT)
     resetTxt.OnEvent("Click", OnEggHatchReset)
     y += 32
-    AddLabel(g, 20, y, 96, "Tick second")
-    AddButton(g, 124, y, 132, 24, "Hatched now", OnEggHatchedNow)
+    AddSeparator(g, y, 20, 320)
+    y += 8
+    AddLabel(g, 20, y, 100, "Tick second")
+    AddButton(g, 124, y, 132, 24, "Hatched now", OnEggHatchedNow, "s9 w600")
     eggTickEdit := AddEdit(g, 270, y, 70, eggTickSet ? eggTickSec : "", "Center Number Limit2")
     eggTickEdit.OnEvent("Change", OnEggTickSecond)
     eggTickEdit.OnEvent("LoseFocus", OnEggFieldLeave.Bind("tick"))
-    y += 32
-    g.SetFont("s8 norm", "Segoe UI")
+    y += 28
+    g.SetFont("s8 norm", UI_FONT)
     g.Add("Text", Format("x20 y{} w320 h32 c{}", y, UI_MUTED)
         , "Second of the minute when the server ticks. Press Hatched now the moment an egg hatches.")
-    y += 40
+    y += 36
+    AddSeparator(g, y, 20, 320)
+    y += 8
     AddLabel(g, 20, y, 200, "Heads-up (seconds)")
     ed := AddEdit(g, 270, y, 70, eggAlertSecs, "Center Number Limit3")
     ed.OnEvent("Change", OnEggAlertSeconds)
     ed.OnEvent("LoseFocus", OnEggFieldLeave.Bind("alert"))
     y += 32
-    AddLabel(g, 20, y, 90, "Method")
-    g.SetFont("s9 norm", "Segoe UI")
+    AddSeparator(g, y, 20, 320)
+    y += 8
+    AddLabel(g, 20, y, 100, "Method")
+    g.SetFont("s10 norm", UI_FONT)
     ddl := g.Add("DropDownList", Format("x124 y{} w216 Choose{}", y, eggMethod)
                , ["Flame Body (5 min)", "Flame Body + donator (4 min)"])
     ddl.OnEvent("Change", OnEggMethod)
     DarkControl(ddl, "DarkMode_CFD")
-    y += 32
-    AddLabel(g, 20, y, 200, "Restart cycle hotkey")
+    y += 24 + 10
+    card.h := y - card.y
+
+    ; --- hotkeys
+    y += 12 + 8
+    AddSection(g, y, "Hotkeys")
+    y += 20
+    card := CanvasCard(g, y)
+    y += 10
+    AddLabel(g, 20, y, 200, "Restart cycle")
     AddEdit(g, 270, y, 70, eggResetKey, "Center").OnEvent("LoseFocus", OnEggHotkeyEdit.Bind("eggReset"))
     y += 32
-    AddLabel(g, 20, y, 200, "Missed tick hotkey")
+    AddSeparator(g, y, 20, 320)
+    y += 8
+    AddLabel(g, 20, y, 200, "Missed tick")
     AddEdit(g, 270, y, 70, eggOneMinKey, "Center").OnEvent("LoseFocus", OnEggHotkeyEdit.Bind("eggOneMin"))
-    y += 32
-    g.SetFont("s8 norm", "Segoe UI")
-    g.Add("Text", Format("x20 y{} w320 h32 c{}", y, UI_MUTED)
-        , "Missed tick: you missed an egg tick. The timer then counts to the next tick, so the egg hatches there.")
-    y += 36
-    g.SetFont("s8 norm", "Segoe UI")
-    g.Add("Text", Format("x20 y{} w320 h32 c{}", y, UI_MUTED)
-        , "These keys are not passed to the game. Start a key with ~ to pass it through.")
-    y += 40
+    y += 24 + 10
+    card.h := y - card.y
+    y += 6
+    g.SetFont("s8 norm", UI_FONT)                  ; footer notes on the ground, like iOS
+    g.Add("Text", Format("x20 y{} w320 h44 c{} Background{}", y, UI_MUTED, UI_GROUND)
+        , "Missed tick: you missed an egg tick, so the egg hatches on the next tick. "
+        . "Hotkeys aren't passed to the game; start a key with ~ to pass it through.")
+    y += 44
 
     ; --- sounds
-    AddSeparator(g, y, 20, 320)
-    y += 16
+    y += 12
+    AddSection(g, y, "Sounds")
+    y += 20
+    card := CanvasCard(g, y)
+    y += 10
     AddVolumeRow(g, y)
     y += 32
+    AddSeparator(g, y, 20, 320)
+    y += 8
     AddSoundRow(g, "headsUp", "Heads-up", y)
     y += 32
+    AddSeparator(g, y, 20, 320)
+    y += 8
     AddSoundRow(g, "tick", "Tick", y, {on: eggTickOn, handler: OnEggTickToggle})
     y += 32
+    AddSeparator(g, y, 20, 320)
+    y += 8
     AddSoundRow(g, "hatch", "Hatch", y)
-    y += 36
+    y += 24 + 10
+    card.h := y - card.y
 
     ; --- atomic clock
-    AddSeparator(g, y, 20, 320)
-    y += 16
+    y += 12 + 20
+    AddSection(g, y, "Atomic clock")
+    y += 20
+    card := CanvasCard(g, y)
+    y += 10
     eggFooter := AddClockFooter(g, y)
-    eggFullH := y + 24 + 16
+    y += 24 + 10
+    card.h := y - card.y
+    eggFullH := y + 12
 
+    CanvasFinish(g, eggFullH)
     ShowRemembered(g, "egg", "w" EGG_W " h" (eggCompact ? eggCompactH : eggFullH))
+    CanvasPaint(g)
     BindEggHotkeys()
     SetTimer(EggTick, 100)
     EggTick()
@@ -484,9 +522,9 @@ UpdateEggUI(nowA) {
 
     if (state != eggState) {                       ; colours and Stop button only change with the state
         eggState := state
-        eggTime.SetFont("c" col " s40 bold", "Consolas")
-        eggStatus.SetFont("c" col " s10 norm", "Segoe UI")
-        eggBtnStop.Enabled := eggRunning
+        eggTime.SetFont("c" (state = "run" ? UI_TEXT : col) " s40 w300", UI_FONT)
+        eggStatus.SetFont("c" col " s10 norm", UI_FONT)
+        SetButtonEnabled(eggBtnStop, eggRunning)
     }
     SetIfChanged(eggTime, timeText)
     SetIfChanged(eggStatus, text)

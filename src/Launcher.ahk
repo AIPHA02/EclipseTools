@@ -46,7 +46,7 @@ BuildLauncher() {
     global launcher
 
     launcher := Gui("+Resize -MaximizeBox +MinSize255x" LAUNCHER_MIN_H, APP_TITLE)
-    launcher.BackColor := UI_BG
+    launcher.BackColor := UI_GROUND            ; the picture's ground; shown alone if it can't be unpacked
     DarkTitleBar(launcher)
 
     ; the picture is inside this script; if it can't be unpacked, the window is just plain dark
@@ -66,7 +66,7 @@ BuildLauncher() {
     AddLauncherRow(launcher, "Subway", "Subway Surfers", SUBWAY_DESC_IDLE, ToggleSubway)
 
     ; footer: the version on the left, the pin toggle on the right
-    launcher.SetFont("s8", "Segoe UI")
+    launcher.SetFont("s8 norm", UI_FONT)
     launcher.Add("Text", "x0 y0 w140 h20 Left +0x200 BackgroundTrans c" UI_MUTED " vTxtVer", VersionText())
     AddPiPToggle(launcher, "launcher", 340, LAUNCHER_H - 24, true)
 
@@ -84,9 +84,9 @@ BuildLauncher() {
 ; anywhere in the row counts.
 AddLauncherRow(g, name, text, desc, handler) {
     g.Add("Text", "x0 y0 w10 h10 BackgroundTrans v" name "Hit").OnEvent("Click", handler)
-    g.SetFont("s11", "Segoe UI Semibold")
+    g.SetFont("s11 norm", UI_FONT)
     g.Add("Text", "x0 y0 w10 h10 Left +0x200 BackgroundTrans c" UI_TEXT " v" name, text).OnEvent("Click", handler)
-    g.SetFont("s8", "Segoe UI")
+    g.SetFont("s8 norm", UI_FONT)
     g.Add("Text", "x0 y0 w10 h10 Left +0x200 BackgroundTrans c" UI_MUTED " v" name "Desc", desc).OnEvent("Click", handler)
 }
 
@@ -109,7 +109,7 @@ RefreshSubwayRow() {
         return
     subwayRowOn := on
     ctl := launcher["SubwayDesc"]
-    ctl.SetFont("s8 norm c" (on ? ACCENT : UI_MUTED), "Segoe UI")
+    ctl.SetFont("s8 norm c" (on ? ACCENT : UI_MUTED), UI_FONT)
     ctl.Text := on ? SUBWAY_DESC_ON : SUBWAY_DESC_IDLE
     WinRedraw(launcher.Hwnd)                  ; the text sits on the picture: draw the old text away
 }

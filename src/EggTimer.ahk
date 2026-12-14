@@ -353,6 +353,8 @@ OpenEggGUI(*) {
     eggBtnOneMin := AddButton(g, 168, 160, 120, 32, "", EggOneMinuteLeft)
     eggBtnStop := AddButton(g, 296, 160, 44, 32, "Stop", StopEggCycle)
     ShowEggHotkeyLabels()
+    mediaTips[eggBtnOneMin.Hwnd] := "Missed an egg tick? The egg hatches on the next tick."   ; hover tooltip
+    mediaTips[eggBtnReset.Hwnd] := "Start a new cycle when your eggs start"
     eggBtnStop.Enabled := false
     AddMediaStrip(g, 202)                     ; music controls, also in the compact view
     eggCompactH := 202 + 28 + 16
@@ -394,6 +396,10 @@ OpenEggGUI(*) {
     AddLabel(g, 20, y, 200, "1 min left hotkey")
     AddEdit(g, 270, y, 70, eggOneMinKey, "Center").OnEvent("LoseFocus", OnEggHotkeyEdit.Bind("eggOneMin"))
     y += 32
+    g.SetFont("s8 norm", "Segoe UI")
+    g.Add("Text", Format("x20 y{} w320 h32 c{}", y, UI_MUTED)
+        , "1 min left: you missed an egg tick. The timer then counts to the next tick, so the egg hatches there.")
+    y += 36
     g.SetFont("s8 norm", "Segoe UI")
     g.Add("Text", Format("x20 y{} w320 h32 c{}", y, UI_MUTED)
         , "These keys are not passed to the game. Start a key with ~ to pass it through.")

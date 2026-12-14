@@ -68,7 +68,7 @@ Every push to `main` also updates a **Test build** pre-release with the newest c
 - **Tick second:** eggs hatch on a server tick, always at the same second of the minute, and it only changes when the server restarts. Type that second (0–59), or press **Hatched now** the moment an egg hatches. Until it is set, the timer says so and does not start.
 - **Method:** Flame Body = 5 ticks, Flame Body + donator = 4 ticks.
 - **Restart cycle** when your eggs start. The egg hatches on the Nth upcoming tick, then the next cycle starts by itself.
-- **1 min left:** you missed the hatch; it now hatches on the next tick.
+- **1 min left:** for when you missed an egg tick. The timer jumps to the next server tick, so the egg hatches on that tick instead of a full cycle later.
 - **Heads-up:** how many seconds before the hatch the heads-up sound plays. A very quiet tick plays on every server tick, and a different sound at the hatch. Heads-up and hatch sounds repeat and flash the taskbar button.
 - **Hotkeys:** both buttons have a global hotkey (default `F2` and `F3`) that works while the game has focus. Change them in the window; a field applies when you click elsewhere. They are not passed to the game unless the key starts with `~`. Examples: `F2`, `^r` (Ctrl+R), `~XButton1`. Leave a field empty for no hotkey.
 - **Closing or minimizing** the window keeps the timer and its hotkeys running. **Stop** ends the cycle.

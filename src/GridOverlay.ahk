@@ -12,35 +12,41 @@
 ;    [General]            ToggleKey=F9
 ;    [Grid]               ActiveProfile=<profile name>
 ;    [GridProfile <n>]    Name, GridX, GridY, GridW, GridH, GridColor,
-;                         BreedX, BreedY, BreedW, BreedH, BreedColor
+;                         BreedX, BreedY, BreedW, BreedH, BreedColor,
+;                         LineWidth (1..6, default 3), Opacity (20..100 %, default 100)
 ;  (the old sections [1440] and [1080] are read once, to create the first two profiles)
 ;
-;  Share code format (one line, no spaces, version 1):
+;  Share code format (one line, no spaces):
+;    PMTGRID2:<name>|<gx>,<gy>,<gw>,<gh>,<gcolor>|<bx>,<by>,<bw>,<bh>,<bcolor>|<lw>,<op>|<check>
 ;    PMTGRID1:<name>|<gx>,<gy>,<gw>,<gh>,<gcolor>|<bx>,<by>,<bw>,<bh>,<bcolor>|<check>
 ;      name   the profile name with every space written as "_". Letters, digits,
 ;             space and  . @ ( ) × -  only, 1 to 32 characters (no "_" or "|").
 ;      x,y    whole numbers, -100000..100000 (screen pixels; negative = left/above the main screen)
 ;      w,h    whole numbers, 1..100000
 ;      color  6 hex digits RRGGBB, not 000000 (black is the see-through color)
+;      lw,op  line width 1..6 and opacity 20..100 (version 2 only)
 ;      check  4 hex digits: start with 0, then for every character c of the text before
-;             the last "|" (the whole line from "PMTGRID1:" on, colors in capitals,
+;             the last "|" (the whole line from "PMTGRID" on, colors in capitals,
 ;             numbers without leading zeros): sum = (sum * 31 + codepoint(c)) mod 65521
+;  Version 1 codes (no lw,op) get line width 3 and opacity 100. A profile with exactly those
+;  values is still copied as version 1, so older versions of the program can read it.
 ;  A pasted code is only ever parsed as text and checked; nothing in it is run.
 ; ============================================================================
 GRID_TITLE       := "Grid Overlay"
 GRID_W           := 560
 GRID_DEFAULT_KEY := "F9"              ; for new installs; a key you saved yourself stays
-GRID_CODE_PREFIX := "PMTGRID1:"
+GRID_CODE_PREFIX := "PMTGRID"          ; then the version and ":"
 GRID_NAME_MAX    := 32
 
 GRID_FIELDS := ["GridX", "GridY", "GridW", "GridH"
               , "BreedX", "BreedY", "BreedW", "BreedH"
-              , "GridColor", "BreedColor"]
+              , "GridColor", "BreedColor"
+              , "LineWidth", "Opacity"]
+GRID_STYLE := Map("LineWidth", [1, 6], "Opacity", [20, 100])      ; allowed range of each style field
 
 GRID_COLS         := 10
 GRID_ROWS         := 6
-GRID_LINE_PX      := 3
-HIGHLIGHT_LINE_PX := 4
+GRID_LINE_PX      := 3                ; default line width; the Breed frame is 1 px thicker
 
 GRID_COLX := [104, 164, 224, 284, 344]     ; settings window columns: X, Y, W, H, Color (52 wide, 8 apart; Color 72)
 GRID_MAX_PX := 100000                       ; sanity limit for any coordinate or size
@@ -50,11 +56,11 @@ GRID_DEFAULT_PROFILES := [
     Map("Name", "2560×1440 @ 1.75 UI Scaling"
       , "GridX", 907, "GridY", 542, "GridW", 1103, "GridH", 546
       , "BreedX", 1591, "BreedY", 888, "BreedW", 277, "BreedH", 99
-      , "GridColor", "00FFFF", "BreedColor", "FF33CC"),
+      , "GridColor", "00FFFF", "BreedColor", "FF33CC", "LineWidth", GRID_LINE_PX, "Opacity", 100),
     Map("Name", "1920×1080 @ 1.5 UI Scaling"
       , "GridX", 646, "GridY", 382, "GridW", 936, "GridH", 472
       , "BreedX", 1230, "BreedY", 680, "BreedW", 236, "BreedH", 86
-      , "GridColor", "00FFFF", "BreedColor", "FF33CC")]
+      , "GridColor", "00FFFF", "BreedColor", "FF33CC", "LineWidth", GRID_LINE_PX, "Opacity", 100)]
 
 gridProfiles := []                    ; array of Maps: "Id", "Name" and every GRID_FIELDS entry
 gridActive := 0                       ; index in gridProfiles of the profile that is in use
@@ -154,6 +160,8 @@ MigrateGridProfiles() {
 ; One value from the ini, checked; a bad or missing value gives `def`.
 ReadGridValue(section, key, field, def) {
     val := Trim(IniRead(CONFIG_FILE, section, key, def))
+    if GRID_STYLE.Has(field)                      ; out of range: the nearest allowed value
+        return IsNumber(val) ? GridClamp(Round(val), GRID_STYLE[field][1], GRID_STYLE[field][2]) : def
     if IsColorField(field) {
         val := StrUpper(LTrim(val, "#"))
         return (IsHexColor(val) && val != "000000") ? val : def
@@ -198,14 +206,19 @@ NextGridId() {
 ; ============================================================================
 ;  Share codes
 ; ============================================================================
-GridShareBody(p) {
-    return GRID_CODE_PREFIX StrReplace(p["Name"], " ", "_")
+GridShareBody(p, version) {
+    body := GRID_CODE_PREFIX version ":" StrReplace(p["Name"], " ", "_")
         . "|" p["GridX"] "," p["GridY"] "," p["GridW"] "," p["GridH"] "," p["GridColor"]
         . "|" p["BreedX"] "," p["BreedY"] "," p["BreedW"] "," p["BreedH"] "," p["BreedColor"]
+    if (version >= 2)
+        body .= "|" p["LineWidth"] "," p["Opacity"]
+    return body
 }
 
+; Version 1 while the style is the default, so older versions of the program can still read it.
 GridShareCode(p) {
-    body := GridShareBody(p)
+    plain := (p["LineWidth"] = GRID_LINE_PX && p["Opacity"] = 100)
+    body := GridShareBody(p, plain ? 1 : 2)
     return body "|" Format("{:04X}", GridCodeChecksum(body))
 }
 
@@ -220,14 +233,17 @@ GridCodeChecksum(text) {
 ; `profile` when it is valid, otherwise a message that says what is wrong.
 ParseGridShareCode(text, &profile) {
     profile := ""
-    pattern := "i)PMTGRID1:([^\s|]{1,64})\|(-?\d+,-?\d+,\d+,\d+,[0-9A-F]{6})\|(-?\d+,-?\d+,\d+,\d+,[0-9A-F]{6})\|([0-9A-F]{4})"
+    pattern := "i)PMTGRID([12]):([^\s|]{1,64})\|(-?\d+,-?\d+,\d+,\d+,[0-9A-F]{6})\|(-?\d+,-?\d+,\d+,\d+,[0-9A-F]{6})(?:\|(\d{1,3}),(\d{1,3}))?\|([0-9A-F]{4})"
     if !RegExMatch(text, pattern, &m)
-        return "The clipboard doesn't hold a PMTGRID1 share code."
-    name := StrReplace(m[1], "_", " ")
+        return "The clipboard doesn't hold a grid share code (PMTGRID1 or PMTGRID2)."
+    version := Integer(m[1])
+    if ((version = 2) != (m[5] != ""))            ; line width and opacity: in version 2 only
+        return "The share code is damaged: copy it again."
+    name := StrReplace(m[2], "_", " ")
     if !IsValidGridName(name)
         return "The profile name in the code isn't allowed (letters, digits, spaces and . @ ( ) × - only, up to " GRID_NAME_MAX " characters)."
-    p := Map("Name", name)
-    for i, part in [m[2], m[3]] {
+    p := Map("Name", name, "LineWidth", GRID_LINE_PX, "Opacity", 100)
+    for i, part in [m[3], m[4]] {
         prefix := (i = 1) ? "Grid" : "Breed"
         v := StrSplit(part, ",")
         for k, axis in ["X", "Y", "W", "H"] {
@@ -245,7 +261,15 @@ ParseGridShareCode(text, &profile) {
             return "A color in the code is pure black, which is see-through."
         p[prefix "Color"] := col
     }
-    if (Integer("0x" m[4]) != GridCodeChecksum(GridShareBody(p)))
+    if (version = 2) {
+        for i, field in ["LineWidth", "Opacity"] {
+            n := Integer(m[4 + i])
+            if (n < GRID_STYLE[field][1] || n > GRID_STYLE[field][2])
+                return "The line width or opacity in the code is out of range."
+            p[field] := n
+        }
+    }
+    if (Integer("0x" m[7]) != GridCodeChecksum(GridShareBody(p, version)))
         return "The checksum doesn't match: the code was changed or damaged while copying. Copy it again."
     profile := p
     return ""
@@ -261,7 +285,7 @@ StartGridOverlay(*) {
         return
     prev := gridOverlay                   ; replaced only once the new one is up: no flicker on re-launch
     cfg := gridProfiles[gridActive]
-    t := GRID_LINE_PX
+    t := cfg["LineWidth"]
 
     ; The window is just big enough for the grid and the frame (clipped to the screens),
     ; not the whole desktop: less for Windows to composite, and nothing invisible on top of the game.
@@ -280,11 +304,12 @@ StartGridOverlay(*) {
     ; -DPIScale: every number here is a real screen pixel, the same unit Pick area measures.
     ov := Gui("+AlwaysOnTop -Caption +ToolWindow +E0x80020 -DPIScale")    ; click-through + layered
     ov.BackColor := "000000"
-    DllCall("SetLayeredWindowAttributes", "Ptr", ov.Hwnd, "UInt", 0, "UChar", 255, "UInt", 1)   ; black = see-through
+    alpha := Round(cfg["Opacity"] * 255 / 100)
+    DllCall("SetLayeredWindowAttributes", "Ptr", ov.Hwnd, "UInt", 0, "UChar", alpha, "UInt", 3)   ; black = see-through, the rest at Opacity
 
     for r in GridLineRects(cfg["GridX"] - left, cfg["GridY"] - top, cfg["GridW"], cfg["GridH"], t)
         AddBar(ov, r[1], r[2], r[3], r[4], cfg["GridColor"])
-    for r in FrameRects(cfg["BreedX"] - left, cfg["BreedY"] - top, cfg["BreedW"], cfg["BreedH"], HIGHLIGHT_LINE_PX)
+    for r in FrameRects(cfg["BreedX"] - left, cfg["BreedY"] - top, cfg["BreedW"], cfg["BreedH"], t + 1)
         AddBar(ov, r[1], r[2], r[3], r[4], cfg["BreedColor"])
 
     ov.Show(Format("x{} y{} w{} h{} NoActivate", left, top, Max(right - left, 1), Max(bottom - top, 1)))
@@ -362,7 +387,8 @@ StartGridSetup(*) {
     p := gridProfiles[gridActive]
     s := {idx: gridActive, drag: "", rects: Map(), catcher: "", lines: "", bar: "", info: ""
         , vx: SysGet(SM_XVIRTUALSCREEN), vy: SysGet(SM_YVIRTUALSCREEN)
-        , hadOverlay: IsObject(gridOverlay), grab: Max(6, GridDpi(8))}   ; grab: how near an edge counts as on it
+        , hadOverlay: IsObject(gridOverlay), grab: Max(6, GridDpi(8))   ; grab: how near an edge counts as on it
+        , t: p["LineWidth"]}
     s.vr := s.vx + SysGet(SM_CXVIRTUALSCREEN)
     s.vb := s.vy + SysGet(SM_CYVIRTUALSCREEN)
     for which in ["Grid", "Breed"]
@@ -473,7 +499,7 @@ BuildSetupWindows(s, p) {
 
 ; Puts every line and handle where the rectangles are now (window coordinates).
 LayoutSetupLines(s) {
-    t := GRID_LINE_PX
+    t := s.t
     hs := Max(GridDpi(10), 3 * t)                 ; corner handle size
     for which, q in s.rects {
         x := q["X"] - s.vx
@@ -481,7 +507,7 @@ LayoutSetupLines(s) {
         if (which = "Grid")
             rects := GridLineRects(x, y, q["W"], q["H"], t)
         else
-            rects := FrameRects(x, y, q["W"], q["H"], HIGHLIGHT_LINE_PX)
+            rects := FrameRects(x, y, q["W"], q["H"], t + 1)
         for cx in [x, x + q["W"]]
             for cy in [y, y + q["H"]]
                 rects.Push([cx - hs // 2, cy - hs // 2, hs, hs])
@@ -693,7 +719,14 @@ OpenGridGUI(*) {
     y += 32
     AddGridFieldRow(g, "Grid", "Grid", y)
     AddGridFieldRow(g, "Breed box", "Breed", y + 32)
-    y += 72
+    y += 64
+    AddLabel(g, 20, y, 80, "Line width")
+    gridEdits["LineWidth"] := AddEdit(g, GRID_COLX[1], y, 52, "")
+    AddHint(g, GRID_COLX[2] + 3, y, 52, "1–6 px")
+    AddLabel(g, GRID_COLX[3], y, 56, "Opacity")
+    gridEdits["Opacity"] := AddEdit(g, GRID_COLX[4], y, 52, "")
+    AddHint(g, GRID_COLX[5] + 3, y, 80, "20–100 %")
+    y += 40
     AddSeparator(g, y, 20, GRID_W - 40)
 
     ; --- bottom buttons
@@ -863,9 +896,9 @@ PasteGridCode(*) {
         MsgBox(err, GRID_TITLE, "Icon!")
         return
     }
-    question := Format("Add this profile?`n`n{}`n`nGrid:  X {}  Y {}  {} × {}`nBreed box:  X {}  Y {}  {} × {}"
+    question := Format("Add this profile?`n`n{}`n`nGrid:  X {}  Y {}  {} × {}`nBreed box:  X {}  Y {}  {} × {}`nLines:  {} px, {} % opacity"
         , p["Name"], p["GridX"], p["GridY"], p["GridW"], p["GridH"]
-        , p["BreedX"], p["BreedY"], p["BreedW"], p["BreedH"])
+        , p["BreedX"], p["BreedY"], p["BreedW"], p["BreedH"], p["LineWidth"], p["Opacity"])
     if (MsgBox(question, GRID_TITLE, "YesNo Icon?") != "Yes")
         return
     p["Id"] := NextGridId()
@@ -958,7 +991,14 @@ ApplyGridEditor(announce, refresh) {
     cfg := gridProfiles[gridActive].Clone()
     for field in GRID_FIELDS {
         raw := Trim(gridEdits[field].Value)
-        if IsColorField(field) {
+        if GRID_STYLE.Has(field) {
+            lo := GRID_STYLE[field][1], hi := GRID_STYLE[field][2]
+            if (StrLen(raw) > 7 || !IsInteger(raw) || Integer(raw) < lo || Integer(raw) > hi) {
+                GridBadInput(cfg, field, "needs a whole number from " lo " to " hi)
+                return false
+            }
+            cfg[field] := Integer(raw)
+        } else if IsColorField(field) {
             raw := LTrim(raw, "#")
             if !IsHexColor(raw) {
                 GridBadInput(cfg, field, "needs a 6-digit hex color, e.g. 00FFFF")
@@ -1018,6 +1058,7 @@ GridBadInput(cfg, field, msg) {
     try gridGui.Opt("+OwnDialogs")                ; keep dialogs in front of a pinned window
     label := RegExReplace(field, "^Breed", "Breed box ")
     label := RegExReplace(label, "^Grid", "Grid ")
+    label := StrReplace(label, "LineWidth", "Line width")
     MsgBox(cfg["Name"] " / " label " " msg, GRID_TITLE, "Icon!")
     try gridEdits[field].Focus()
 }

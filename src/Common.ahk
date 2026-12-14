@@ -157,9 +157,13 @@ ShowRemembered(g, key, opts) {
         g.Show(opts " Center")
     } else {
         g.Show(opts " x" pos[1] " y" pos[2])
-        WinGetPos(&x, &y, , , "ahk_id " g.Hwnd)
+        WinGetPos(&x, &y, &wd, &ht, "ahk_id " g.Hwnd)
         if (x != pos[1] || y != pos[2])           ; display scaling can shift it: put it back exactly
             WinMove(pos[1], pos[2], , , "ahk_id " g.Hwnd)
+        ; a window that grew since its position was saved must not hang off the bottom of the screen
+        MonitorGetWorkArea(MonitorGetPrimary(), &wl, &wt, &wr, &wb)
+        if (pos[2] + ht > wb && pos[1] >= wl && pos[1] < wr)
+            WinMove(pos[1], Max(wt, wb - ht), , , "ahk_id " g.Hwnd)
     }
     TrackWindow(g, key)
 }

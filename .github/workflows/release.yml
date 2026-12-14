@@ -1,4 +1,4 @@
-# Builds PokemmoTools.exe on GitHub's servers, so nobody has to install AutoHotkey.
+# Builds PokemmoTools.exe on GitHub's servers, so nobody has to install AutoHotkey or compile it themselves.
 #
 #   Release:    create a release with a new tag on GitHub (v1.2.3 or 1.2.3), or push such a tag.
 #               The exe, its SHA-256 checksum and a build attestation are attached.

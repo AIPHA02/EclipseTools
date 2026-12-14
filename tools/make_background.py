@@ -1,31 +1,64 @@
 #!/usr/bin/env python3
-"""Draw the launcher background (assets/background.jpg). Original artwork, MIT licensed.
+"""Build the launcher background (assets/background.jpg) from the author's pencil drawing
+(assets/drawing.png): cleans up the photo, crops it square, and adds a dark glass plate
+behind each launcher label so the text stays readable.
 
-A dark panel with a faint teal box grid, one pink highlighted cell, and a soft
-plate behind each launcher button. The plates line up with LAUNCHER_LAYOUT in
-src/Launcher.ahk (top and height are fractions of the window), so keep the two in sync.
+The plates line up with LAUNCHER_LAYOUT and the PiP toggle in src/Launcher.ahk
+(fractions of the window), so keep the numbers below in sync with that file.
 
-Needs:  pip install cairocffi numpy pillow
+Needs:  pip install opencv-python-headless cairocffi numpy pillow
 Usage:  python tools/make_background.py     then   python tools/embed_assets.py
 """
 import math
 from pathlib import Path
 
 import cairocffi as cairo
+import cv2
 import numpy as np
 from PIL import Image
 
-OUT = Path(__file__).resolve().parent.parent / "assets" / "background.jpg"
-S = 1024                      # the picture is square, like the launcher window
-CELL = 64                     # grid cell size
+ROOT = Path(__file__).resolve().parent.parent
+SRC = ROOT / "assets" / "drawing.png"
+OUT = ROOT / "assets" / "background.jpg"
+S = 1024                                  # the picture is square, like the launcher window
+CROP = (0, 150, 720, 870)                 # left, top, right, bottom: head and shoulders, square
 
-TEAL = (0.0, 1.0, 0.8)        # ACCENT 00FFCC
-PINK = (1.0, 0.24, 0.6)
-BG_TOP, BG_BOTTOM = (0.125, 0.14, 0.14), (0.075, 0.08, 0.08)
+TEAL = (0.0, 1.0, 0.8)                    # ACCENT 00FFCC
+UI_BG = (0x18 / 255, 0x18 / 255, 0x18 / 255)
 
-# name -> (top, height) as fractions of the window, same numbers as LAUNCHER_LAYOUT
-BUTTON_ROWS = [(0.28, 0.11), (0.41, 0.11), (0.54, 0.11), (0.67, 0.11)]
-TITLE_ROW = (0.08, 0.15)
+# (left, top, right, bottom) as fractions of the window
+PLATES = [
+    (0.05, 0.035, 0.67, 0.135),           # title (the title label is 72% of the window wide)
+    (0.735, 0.030, 0.985, 0.095),         # PiP toggle
+    (0.13, 0.50, 0.87, 0.60),             # Grid Overlay      (LAUNCHER_LAYOUT 0.50 / 0.10)
+    (0.13, 0.62, 0.87, 0.72),             # Egg Timer
+    (0.13, 0.74, 0.87, 0.84),             # Honey Tree Timer
+    (0.13, 0.86, 0.87, 0.96),             # Subway Surfers
+]
+
+
+def clean_drawing():
+    """Flatten the photo's uneven lighting, whiten the paper, strengthen the pencil, upscale."""
+    img = cv2.imread(str(SRC), cv2.IMREAD_COLOR)
+    l, t, r, b = CROP
+    img = img[t:b, l:r]
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    # paper brightness = a heavily blurred copy with the pencil removed
+    paper = cv2.dilate(gray, np.ones((15, 15), np.uint8))
+    paper = cv2.GaussianBlur(paper, (0, 0), 35)
+    flat = np.clip(gray / np.maximum(paper, 1) * 255, 0, 255)
+    # levels: paper to white, pencil darker, slightly stronger mid-tones
+    flat = np.clip((flat - 35) / (236 - 35), 0, 1) ** 1.05 * 255
+    up = cv2.resize(flat, (S, S), interpolation=cv2.INTER_LANCZOS4)
+    soft = cv2.GaussianBlur(up, (0, 0), 1.6)
+    up = np.clip(up + 0.6 * (up - soft), 0, 255)          # unsharp mask
+    rgb = np.dstack([up, up, up * 0.985 + 255 * 0.015]).astype(np.float32)  # faint warm paper
+    # fade the lower part towards the app's dark colour, so the plates sit in it naturally
+    y = np.linspace(0, 1, S, dtype=np.float32)[:, None, None]
+    fade = np.clip((y - 0.42) / 0.5, 0, 1) ** 1.2 * 0.62
+    dark = np.array([c * 255 for c in UI_BG], np.float32)[None, None, :]
+    rgb = rgb * (1 - fade) + dark * fade
+    return rgb.astype(np.uint8)
 
 
 def rounded(ctx, x, y, w, h, r):
@@ -37,98 +70,33 @@ def rounded(ctx, x, y, w, h, r):
     ctx.close_path()
 
 
-def main():
+def plate_layer():
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, S, S)
     c = cairo.Context(surf)
     c.set_antialias(cairo.ANTIALIAS_BEST)
-
-    # base: soft vertical gradient plus a faint teal halo behind the buttons
-    g = cairo.LinearGradient(0, 0, 0, S)
-    g.add_color_stop_rgb(0, *BG_TOP)
-    g.add_color_stop_rgb(1, *BG_BOTTOM)
-    c.set_source(g)
-    c.paint()
-    halo = cairo.RadialGradient(S / 2, S * 0.5, 40, S / 2, S * 0.5, S * 0.75)
-    halo.add_color_stop_rgba(0, *TEAL, 0.10)
-    halo.add_color_stop_rgba(1, *TEAL, 0.0)
-    c.set_source(halo)
-    c.paint()
-
-    # box grid: thin lines that fade out towards the corners
-    c.set_line_width(1.4)
-    for i in range(0, S + 1, CELL):
-        for horizontal in (True, False):
-            lg = cairo.LinearGradient(0, 0, S, 0) if horizontal else cairo.LinearGradient(0, 0, 0, S)
-            lg.add_color_stop_rgba(0.0, *TEAL, 0.05)
-            lg.add_color_stop_rgba(0.5, *TEAL, 0.16)
-            lg.add_color_stop_rgba(1.0, *TEAL, 0.05)
-            c.set_source(lg)
-            if horizontal:
-                c.move_to(0, i + 0.5)
-                c.line_to(S, i + 0.5)
-            else:
-                c.move_to(i + 0.5, 0)
-                c.line_to(i + 0.5, S)
-            c.stroke()
-
-    # a few outlined cells in the free strip at the bottom, one of them highlighted pink
-    def cell(col, row, color, fill, line, glow):
-        x, y = col * CELL + 5, row * CELL + 5
-        w = CELL - 10
-        if glow:
-            for k, a in ((18, 0.05), (12, 0.08), (7, 0.12), (3, 0.18)):
-                rounded(c, x - k, y - k, w + 2 * k, w + 2 * k, 10 + k)
-                c.set_source_rgba(*color, a)
-                c.fill()
-        rounded(c, x, y, w, w, 10)
-        c.set_source_rgba(*color, fill)
+    for fl, ft, fr, fb in PLATES:
+        x, y, w, h = fl * S, ft * S, (fr - fl) * S, (fb - ft) * S
+        r = h / 2
+        for grow, alpha in ((10, 0.05), (6, 0.07), (3, 0.10)):      # soft teal glow
+            rounded(c, x - grow, y - grow, w + 2 * grow, h + 2 * grow, r + grow)
+            c.set_source_rgba(*TEAL, alpha)
+            c.fill()
+        rounded(c, x, y, w, h, r)
+        c.set_source_rgba(0.055, 0.065, 0.065, 0.84)                # dark glass, the drawing shows through
         c.fill_preserve()
-        c.set_source_rgba(*color, line)
+        c.set_source_rgba(*TEAL, 0.55)
         c.set_line_width(2.2)
         c.stroke()
+    surf.flush()
+    buf = np.frombuffer(surf.get_data(), np.uint8).reshape(S, S, 4).copy()
+    return Image.fromarray(buf[:, :, [2, 1, 0, 3]], "RGBA")           # cairo is BGRA
 
-    for col, row in ((3, 13), (4, 13), (3, 14), (4, 14), (5, 14)):
-        cell(col, row, TEAL, 0.05, 0.35, False)
-    cell(11, 13, PINK, 0.30, 0.95, True)
-    cell(12, 13, TEAL, 0.05, 0.30, False)
 
-    # plates behind the four buttons
-    for top, height in BUTTON_ROWS:
-        y = (top + 0.012) * S
-        h = (height - 0.024) * S
-        x, w = S * 0.13, S * 0.74
-        for k, a in ((16, 0.025), (10, 0.04), (5, 0.06)):          # soft teal glow around the plate
-            rounded(c, x - k, y - k, w + 2 * k, h + 2 * k, h / 2 + k)
-            c.set_source_rgba(*TEAL, a)
-            c.fill()
-        rounded(c, x, y, w, h, h / 2)
-        pg = cairo.LinearGradient(0, y, 0, y + h)
-        pg.add_color_stop_rgba(0, 0.05, 0.06, 0.06, 0.80)
-        pg.add_color_stop_rgba(1, 0.03, 0.04, 0.04, 0.88)
-        c.set_source(pg)
-        c.fill_preserve()
-        c.set_source_rgba(*TEAL, 0.45)
-        c.set_line_width(2.0)
-        c.stroke()
-
-    # thin accent line under the title
-    ty = (TITLE_ROW[0] + TITLE_ROW[1] + 0.012) * S
-    lg = cairo.LinearGradient(S * 0.22, 0, S * 0.78, 0)
-    lg.add_color_stop_rgba(0.0, *TEAL, 0.0)
-    lg.add_color_stop_rgba(0.5, *TEAL, 0.75)
-    lg.add_color_stop_rgba(1.0, *TEAL, 0.0)
-    c.set_source(lg)
-    c.set_line_width(2.5)
-    c.move_to(S * 0.22, ty)
-    c.line_to(S * 0.78, ty)
-    c.stroke()
-
-    # to an array, add a whisper of noise so the dark gradients don't band, save as JPEG
-    buf = np.frombuffer(surf.get_data(), np.uint8).reshape(S, S, 4)[:, :, :3][:, :, ::-1].astype(np.int16)
-    rng = np.random.default_rng(7)
-    buf = np.clip(buf + rng.integers(-1, 2, (S, S, 1)), 0, 255).astype(np.uint8)
-    Image.fromarray(buf, "RGB").save(OUT, quality=90, subsampling=0, optimize=True)
-    print(OUT, OUT.stat().st_size, "bytes")
+def main():
+    base = Image.fromarray(clean_drawing(), "RGB").convert("RGBA")
+    out = Image.alpha_composite(base, plate_layer()).convert("RGB")
+    out.save(OUT, quality=93, subsampling=0)
+    print(OUT, OUT.stat().st_size if hasattr(OUT, "stat") else OUT.stat(), "bytes")
 
 
 if __name__ == "__main__":

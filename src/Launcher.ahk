@@ -8,8 +8,8 @@ LAUNCHER_BG := TEMP_PREFIX "background.jpg"
 
 ; name, top and height (as a fraction of the window height) of each label.
 ; tools/make_background.py draws the plates behind the buttons with the same numbers.
-LAUNCHER_LAYOUT := [["Title", 0.08, 0.15], ["Grid", 0.28, 0.11], ["Egg", 0.41, 0.11]
-                  , ["Honey", 0.54, 0.11], ["Subway", 0.67, 0.11]]
+LAUNCHER_LAYOUT := [["Title", 0.035, 0.10], ["Grid", 0.50, 0.10], ["Egg", 0.62, 0.10]
+                  , ["Honey", 0.74, 0.10], ["Subway", 0.86, 0.10]]
 
 launcher := ""
 gdipToken := 0          ; GDI+ session, used to scale the background sharply
@@ -58,8 +58,8 @@ ResizeLauncher(g, minMax, w, h) {
     if (minMax = -1)
         return
     g["TxtPiP"].Move(w - 94, 12, 84, 20)
-    for item in LAUNCHER_LAYOUT
-        g[item[1]].Move(0, Round(h * item[2]), w, Round(h * item[3]))
+    for item in LAUNCHER_LAYOUT                ; the title is narrower, so it stays left of the PiP toggle
+        g[item[1]].Move(0, Round(h * item[2]), item[1] = "Title" ? Round(w * 0.72) : w, Round(h * item[3]))
     DrawBackground(w, h, 6)                   ; quick while dragging, sharp once it settles
     SetTimer(RefineBackground, -150)
     WinRedraw(g.Hwnd)
@@ -128,6 +128,7 @@ DrawBackground(w, h, mode) {
     old := DllCall("SendMessage", "Ptr", pic.Hwnd, "UInt", 0x172, "Ptr", 0, "Ptr", hbm, "Ptr")   ; STM_SETIMAGE
     if old
         DllCall("DeleteObject", "Ptr", old)
+    WinRedraw(launcher.Hwnd)                  ; the new picture covers the labels: draw them on top again
 }
 
 ; Constrain resizing so the *client area* stays square.

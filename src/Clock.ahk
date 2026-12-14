@@ -19,7 +19,8 @@ clockLastOkTick := 0
 syncJob := ""
 httpJob := ""                         ; the HTTPS fallback while it is running (asynchronous)
 ntpIpCache := Map()                   ; host -> last address that answered, so DNS isn't asked every time
-CLOCK_RETRY_MS := 30000               ; after a failed sync, try again this soon (not 10 minutes later)
+CLOCK_RETRY_MS := 30000               ; after a failed sync, try again this soon (not 10 minutes later),
+clockRetryMs := CLOCK_RETRY_MS        ; ...doubling after each further failure, up to the 10-minute resync
 
 ; call once at start-up: syncs now and then every 10 minutes
 StartClockService() {
@@ -158,13 +159,14 @@ SyncAdvance(j) {
 
 ; Closes the socket; finishes the whole job if this server gave a usable answer.
 SyncServerDone(j) {
-    global syncJob, clockOffsetMs, clockState, clockInfo, clockLastOkTick
+    global syncJob, clockOffsetMs, clockState, clockInfo, clockLastOkTick, clockRetryMs
     if j.sock {
         DllCall("ws2_32\closesocket", "UPtr", j.sock)
         j.sock := 0
     }
     if (j.got > 0) {
         ntpIpCache[j.host] := j.ip                    ; this address works: no DNS next time
+        clockRetryMs := CLOCK_RETRY_MS
         clockOffsetMs := j.bestOffset
         clockState := "ok"
         clockInfo := Format("±{} ms", Round(j.bestDelay / 2))
@@ -189,9 +191,10 @@ SyncAllFailed(j) {
 
 ; A sync that found no time at all: say so and try again soon.
 ClockSyncFailed() {
-    global clockState
+    global clockState, clockRetryMs
     clockState := "fail"
-    SetTimer(ClockSyncSoon, -CLOCK_RETRY_MS)
+    SetTimer(ClockSyncSoon, -clockRetryMs)
+    clockRetryMs := Min(clockRetryMs * 2, CLOCK_RESYNC_MS)
 }
 
 ; Standard NTP maths: offset = ((T2-T1) + (T3-T4)) / 2, delay = (T4-T1) - (T3-T2)
@@ -324,7 +327,7 @@ StartHttpTimeSync() {
 }
 
 HttpTimeSyncPoll() {
-    global httpJob, clockOffsetMs, clockState, clockInfo, clockLastOkTick
+    global httpJob, clockOffsetMs, clockState, clockInfo, clockLastOkTick, clockRetryMs
     j := httpJob
     if !IsObject(j) {
         SetTimer(HttpTimeSyncPoll, 0)
@@ -345,6 +348,7 @@ HttpTimeSyncPoll() {
             clockState := "ok"
             clockInfo := "web ±" Round((t4 - j.t1) / 2) " ms"
             clockLastOkTick := A_TickCount
+            clockRetryMs := CLOCK_RETRY_MS
             return
         }
     }

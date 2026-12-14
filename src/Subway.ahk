@@ -58,7 +58,8 @@ PlaySubway() {
         try {
             UnpackSubwayVideo()
         } catch as err {
-            try launcher.Opt("+OwnDialogs")       ; in front of a pinned launcher
+            if LauncherOnScreen()
+                launcher.Opt("+OwnDialogs")       ; in front of a pinned launcher
             MsgBox("Couldn't unpack the video:`n" err.Message, "Subway Surfers", "Icon!")
             return
         }
@@ -258,6 +259,7 @@ BrowserPath() {
 }
 
 PlaySubwayInBrowser() {
+    SubwayMouseKeys(true)                 ; also when the window player gave up first (StopSubway switched them off)
     global subwayBrowser, subwayStarting
     exe := BrowserPath()
     if (exe = "") {

@@ -213,7 +213,7 @@ OnEggTickToggle(ctrl, *) {
 ; a new tick second or a new method keeps the ticks that already passed. Plays no sound.
 RealignEggCycle() {
     global eggEndMs, eggAlerted, eggLastTick, eggUnsynced
-    eggUnsynced := false
+    eggUnsynced := eggUnsynced && clockLastOkTick = 0   ; still waiting for the first sync: keep the re-align
     if !eggRunning
         return
     nowA := AtomicNowMs()

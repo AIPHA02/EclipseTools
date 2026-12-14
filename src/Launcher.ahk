@@ -90,6 +90,12 @@ AddLauncherRow(g, name, text, desc, handler) {
     g.Add("Text", "x0 y0 w10 h10 Left +0x200 BackgroundTrans c" UI_MUTED " v" name "Desc", desc).OnEvent("Click", handler)
 }
 
+; The launcher exists, is shown and isn't minimized (a message box it owns would otherwise be hidden).
+LauncherOnScreen() {
+    try return DllCall("IsWindowVisible", "Ptr", launcher.Hwnd) && !DllCall("IsIconic", "Ptr", launcher.Hwnd)
+    return false
+}
+
 ; "v1.2.3" for a release, "dev" or "dev-abc1234" for a test build.
 VersionText() => RegExMatch(APP_VERSION, "^\d") ? "v" APP_VERSION : APP_VERSION
 
@@ -112,7 +118,8 @@ RefreshSubwayRow() {
 LauncherClose(*) {
     running := false
     try running := EggTimerRunning() || HoneyTimerRunning()
-    try launcher.Opt("+OwnDialogs")           ; the question stays in front of a pinned launcher
+    if LauncherOnScreen()                     ; the question stays in front of a pinned launcher; a minimized
+        launcher.Opt("+OwnDialogs")           ; owner would hide it, so only when the launcher is showing
     if (running && MsgBox("A timer is still running. Exit anyway?", APP_TITLE, "YesNo Icon? Default2") != "Yes")
         return true                           ; keep the window open
     ExitApp()

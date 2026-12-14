@@ -10,6 +10,8 @@ Names AutoHotkey itself provides (ComCall, SoundSetVolume, ...) show up under
 Usage:  python tools/check_static.py
 """
 import re,sys,glob,os
+KNOWN_OK = {("AddSoundRow", "scale")}   # a parameter, not a global: false positive
+new_flags = []
 root=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 files=sorted(glob.glob(os.path.join(root,"src","*.ahk")))   # src/embedded/* is generated base64: not checked
 def strip(s):
@@ -87,6 +89,8 @@ for f,t in src.items():
                 # is it assigned also at top as a different local? flag
                 print(f"  ASSUME-LOCAL? {nm}: assigns '{v}' without global decl")
                 bad+=1
+                if (nm, v) not in KNOWN_OK:
+                    new_flags.append(f"{nm}: {v}")
         # for-loop vars / catch vars are locals: ignore
 print("assume-local flags:",bad)
 # calls
@@ -102,3 +106,8 @@ for f,t in src.items():
 print("unknown call names:",sorted(undef))
 # used-but-never-assigned globals (read): names in UPPER or lower used that aren't defined anywhere
 words=set(re.findall(r'(?<![\w.%"])([A-Za-z_]\w*)\b(?!\s*\()',allt))
+
+if new_flags:
+    print("FAILED: new assume-local flags:", ", ".join(new_flags))
+    sys.exit(1)
+print("OK")

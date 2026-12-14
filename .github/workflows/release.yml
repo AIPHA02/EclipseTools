@@ -82,6 +82,20 @@ jobs:
           Expand-Archive downloads\ahk2exe.zip -DestinationPath build-tools -Force
           Get-ChildItem build-tools | Select-Object Name, Length
 
+      - name: Check the script (static checks and AutoHotkey syntax check)
+        shell: pwsh
+        run: |
+          python tools/check_static.py
+          if ($LASTEXITCODE -ne 0) { throw "Static checks failed (see above)" }
+          $ahk = (Get-ChildItem build-tools -Recurse -Filter AutoHotkey64.exe | Select-Object -First 1).FullName
+          # /Validate loads the script with all its includes and exits without running it;
+          # /ErrorStdOut sends any error to stderr instead of a dialog (nobody could click it here)
+          $p = Start-Process -FilePath $ahk -ArgumentList '/ErrorStdOut', '/Validate', 'PokemmoTools.ahk' `
+               -Wait -PassThru -NoNewWindow -RedirectStandardError validate-errors.txt -RedirectStandardOutput validate-out.txt
+          Get-Content validate-errors.txt, validate-out.txt -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { throw "AutoHotkey found an error in the script (exit code $($p.ExitCode))" }
+          "Syntax check passed"
+
       - name: Compile
         shell: pwsh
         run: |

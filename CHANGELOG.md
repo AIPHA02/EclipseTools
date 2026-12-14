@@ -7,6 +7,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 - The egg timer's "1 min left" button is now called "Missed tick", with a short explanation and a tooltip.
 
 ### Added
+- Grid Overlay: **Fit on screen** lets you drag the grid and the Breed frame into place (move, resize by edges or corners) instead of typing numbers. Enter saves, Esc cancels.
 - Media Controls: play/pause, next and previous track for Spotify, YouTube in a browser and other players, and their volume (only the playing app, never the game or the Windows volume). Optional global hotkeys that also work inside the game.
 - A small media strip in the Egg Timer (also in compact view) and the Honey Tree Timer.
 

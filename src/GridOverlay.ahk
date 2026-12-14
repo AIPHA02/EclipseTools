@@ -714,43 +714,58 @@ OpenGridGUI(*) {
 
     gridEdits.Clear()
     g := NewWindow(GRID_TITLE, CloseGridGUI)
+    CanvasStart(g, GRID_W)                        ; first: the cards are drawn behind every control
     gridGui := g
-
-    ; --- toggle key
-    y := 16
-    AddLabel(g, 20, y, 80, "Toggle key")
-    gridEdits["toggle"] := AddEdit(g, GRID_COLX[1], y, 90, gridToggleKey)
-    AddHint(g, 204, y, 248, "e.g. F9, ^t, #g.  ~F9 passes the key to the game.")
-    AddPiPToggle(g, "grid", GRID_W - 20, y + 2)
-    y += 40
-    AddSeparator(g, y, 20, GRID_W - 40)
+    AddPiPToggle(g, "grid", GRID_W - 20, 10)
+    cx := 8, cw := GRID_W - 16                    ; cards: x 8, w 544; content x 20..540
 
     ; --- profiles: dropdown, actions, sharing
-    y += 8
+    y := 36
+    card := CanvasCard(g, y, , cx, cw)
+    y += 10
     AddLabel(g, 20, y, 80, "Profile")
-    g.SetFont("s9 norm", "Segoe UI")
+    g.SetFont("s10 norm", UI_FONT)
     gridProfileDdl := g.Add("DropDownList", Format("x{} y{} w{} Choose{}", GRID_COLX[1], y, GRID_W - 20 - GRID_COLX[1], Max(gridActive, 1)), ProfileNames())
     gridProfileDdl.OnEvent("Change", OnGridProfileChange)
     DarkControl(gridProfileDdl, "DarkMode_CFD")
     y += 32
+    AddSeparator(g, y, 20, GRID_W - 40)
+    y += 8
     AddButton(g, 20, y, 124, 24, "New", NewGridProfile)
     AddButton(g, 152, y, 124, 24, "Duplicate", DuplicateGridProfile)
     AddButton(g, 284, y, 124, 24, "Rename", RenameGridProfile)
     AddButton(g, 416, y, 124, 24, "Delete", DeleteGridProfile)
     y += 32
+    AddSeparator(g, y, 20, GRID_W - 40)
+    y += 8
     AddButton(g, 20, y, 256, 24, "Copy share code", CopyGridCode)
     AddButton(g, 284, y, 256, 24, "Paste share code", PasteGridCode)
-    y += 40
-    AddSeparator(g, y, 20, GRID_W - 40)
+    y += 24 + 10
+    card.h := y - card.y
 
     ; --- the selected profile: column labels, then the Grid and Breed box rows
-    y += 8
+    y += 20
+    AddSection(g, y, "Position")
+    y += 20
+    card := CanvasCard(g, y, , cx, cw)
+    y += 10
     for i, head in ["X", "Y", "W", "H", "Color"]
         AddHint(g, GRID_COLX[i] + 3, y, 60, head)
-    y += 32
+    y += 30
     AddGridFieldRow(g, "Grid", "Grid", y)
-    AddGridFieldRow(g, "Breed box", "Breed", y + 32)
-    y += 64
+    y += 32
+    AddSeparator(g, y, 20, GRID_W - 40)
+    y += 8
+    AddGridFieldRow(g, "Breed box", "Breed", y)
+    y += 24 + 10
+    card.h := y - card.y
+
+    ; --- line style
+    y += 20
+    AddSection(g, y, "Style")
+    y += 20
+    card := CanvasCard(g, y, , cx, cw)
+    y += 10
     AddLabel(g, 20, y, 80, "Line width")
     gridEdits["LineWidth"] := AddEdit(g, GRID_COLX[1], y, 52, "")
     AddHint(g, GRID_COLX[2] + 3, y, 52, "1–6 px")
@@ -758,20 +773,36 @@ OpenGridGUI(*) {
     gridEdits["Opacity"] := AddEdit(g, GRID_COLX[4], y, 52, "")
     AddHint(g, GRID_COLX[5] + 3, y, 80, "20–100 %")
     AddButton(g, 432, y, 108, 24, "Reset", ResetGridStyle)   ; back to 3 px and 100 %; lines up with Pick area
-    y += 40
-    AddSeparator(g, y, 20, GRID_W - 40)
+    y += 24 + 10
+    card.h := y - card.y
 
-    ; --- bottom buttons
-    y += 16
-    AddButton(g, 20, y, 124, 32, "Launch", LaunchGrid, "s10 bold")
-    AddButton(g, 152, y, 124, 32, "Fit on screen", StartGridSetup, "s10 bold")
-    AddButton(g, 284, y, 124, 32, "Save", SaveGridFromGui, "s10 bold")
-    AddButton(g, 416, y, 124, 32, "Close", CloseGridGUI, "s10 bold")
-    y += 40
-    AddHint(g, 20, y, GRID_W - 40, "Needs borderless or windowed mode. Exclusive fullscreen hides the overlay.")
+    ; --- toggle key
+    y += 20
+    AddSection(g, y, "Toggle")
+    y += 20
+    card := CanvasCard(g, y, , cx, cw)
+    y += 10
+    AddLabel(g, 20, y, 80, "Toggle key")
+    gridEdits["toggle"] := AddEdit(g, GRID_COLX[1], y, 90, gridToggleKey)
+    AddHint(g, 204, y, 336, "e.g. F9, ^t, #g.  ~F9 passes the key to the game.")
+    y += 24 + 10
+    card.h := y - card.y
+
+    ; --- bottom buttons and the note, on the ground
+    y += 20
+    AddButton(g, 20, y, 124, 36, "Launch", LaunchGrid, "s10 w600", "primary")
+    AddButton(g, 152, y, 124, 36, "Fit on screen", StartGridSetup, "s10 w600")
+    AddButton(g, 284, y, 124, 36, "Save", SaveGridFromGui, "s10 w600")
+    AddButton(g, 416, y, 124, 36, "Close", CloseGridGUI, "s10 w600")
+    y += 36 + 8
+    note := AddHint(g, 20, y, GRID_W - 40, "Needs borderless or windowed mode. Exclusive fullscreen hides the overlay.")
+    note.Opt("Background" UI_GROUND)
+    y += 24 + 12
 
     LoadGridEditor()
-    ShowRemembered(g, "grid", "w" GRID_W " h" (y + 24 + 16))
+    CanvasFinish(g, y)
+    ShowRemembered(g, "grid", "w" GRID_W " h" y)
+    CanvasPaint(g)
 }
 
 ; Closing the window ends the tool, unless a grid is on screen: then the grid

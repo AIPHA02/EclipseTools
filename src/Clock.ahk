@@ -1,4 +1,4 @@
-; ============================================================================
+﻿; ============================================================================
 ;  Atomic clock for the timers
 ;  Never trusts the PC clock: asks NTP servers (UDP, non-blocking) for the real
 ;  time, falls back to an HTTPS time check, and uses PC clock + measured offset.
@@ -251,11 +251,11 @@ ClockStatusText() {
     return (clockState = "fail") ? "sync failed" : "not synced"
 }
 
-; accent = fresh sync, amber = syncing or old, red = never synced
+; green = fresh sync, orange = syncing or old, red = never synced
 ClockDotColor() {
     fresh := clockLastOkTick && (A_TickCount - clockLastOkTick) < 2 * CLOCK_RESYNC_MS
     if (clockState = "ok" && fresh)
-        return ACCENT
+        return COL_GOOD
     if (clockState = "syncing" || clockLastOkTick)
         return COL_WARN
     return COL_BAD

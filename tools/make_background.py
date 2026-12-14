@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Build the launcher background (assets/background.jpg) from the author's pencil drawing
-(assets/drawing.png): cleans up the photo, crops it square, and adds a dark glass plate
-behind each launcher label so the text stays readable.
+"""Build the launcher picture (assets/background.jpg, 960x1280).
 
-The plates line up with LAUNCHER_LAYOUT and the PiP toggle in src/Launcher.ahk
-(fractions of the window), so keep the numbers below in sync with that file.
+Layout, top to bottom: a hero card with the author's pencil drawing (assets/drawing.png),
+four flat rows with a vector icon and a chevron, and a quiet footer for the PiP toggle.
+The labels are NOT in the picture: src/Launcher.ahk puts real Text controls on the rows,
+so they use the same font as the other windows.
+
+The row geometry below must match LAUNCHER_LAYOUT and the LAUNCHER_* fractions in
+src/Launcher.ahk (every number there is the number here divided by 960 or 1280).
 
 Needs:  pip install opencv-python-headless cairocffi numpy pillow
 Usage:  python tools/make_background.py     then   python tools/embed_assets.py
@@ -20,83 +23,185 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "assets" / "drawing.png"
 OUT = ROOT / "assets" / "background.jpg"
-S = 1024                                  # the picture is square, like the launcher window
-CROP = (0, 150, 720, 870)                 # left, top, right, bottom: head and shoulders, square
+W, H = 960, 1280                          # 3:4, like the launcher window
 
-TEAL = (0.0, 1.0, 0.8)                    # ACCENT 00FFCC
-UI_BG = (0x18 / 255, 0x18 / 255, 0x18 / 255)
+# --- palette (the UI_* colours in src/Common.ahk, plus one accent) ---
+BG = "181818"
+ROW_FILL = "212121"
+ROW_LINE = "2E2E2E"
+GOLD = "E3B54A"
+CHEVRON = "6E6E6E"
 
-# (left, top, right, bottom) as fractions of the window
-PLATES = [
-    (0.05, 0.035, 0.67, 0.135),           # title (the title label is 72% of the window wide)
-    (0.735, 0.030, 0.985, 0.095),         # PiP toggle
-    (0.13, 0.50, 0.87, 0.60),             # Grid Overlay      (LAUNCHER_LAYOUT 0.50 / 0.10)
-    (0.13, 0.62, 0.87, 0.72),             # Egg Timer
-    (0.13, 0.74, 0.87, 0.84),             # Honey Tree Timer
-    (0.13, 0.86, 0.87, 0.96),             # Subway Surfers
-]
+# --- geometry (8 px grid) ---
+MARGIN = 40
+HERO = (MARGIN, MARGIN, W - 2 * MARGIN, 560)          # x, y, w, h
+HERO_RADIUS = 20
+CROP = (0, 120, 720, 578)                             # left, top, right, bottom in drawing.png (880:560)
+ROW_X, ROW_W, ROW_H = MARGIN, W - 2 * MARGIN, 128
+ROW_TOPS = [632, 776, 920, 1064]                      # Grid, Egg, Honey, Subway (gap 16)
+ROW_RADIUS = 16
+ICON_BOX = 56
+ICON_X = ROW_X + 48                                   # left edge of the icon box
+STROKE = 4.5
 
 
-def clean_drawing():
-    """Flatten the photo's uneven lighting, whiten the paper, strengthen the pencil, upscale."""
+def rgb(hexstr, a=1.0):
+    return (int(hexstr[0:2], 16) / 255, int(hexstr[2:4], 16) / 255, int(hexstr[4:6], 16) / 255, a)
+
+
+def rounded(c, x, y, w, h, r):
+    c.new_sub_path()
+    c.arc(x + w - r, y + r, r, -math.pi / 2, 0)
+    c.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
+    c.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
+    c.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
+    c.close_path()
+
+
+# ---------------------------------------------------------------- hero picture
+def hero_image():
+    """The pencil drawing, cropped to head and shoulders, with the photo's uneven light removed."""
     img = cv2.imread(str(SRC), cv2.IMREAD_COLOR)
     l, t, r, b = CROP
-    img = img[t:b, l:r]
-    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY).astype(np.float32)
-    # paper brightness = a heavily blurred copy with the pencil removed
-    paper = cv2.dilate(gray, np.ones((15, 15), np.uint8))
-    paper = cv2.GaussianBlur(paper, (0, 0), 35)
+    gray = cv2.cvtColor(img[t:b, l:r], cv2.COLOR_BGR2GRAY).astype(np.float32)
+    paper = cv2.GaussianBlur(cv2.dilate(gray, np.ones((15, 15), np.uint8)), (0, 0), 35)
     flat = np.clip(gray / np.maximum(paper, 1) * 255, 0, 255)
-    # levels: paper to white, pencil darker, slightly stronger mid-tones
-    flat = np.clip((flat - 35) / (236 - 35), 0, 1) ** 1.05 * 255
-    up = cv2.resize(flat, (S, S), interpolation=cv2.INTER_LANCZOS4)
-    soft = cv2.GaussianBlur(up, (0, 0), 1.6)
-    up = np.clip(up + 0.6 * (up - soft), 0, 255)          # unsharp mask
-    rgb = np.dstack([up, up, up * 0.985 + 255 * 0.015]).astype(np.float32)  # faint warm paper
-    # fade the lower part towards the app's dark colour, so the plates sit in it naturally
-    y = np.linspace(0, 1, S, dtype=np.float32)[:, None, None]
-    fade = np.clip((y - 0.42) / 0.5, 0, 1) ** 1.2 * 0.62
-    dark = np.array([c * 255 for c in UI_BG], np.float32)[None, None, :]
-    rgb = rgb * (1 - fade) + dark * fade
-    return rgb.astype(np.uint8)
+    flat = np.clip((flat - 35) / (236 - 35), 0, 1) ** 1.05 * 255          # paper white, keep the shading
+    hw, hh = HERO[2], HERO[3]
+    up = cv2.resize(flat, (hw, hh), interpolation=cv2.INTER_LANCZOS4)
+    up = np.clip(up + 0.6 * (up - cv2.GaussianBlur(up, (0, 0), 1.6)), 0, 255)   # unsharp mask
+    tint = np.array([0.975, 0.968, 0.948], np.float32)                    # warm paper, not clinical white
+    return Image.fromarray((up[:, :, None] * tint).astype(np.uint8), "RGB")
 
 
-def rounded(ctx, x, y, w, h, r):
-    ctx.new_sub_path()
-    ctx.arc(x + w - r, y + r, r, -math.pi / 2, 0)
-    ctx.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
-    ctx.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
-    ctx.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
-    ctx.close_path()
-
-
-def plate_layer():
-    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, S, S)
-    c = cairo.Context(surf)
+def rounded_mask(w, h, r):
+    s = cairo.ImageSurface(cairo.FORMAT_A8, w, h)
+    c = cairo.Context(s)
     c.set_antialias(cairo.ANTIALIAS_BEST)
-    for fl, ft, fr, fb in PLATES:
-        x, y, w, h = fl * S, ft * S, (fr - fl) * S, (fb - ft) * S
-        r = h / 2
-        for grow, alpha in ((10, 0.05), (6, 0.07), (3, 0.10)):      # soft teal glow
-            rounded(c, x - grow, y - grow, w + 2 * grow, h + 2 * grow, r + grow)
-            c.set_source_rgba(*TEAL, alpha)
-            c.fill()
-        rounded(c, x, y, w, h, r)
-        c.set_source_rgba(0.055, 0.065, 0.065, 0.84)                # dark glass, the drawing shows through
-        c.fill_preserve()
-        c.set_source_rgba(*TEAL, 0.55)
-        c.set_line_width(2.2)
+    rounded(c, 0, 0, w, h, r)
+    c.set_source_rgba(0, 0, 0, 1)
+    c.fill()
+    s.flush()
+    stride = s.get_stride()
+    a = np.frombuffer(s.get_data(), np.uint8).reshape(h, stride)[:, :w].copy()
+    return Image.fromarray(a, "L")
+
+
+# ----------------------------------------------------------------------- icons
+# Each icon is drawn in a 56x56 box with its origin at the top-left of the box.
+def icon_grid(c):
+    rounded(c, 3, 3, 50, 50, 8)                          # frame, thirds, one marked cell
+    c.stroke()
+    c.set_line_width(3)
+    for p in (3 + 50 / 3, 3 + 100 / 3):
+        c.move_to(p, 3)
+        c.line_to(p, 53)
+        c.move_to(3, p)
+        c.line_to(53, p)
+    c.stroke()
+    rounded(c, 3 + 100 / 3 + 1.5, 3 + 1.5, 50 / 3 - 3, 50 / 3 - 3, 3)
+    c.fill()
+
+
+def icon_egg(c):
+    c.move_to(28, 4)
+    c.curve_to(38, 4, 47, 24, 47, 35)
+    c.curve_to(47, 45, 38, 52, 28, 52)
+    c.curve_to(18, 52, 9, 45, 9, 35)
+    c.curve_to(9, 24, 18, 4, 28, 4)
+    c.close_path()
+    c.stroke()
+    c.move_to(28, 23)                                    # clock hands
+    c.line_to(28, 35)
+    c.line_to(35, 39)
+    c.stroke()
+
+
+def icon_honey(c):
+    cx, cy, r = 28, 28, 25                               # pointy-top hexagon
+    for k in range(6):
+        a = math.radians(-90 + 60 * k)
+        (c.move_to if k == 0 else c.line_to)(cx + r * math.cos(a), cy + r * math.sin(a))
+    c.close_path()
+    c.stroke()
+    c.move_to(28, 16)                                    # drop
+    c.curve_to(28, 16, 19, 26, 19, 33)
+    c.curve_to(19, 38.5, 23, 42, 28, 42)
+    c.curve_to(33, 42, 37, 38.5, 37, 33)
+    c.curve_to(37, 26, 28, 16, 28, 16)
+    c.close_path()
+    c.fill()
+
+
+def icon_train(c):
+    rounded(c, 10, 5, 36, 37, 10)                        # carriage front
+    c.stroke()
+    rounded(c, 16, 12, 24, 13, 3)                        # windscreen
+    c.stroke()
+    for x in (20, 36):                                   # headlights
+        c.arc(x, 33.5, 2.6, 0, 2 * math.pi)
+        c.fill()
+    for x0, x1 in ((17, 12), (39, 44)):                  # rails
+        c.move_to(x0, 42)
+        c.line_to(x1, 52)
         c.stroke()
-    surf.flush()
-    buf = np.frombuffer(surf.get_data(), np.uint8).reshape(S, S, 4).copy()
-    return Image.fromarray(buf[:, :, [2, 1, 0, 3]], "RGBA")           # cairo is BGRA
+
+
+ICONS = [icon_grid, icon_egg, icon_honey, icon_train]
+
+
+# ------------------------------------------------------------------------ main
+def ui_layer():
+    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+    c = cairo.Context(s)
+    c.set_antialias(cairo.ANTIALIAS_BEST)
+    for top, icon in zip(ROW_TOPS, ICONS):
+        # row: flat fill with a 2 px inner hairline
+        rounded(c, ROW_X, top, ROW_W, ROW_H, ROW_RADIUS)
+        c.set_source_rgba(*rgb(ROW_FILL))
+        c.fill()
+        rounded(c, ROW_X + 1, top + 1, ROW_W - 2, ROW_H - 2, ROW_RADIUS - 1)
+        c.set_source_rgba(*rgb(ROW_LINE))
+        c.set_line_width(2)
+        c.stroke()
+        # icon, optically centred in the row
+        c.save()
+        c.translate(ICON_X, top + (ROW_H - ICON_BOX) / 2)
+        c.set_source_rgba(*rgb(GOLD))
+        c.set_line_width(STROKE)
+        c.set_line_cap(cairo.LINE_CAP_ROUND)
+        c.set_line_join(cairo.LINE_JOIN_ROUND)
+        icon(c)
+        c.restore()
+        # chevron
+        c.save()
+        c.translate(ROW_X + ROW_W - 56, top + ROW_H / 2)
+        c.set_source_rgba(*rgb(CHEVRON))
+        c.set_line_width(STROKE)
+        c.set_line_cap(cairo.LINE_CAP_ROUND)
+        c.set_line_join(cairo.LINE_JOIN_ROUND)
+        c.move_to(-6, -13)
+        c.line_to(7, 0)
+        c.line_to(-6, 13)
+        c.stroke()
+        c.restore()
+    s.flush()
+    buf = np.frombuffer(s.get_data(), np.uint8).reshape(H, s.get_stride() // 4, 4)[:, :W].copy()
+    return Image.fromarray(buf[:, :, [2, 1, 0, 3]], "RGBA")      # cairo is BGRA, premultiplied
 
 
 def main():
-    base = Image.fromarray(clean_drawing(), "RGB").convert("RGBA")
-    out = Image.alpha_composite(base, plate_layer()).convert("RGB")
-    out.save(OUT, quality=93, subsampling=0)
-    print(OUT, OUT.stat().st_size if hasattr(OUT, "stat") else OUT.stat(), "bytes")
+    base = Image.new("RGB", (W, H), "#" + BG)
+    hx, hy, hw, hh = HERO
+    base.paste(hero_image(), (hx, hy), rounded_mask(hw, hh, HERO_RADIUS))
+    ui = ui_layer()
+    # the ui layer is premultiplied; composite it by hand so the soft edges stay clean
+    arr = np.asarray(base, np.float32)
+    u = np.asarray(ui, np.float32)
+    a = u[:, :, 3:4] / 255
+    out = np.clip(u[:, :, :3] + arr * (1 - a), 0, 255).astype(np.uint8)
+    Image.fromarray(out, "RGB").save(OUT, quality=93, subsampling=0)
+    print(OUT, OUT.stat().st_size, "bytes")
 
 
 if __name__ == "__main__":

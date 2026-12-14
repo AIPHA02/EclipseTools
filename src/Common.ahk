@@ -1,4 +1,4 @@
-; ============================================================================
+﻿; ============================================================================
 ;  Shared code: settings file, look & feel, window helpers, sound playback
 ; ============================================================================
 CONFIG_FILE := PickConfigFile()                 ; one file; every tool only touches its own keys
@@ -7,15 +7,15 @@ MS_PER_MIN  := 60000
 
 ; ---- look (every window uses the same dark theme)
 UI_BG     := "181818"
-UI_TEXT   := "F0F0F0"
-UI_LABEL  := "E0E0E0"
-UI_MUTED  := "808080"
+UI_TEXT   := "F2F2F2"
+UI_LABEL  := "D8D8D8"
+UI_MUTED  := "8A8A8A"
 UI_FIELD  := "2A2A2A"
 UI_LINE   := "333333"
-ACCENT    := "00FFCC"
-COL_GOOD  := "00FF66"
-COL_WARN  := "FFAA00"
-COL_BAD   := "FF4444"
+ACCENT    := "E3B54A"
+COL_GOOD  := "6FCF97"
+COL_WARN  := "F2994A"
+COL_BAD   := "EB5757"
 
 ; "always on top" (PiP) state per window
 pip := Map("launcher", false, "grid", false, "egg", false, "honey", false)
@@ -236,7 +236,7 @@ AddButton(g, x, y, w, h, text, onClick, font := "s9 bold") {
 ; The PiP (always on top) toggle: identical, top-right, in every window.
 ; `right` = x of the right edge, `y` = top. Pass transparent for a window with a background picture.
 AddPiPToggle(g, key, right, y, transparent := false) {
-    g.SetFont("s9 bold", "Segoe UI")
+    g.SetFont("s9 norm", "Segoe UI")
     ctl := g.Add("Text", Format("x{} y{} w84 h20 Right {} vTxtPiP", right - 84, y, transparent ? "BackgroundTrans" : ""))
     ctl.OnEvent("Click", TogglePiP.Bind(g, key))
     ApplyPiP(g, key)
@@ -250,8 +250,8 @@ TogglePiP(g, key, *) {
 ApplyPiP(g, key) {
     on := pip[key]
     g.Opt(on ? "+AlwaysOnTop" : "-AlwaysOnTop")
-    g["TxtPiP"].Text := on ? "📌 PiP: ON" : "📌 PiP: OFF"
-    g["TxtPiP"].SetFont(on ? "c" COL_GOOD : "cFFFFFF")
+    g["TxtPiP"].Text := on ? "Pinned" : "Pin on top"
+    g["TxtPiP"].SetFont("s9 norm c" (on ? ACCENT : UI_MUTED), "Segoe UI")
     try WinRedraw(g.Hwnd)                 ; no leftover pixels from the previous text
 }
 

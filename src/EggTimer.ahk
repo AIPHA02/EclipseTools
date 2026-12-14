@@ -297,7 +297,7 @@ OpenEggGUI(*) {
 
     ; --- toolbar
     g.SetFont("s9 bold", "Segoe UI")
-    eggCompactTxt := g.Add("Text", "x20 y12 w100 h20 cFFFFFF", eggCompact ? "▼ Expand" : "▲ Compact")
+    eggCompactTxt := g.Add("Text", "x20 y12 w100 h20 c" UI_LABEL, eggCompact ? "▼ Expand" : "▲ Compact")
     eggCompactTxt.OnEvent("Click", ToggleEggCompact)
     AddPiPToggle(g, "egg", 340, 12)
 

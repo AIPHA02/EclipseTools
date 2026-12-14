@@ -6,10 +6,19 @@
 APP_TITLE   := "PokeMMO Tools"
 LAUNCHER_BG := TEMP_PREFIX "background.jpg"
 
-; name, top and height (as a fraction of the window height) of each label.
-; tools/make_background.py draws the plates behind the buttons with the same numbers.
-LAUNCHER_LAYOUT := [["Title", 0.035, 0.10], ["Grid", 0.50, 0.10], ["Egg", 0.62, 0.10]
-                  , ["Honey", 0.74, 0.10], ["Subway", 0.86, 0.10]]
+; The window is 3:4 and the picture (assets/background.jpg, 960x1280) draws one row per tool.
+; These numbers are fractions of the window and must match tools/make_background.py
+; (its pixel values divided by 960 wide / 1280 high).
+LAUNCHER_ASPECT := 0.75                ; client width / height
+LAUNCHER_ROW_X  := 0.041667            ; the rows span 40..920 of 960
+LAUNCHER_ROW_W  := 0.916667
+LAUNCHER_LABEL_X := 0.183333           ; where the text starts, right of the icon (176 of 960)
+LAUNCHER_LABEL_W := 0.708333           ; ...and ends before the chevron (856 of 960)
+LAUNCHER_PIP_RIGHT := 0.041667         ; footer margin on the right
+LAUNCHER_PIP_Y := 0.9656               ; vertical centre of the footer line (1236 of 1280)
+; name, top and height of each row (632, 776, 920, 1064 and 128 of 1280)
+LAUNCHER_LAYOUT := [["Grid", 0.49375, 0.1], ["Egg", 0.60625, 0.1]
+                  , ["Honey", 0.71875, 0.1], ["Subway", 0.83125, 0.1]]
 
 launcher := ""
 gdipToken := 0          ; GDI+ session, used to scale the background sharply
@@ -21,7 +30,7 @@ ShowLauncher(*) => ShowWindow(launcher)
 BuildLauncher() {
     global launcher
 
-    launcher := Gui("+Resize -MaximizeBox +MinSize250x250", APP_TITLE)
+    launcher := Gui("+Resize -MaximizeBox +MinSize255x340", APP_TITLE)
     launcher.BackColor := UI_BG
 
     ; the picture is inside this script; if it can't be unpacked, the window is just plain dark
@@ -29,37 +38,41 @@ BuildLauncher() {
     if (bg != "")
         try WriteBase64File(bg, LAUNCHER_BG)
     if (bg != "" && FileExist(LAUNCHER_BG)) {
-        launcher.Add("Picture", "x0 y0 w350 h350 0xE vBgPic")      ; 0xE: a bitmap that we set ourselves
+        launcher.Add("Picture", "x0 y0 w340 h453 0xE vBgPic")      ; 0xE: a bitmap that we set ourselves
         InitBackground()
     }
 
-    AddLauncherLabel(launcher, "Title", APP_TITLE, "s18 bold", UI_TEXT)
-    AddPiPToggle(launcher, "launcher", 340, 12, true)
-    AddLauncherLabel(launcher, "Grid", "🎯 Grid Overlay", "s14 bold", ACCENT).OnEvent("Click", OpenGridGUI)
-    AddLauncherLabel(launcher, "Egg", "⏱️ Egg Timer", "s14 bold", ACCENT).OnEvent("Click", OpenEggGUI)
-    AddLauncherLabel(launcher, "Honey", "🍯 Honey Tree Timer", "s14 bold", ACCENT).OnEvent("Click", OpenHoneyGUI)
-    AddLauncherLabel(launcher, "Subway", "🚇 Subway Surfers", "s14 bold", ACCENT).OnEvent("Click", ToggleSubway)
+    AddLauncherRow(launcher, "Grid", "Grid Overlay", OpenGridGUI)
+    AddLauncherRow(launcher, "Egg", "Egg Timer", OpenEggGUI)
+    AddLauncherRow(launcher, "Honey", "Honey Tree Timer", OpenHoneyGUI)
+    AddLauncherRow(launcher, "Subway", "Subway Surfers", ToggleSubway)
+    AddPiPToggle(launcher, "launcher", 340, 430, true)
 
     launcher.OnEvent("Size", ResizeLauncher)
     launcher.OnEvent("Close", (*) => ExitApp())
-    ShowRemembered(launcher, "launcher", "w350 h350")
+    ShowRemembered(launcher, "launcher", "w340 h453")
     RefineBackground()
 
-    OnMessage(0x0214, OnLauncherSizing)       ; keep the launcher square
+    OnMessage(0x0214, OnLauncherSizing)       ; keep the launcher at its 3:4 shape
 }
 
-; A centered label that fills its row (so a click anywhere in the row counts).
-AddLauncherLabel(g, name, text, font, color) {
-    g.SetFont(font, "Segoe UI")
-    return g.Add("Text", "x0 y0 w350 h40 Center +0x200 BackgroundTrans c" color " v" name, text)
+; One row: an empty click area over the whole row (the picture draws the icon and chevron)
+; and the label on top of it. Both open the tool, so a click anywhere in the row counts.
+AddLauncherRow(g, name, text, handler) {
+    g.Add("Text", "x0 y0 w10 h10 BackgroundTrans v" name "Hit").OnEvent("Click", handler)
+    g.SetFont("s11", "Segoe UI Semibold")
+    g.Add("Text", "x0 y0 w10 h10 Left +0x200 BackgroundTrans c" UI_TEXT " v" name, text).OnEvent("Click", handler)
 }
 
 ResizeLauncher(g, minMax, w, h) {
     if (minMax = -1)
         return
-    g["TxtPiP"].Move(w - 94, 12, 84, 20)
-    for item in LAUNCHER_LAYOUT                ; the title is narrower, so it stays left of the PiP toggle
-        g[item[1]].Move(0, Round(h * item[2]), item[1] = "Title" ? Round(w * 0.72) : w, Round(h * item[3]))
+    g["TxtPiP"].Move(w - Round(w * LAUNCHER_PIP_RIGHT) - 84, Round(h * LAUNCHER_PIP_Y) - 10, 84, 20)
+    for item in LAUNCHER_LAYOUT {
+        top := Round(h * item[2]), rowH := Round(h * item[3])
+        g[item[1] "Hit"].Move(Round(w * LAUNCHER_ROW_X), top, Round(w * LAUNCHER_ROW_W), rowH)
+        g[item[1]].Move(Round(w * LAUNCHER_LABEL_X), top, Round(w * LAUNCHER_LABEL_W), rowH)   ; full row height: text is centred
+    }
     DrawBackground(w, h, 6)                   ; quick while dragging, sharp once it settles
     SetTimer(RefineBackground, -150)
     WinRedraw(g.Hwnd)
@@ -131,7 +144,7 @@ DrawBackground(w, h, mode) {
     WinRedraw(launcher.Hwnd)                  ; the new picture covers the labels: draw them on top again
 }
 
-; Constrain resizing so the *client area* stays square.
+; Constrain resizing so the *client area* keeps the 3:4 shape of the picture.
 OnLauncherSizing(wParam, lParam, msg, hwnd) {
     if (!IsObject(launcher) || hwnd != launcher.Hwnd)
         return
@@ -146,14 +159,15 @@ OnLauncherSizing(wParam, lParam, msg, hwnd) {
     bottom := NumGet(lParam, 12, "Int")
 
     if (wParam = 3 || wParam = 6) {            ; top / bottom edge: height decides
-        size := (bottom - top) - frameH
-        NumPut("Int", left + size + frameW, lParam, 8)
+        clientH := (bottom - top) - frameH
+        NumPut("Int", left + Round(clientH * LAUNCHER_ASPECT) + frameW, lParam, 8)
     } else {                                   ; otherwise width decides
-        size := (right - left) - frameW
+        clientW := (right - left) - frameW
+        newH := Round(clientW / LAUNCHER_ASPECT) + frameH
         if (wParam = 4 || wParam = 5)          ; top corners: keep the bottom fixed
-            NumPut("Int", bottom - (size + frameH), lParam, 4)
+            NumPut("Int", bottom - newH, lParam, 4)
         else
-            NumPut("Int", top + size + frameH, lParam, 12)
+            NumPut("Int", top + newH, lParam, 12)
     }
     return true
 }

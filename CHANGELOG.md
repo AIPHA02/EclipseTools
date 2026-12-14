@@ -2,6 +2,10 @@
 
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.0.1] - 2026-12-14
+### Changed
+- The egg timer's "1 min left" button is now called "Missed tick": press it when you missed an egg tick, and the egg hatches on the next tick.
+
 ## [1.0.0] - 2026-12-14
 ### Added
 - Grid profiles: save as many grid layouts as you like and share them with a copy-and-paste code.

@@ -4,7 +4,7 @@
 ;  server tick: one fixed second of the minute (you set it). The timer counts
 ;  those ticks with the atomic clock (see Clock.ahk), never the PC clock.
 ;  Two global hotkeys (work while the game has focus) restart the cycle and set
-;  "1 min left". Closing the window only minimizes it: the cycle and the hotkeys
+;  "Missed tick". Closing the window only minimizes it: the cycle and the hotkeys
 ;  keep running until you press Stop or exit the program.
 ; ============================================================================
 EGG_W             := 360
@@ -298,7 +298,7 @@ OnEggHotkeyEdit(slot, ctrl, *) {
 ShowEggHotkeyLabels() {
     ; long key names (XButton1) get the short label so the text still fits the button
     eggBtnReset.Text := (StrLen(eggResetKey) > 4 ? "Restart" : "Restart cycle") EggKeyHint(eggResetKey)
-    eggBtnOneMin.Text := (StrLen(eggOneMinKey) > 4 ? "1 min" : "1 min left") EggKeyHint(eggOneMinKey)
+    eggBtnOneMin.Text := (StrLen(eggOneMinKey) > 4 ? "Missed" : "Missed tick") EggKeyHint(eggOneMinKey)
 }
 
 EggKeyHint(key) {
@@ -390,7 +390,7 @@ OpenEggGUI(*) {
     AddLabel(g, 20, y, 200, "Restart cycle hotkey")
     AddEdit(g, 270, y, 70, eggResetKey, "Center").OnEvent("LoseFocus", OnEggHotkeyEdit.Bind("eggReset"))
     y += 32
-    AddLabel(g, 20, y, 200, "1 min left hotkey")
+    AddLabel(g, 20, y, 200, "Missed tick hotkey")
     AddEdit(g, 270, y, 70, eggOneMinKey, "Center").OnEvent("LoseFocus", OnEggHotkeyEdit.Bind("eggOneMin"))
     y += 32
     g.SetFont("s8 norm", "Segoe UI")

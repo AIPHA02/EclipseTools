@@ -3,6 +3,8 @@
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Changed
+- New iOS-style look: rounded cards on black with section titles, flat pill buttons (the main action in blue), thin large timer numbers, iOS colours, and a launcher list with coloured icons. On Windows 11 the title bar matches and the corners are round.
 
 ## [1.1.0] - 2026-12-14
 ### Added

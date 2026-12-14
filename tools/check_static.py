@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Static checks for the AutoHotkey v2 sources (AutoHotkey can't run on Linux).
+
+Checks per file: balanced braces/brackets, functions that assign a name used as a global
+without declaring it (assume-local mistakes), and calls to functions that exist nowhere.
+Known false positive: "AddSoundRow assigns 'scale'" (a parameter, not a global).
+Names AutoHotkey itself provides (ComCall, SoundSetVolume, ...) show up under
+"unknown call names"; only names that look like ours are a problem.
+
+Usage:  python tools/check_static.py
+"""
+import re,sys,glob,os
+root=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+files=sorted(glob.glob(os.path.join(root,"src","*.ahk")))   # src/embedded/* is generated base64: not checked
+def strip(s):
+    out=[];i=0;n=len(s);
+    while i<n:
+        c=s[i]
+        if c in '"\'':
+            q=c;j=i+1
+            while j<n:
+                if s[j]=='`': j+=2;continue
+                if s[j]==q:
+                    if j+1<n and s[j+1]==q: j+=2;continue
+                    break
+                if s[j]=='\n': break
+                j+=1
+            out.append(q+q);i=j+1;continue
+        if c==';' and (i==0 or s[i-1] in ' \t\n'):
+            while i<n and s[i]!='\n': i+=1
+            continue
+        out.append(c);i+=1
+    return "".join(out)
+src={f:strip(open(f,encoding="utf-8-sig").read()) for f in files}
+allt="\n".join(src.values())
+# balance
+for f,t in src.items():
+    print(os.path.basename(f),[ (a+b,t.count(a),t.count(b)) for a,b in ["()","[]","{}"] if t.count(a)!=t.count(b)] or "balanced")
+# function defs
+fdef=re.compile(r'^(\w+)\(([^)]*)\)\s*(\{|=>)',re.M)
+funcs={}
+for f,t in src.items():
+    for m in fdef.finditer(t):
+        nm=m.group(1)
+        if nm.lower() in ("if","while","for","loop","switch","catch","try"): continue
+        if nm.lower() in funcs: print("DUP FUNC",nm)
+        funcs[nm.lower()]=(f,m)
+# globals: top-level assignments
+glob_={}
+for f,t in src.items():
+    depth=0
+    for line in t.split("\n"):
+        if depth==0:
+            for m in re.finditer(r'(?:^|,)\s*(\w+)\s*:=',line):
+                glob_[m.group(1).lower()]=m.group(1)
+        depth+=line.count("{")-line.count("}")
+for g in glob_:
+    if g in funcs: print("NAME CLASH var/func",g)
+# per function checks
+bad=0
+for f,t in src.items():
+    for m in fdef.finditer(t):
+        nm=m.group(1)
+        if nm.lower() in ("if","while","for","loop","switch","catch","try"): continue
+        params=set(re.findall(r'\w+',re.sub(r'\*|:=\s*[^,)]*','',m.group(2))))
+        if m.group(3)=="=>":
+            continue
+        # body by brace matching
+        i=m.end()-1;d=0;j=i
+        while j<len(t):
+            if t[j]=='{': d+=1
+            elif t[j]=='}':
+                d-=1
+                if d==0: break
+            j+=1
+        body=t[i:j+1]
+        decl=set()
+        for gm in re.finditer(r'^\s*global\b(.*)$',body,re.M):
+            for v in re.findall(r'\w+',re.sub(r':=.*','',gm.group(1))): decl.add(v.lower())
+            # also handle 'global a, b' with := inside only first
+        # locals declared
+        for lm in re.finditer(r'^\s*(?:local|static)\b(.*)$',body,re.M):
+            for v in re.findall(r'\w+',lm.group(1)): decl.add(v.lower())
+        for am in re.finditer(r'(?<![\w.%])(\w+)\s*(:=|\.=|\+=|-=|\*=)',body):
+            v=am.group(1)
+            if v.lower() in glob_ and v.lower() not in decl and v not in params:
+                # is it assigned also at top as a different local? flag
+                print(f"  ASSUME-LOCAL? {nm}: assigns '{v}' without global decl")
+                bad+=1
+        # for-loop vars / catch vars are locals: ignore
+print("assume-local flags:",bad)
+# calls
+builtins=set("""if while for loop switch catch try return msgbox tooltip settimer sleep format strlen substr instr strreplace trim ltrim rtrim strupper strlower regexmatch regexreplace isnumber isinteger integer number round floor ceil min max mod abs inifile iniread iniwrite fileexist filegetsize fileopen fileappend fileselect splitpath dircreate envget sysget monitorgetworkarea winexist winactive winclose winmove winrestore winredraw winwait winwaitclose winsetstyle winsetalwaysontop winsettranscolor wingetpos wingetclientpos wingetexstyle mousegetpos postmessage onmessage onexit hotkey hotif gui menu array map object buffer numget numput dllcall soundbeep soundplay run exitapp datediff chr ord isobject isset range strsplit comobject winsetstyle sort ontop controlfocus
+""".split())
+undef=set()
+for f,t in src.items():
+    for m in re.finditer(r'(?<![\w.%])(\w+)\(',t):
+        nm=m.group(1).lower()
+        if nm in funcs or nm in builtins or nm.startswith("a_"): continue
+        # preceded by 'class'? ignore
+        undef.add(m.group(1))
+print("unknown call names:",sorted(undef))
+# used-but-never-assigned globals (read): names in UPPER or lower used that aren't defined anywhere
+words=set(re.findall(r'(?<![\w.%"])([A-Za-z_]\w*)\b(?!\s*\()',allt))

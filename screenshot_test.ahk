@@ -18,22 +18,22 @@ Snap(name, target) {
     FileAppend(name " " w "x" h "`n", LOG)
 }
 
-Log(msg) => FileAppend(FormatTime(, "HH:mm:ss") " " msg "`\n", LOG)
+WriteLog(msg) => FileAppend(FormatTime(, "HH:mm:ss") " " msg "`\n", LOG)
 
 ; Always leave: a blocked step must not hang the runner
 SetTimer(HardStop, -100000)
 HardStop() {
-    Log("hard stop after 100 s")
+    WriteLog("hard stop after 100 s")
     ExitApp()
 }
 
 Steps() {
     global eggNoteText, eggNoteUntil, eggGoal, eggHatched
-    Log("start; screen " A_ScreenWidth "x" A_ScreenHeight)
+    WriteLog("start; screen " A_ScreenWidth "x" A_ScreenHeight)
     RunWait(Format('powershell -NoProfile -ExecutionPolicy Bypass -File "{1}\tools\snap.ps1" 0 0 {2} {3} "{4}\0-desktop.png"', A_ScriptDir, A_ScreenWidth, A_ScreenHeight, OUT_DIR))
     try {
         Sleep 1500
-        Log("windows: " WinGetList().Length)
+        WriteLog("windows: " WinGetList().Length)
         ShowLauncher()
         Sleep 900
         Snap("1-launcher", launcher)
@@ -65,9 +65,9 @@ Steps() {
         Sleep 900
         Snap("7-grid-settings", "Grid Overlay")
     } catch as e {
-        Log("ERROR: " e.Message " (line " e.Line ")")
+        WriteLog("ERROR: " e.Message " (line " e.Line ")")
     }
-    Log("done")
+    WriteLog("done")
     ExitApp()
 }
 

@@ -3,9 +3,10 @@ name: Screenshot test
 on:
   push:
     branches: [screenshot-test]
+    paths-ignore: ["tools/screenshots/**"]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   shots:
     runs-on: windows-latest
@@ -13,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
         with:
-          persist-credentials: false
+          persist-credentials: true
       - name: Get AutoHotkey v2 (pinned, checksum verified)
         shell: pwsh
         run: |
@@ -32,6 +33,21 @@ jobs:
           if (-not $p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force; Add-Content screenshots\log.txt "killed after 120 s" }
           Get-ChildItem screenshots | Select-Object Name, Length
           Get-Content screenshots\log.txt, screenshots\stdout.txt, screenshots\stderr.txt -ErrorAction SilentlyContinue
+      - name: Commit the pictures to this branch (test only)
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p tools/screenshots
+          cp screenshots/*.png tools/screenshots/ 2>/dev/null || true
+          if ls tools/screenshots/*.png >/dev/null 2>&1; then
+            git config user.name Yugi
+            git config user.email AIPHA02@users.noreply.github.com
+            git add tools/screenshots
+            git commit -m "Screenshots from the test run"
+            git push origin HEAD:screenshot-test
+          else
+            echo "no pictures were made"
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         if: always()
         with:

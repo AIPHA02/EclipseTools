@@ -73,13 +73,12 @@ MediaChangeVolume(delta) {
     MediaVolumeTip(exe, pct, delta > 0 ? false : st.muted)
 }
 
-; A short tooltip shows the new volume (from the timer strip or a hotkey).
+; A short tooltip shows the new volume, e.g. "Spotify 45 %" (from the timer strip or a hotkey).
 MediaVolumeTip(exe, pct, muted) {
     SetTimer(ShowButtonTip, 0)                    ; the button's hover tip would sit right next to it
     ToolTip(, , , 2)
-    ShowTip(MediaAppName(exe) ": " (muted ? "muted" : pct "%"), 1000)
+    ShowTip(MediaAppName(exe) " " (muted ? "muted" : pct " %"), 1000)
 }
-
 
 ; ============================================================================
 ;  App volume (Windows Core Audio: one audio session per app, like the volume mixer)
@@ -181,14 +180,16 @@ MediaApplyApp(sessions, exe, newPct := "", mute := "") {
 
 MediaAppName(exe) => MEDIA_NAMES.Has(exe) ? MEDIA_NAMES[exe] : StrTitle(RegExReplace(exe, "i)\.exe$"))
 
-; A small row of buttons for the timer windows: previous, play/pause, next, volume down, volume up.
-; Two groups with a gap between them: the track buttons as icons, the volume buttons as "Vol -" / "Vol +".
+; A small row of buttons for the timer windows, x 20..340 like everything on the cards:
+; the track buttons as icons (play / pause a little wider, as the main one), a wider gap,
+; then the volume buttons as "Vol −" / "Vol +". 6 px between buttons, 16 px between the groups.
+; Play / pause stays a grey pill: the timer's own blue button sits right above the strip.
 AddMediaStrip(g, y) {
-    MediaButton(g, 20, y, 64, Chr(0xE892), MediaPrev, "Previous track")
-    MediaButton(g, 88, y, 64, Chr(0xE768) " " Chr(0xE769), MediaPlayPause, "Play / pause")
-    MediaButton(g, 156, y, 64, Chr(0xE893), MediaNext, "Next track")
-    MediaButton(g, 236, y, 50, "Vol " Chr(0x2212), MediaVolDown, "Volume down (only the app that is playing)", "s9 w600", UI_FONT)
-    MediaButton(g, 290, y, 50, "Vol +", MediaVolUp, "Volume up (only the app that is playing)", "s9 w600", UI_FONT)
+    MediaButton(g, 20, y, 56, Chr(0xE892), MediaPrev, "Previous track")
+    MediaButton(g, 82, y, 74, Chr(0xE768) " " Chr(0xE769), MediaPlayPause, "Play / pause")
+    MediaButton(g, 162, y, 56, Chr(0xE893), MediaNext, "Next track")
+    MediaButton(g, 234, y, 50, "Vol " Chr(0x2212), MediaVolDown, "Volume down (the playing app)", "s9 w600", UI_FONT)
+    MediaButton(g, 290, y, 50, "Vol +", MediaVolUp, "Volume up (the playing app)", "s9 w600", UI_FONT)
 }
 
 ; One button of the strip: the same flat pill as every button (an icon by default), with a hover tip.

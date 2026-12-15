@@ -130,12 +130,21 @@ PlaySubwayInWindow() {
 
     subwayGui := g
     subwayPlayer := player
+    SubwayRoundCorners(g.Hwnd)
     g.Show(Format("x{} y{} w{} h{} NoActivate", r.x, r.y, r.w, r.h))
     TrackWindow(g, "subway")
     BuildSubwayMenu()
     SubwayMouseKeys(true)
     SetTimer(CheckSubwayPlaying.Bind(g, 1), -3000)   ; no picture (missing codec)? use the browser
     return true
+}
+
+; Windows 11: round corners and a quiet hairline border, like the other windows. A window without
+; a caption isn't rounded by itself, so it is asked for. Windows 10 ignores both (no error).
+; Only the look changes: dragging, the menu and the click targets stay the same.
+SubwayRoundCorners(hwnd) {
+    try DllCall("dwmapi\DwmSetWindowAttribute", "Ptr", hwnd, "Int", 33, "Int*", 2, "Int", 4)   ; DWMWCP_ROUND
+    try DllCall("dwmapi\DwmSetWindowAttribute", "Ptr", hwnd, "Int", 34, "UInt*", ColorRef(UI_LINE), "Int", 4)   ; border colour
 }
 
 ; Size and place of the video: where you left it, else the bottom-right corner of the main monitor.
@@ -172,6 +181,7 @@ BuildSubwayMenu() {
     subwayMenu := Menu()
     subwayMenu.Add("Pin on top", ToggleSubwayTop)
     subwayMenu.Check("Pin on top")
+    subwayMenu.Add()                              ; separator
     subwayMenu.Add("Close", StopSubway)
 }
 
@@ -328,4 +338,5 @@ PlaceSubwayBrowser() {
         WinMove(r.x, r.y, r.w, r.h, id)
         WinSetAlwaysOnTop(true, id)
     }
+    SubwayRoundCorners(subwayBrowser)                 ; the browser may round it already; harmless if not allowed
 }

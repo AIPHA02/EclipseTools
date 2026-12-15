@@ -106,7 +106,7 @@ print("unknown call names:",sorted(undef))
 AHK_KNOWN = set("""BackgroundB64 HatchWavB64 HeadsUpWavB64 HoneyWavB64 SubwayVideoB64 TickWavB64
 ComCall ComObjQuery ComValue CoordMode DetectHiddenWindows DirExist Error FileDelete FileMove FileRead
 GetKeyState IniDelete InputBox KeyWait MonitorGet MonitorGetCount MonitorGetPrimary ProcessGetName Random Send
-SendMessage StrGet StrTitle TraySetIcon WinGetClass WinGetList WinGetMinMax WinGetTitle WinMinimize
+SendMessage StrGet StrTitle TraySetIcon ControlGetFocus WinGetClass WinGetList WinGetMinMax WinGetTitle WinMinimize
 Critical WinSetTransparent WinGetProcessName ProcessExist A_Clipboard ClipWait IsAlpha IsDigit IsXDigit
 StrCompare VerCompare FormatTime DateAdd FileGetTime SetWorkingDir String WinActivate""".split())
 unknown_bad = sorted(n for n in undef if n not in AHK_KNOWN)

@@ -386,10 +386,8 @@ OpenEggGUI(*) {
     SetButtonTip(eggBtnReset, "Start a new cycle when your eggs start")
     SetButtonEnabled(eggBtnStop, false)
     y := 158 + 36
-    if MEDIA_ENABLED {
-        AddMediaStrip(g, y + 10)              ; music controls, also in the compact view
-        y += 10 + 28
-    }
+    AddMediaStrip(g, y + 10)                  ; music controls, also in the compact view
+    y += 10 + 28
     card.h := y + 12 - card.y
     eggCompactH := y + 12 + 10
 

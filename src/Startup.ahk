@@ -2,8 +2,8 @@
 ;  Program start. Must come last: every global above is initialised by now.
 ; ============================================================================
 CoordMode("Mouse", "Screen")          ; default for every thread (hotkeys, timers)
-; Only one copy runs: #SingleInstance covers the same exe, this mutex covers the other version
-; (PokemmoTools.exe and PokemmoTools-NoMedia.exe share Settings.ini, hotkeys and sounds).
+; Only one copy runs: #SingleInstance covers the same file, this mutex also covers a second copy of the
+; exe in another folder (or the exe next to the script): they would share Settings.ini and hotkeys.
 Loop 30 {                             ; a copy that #SingleInstance Force just closed may need up to 3 s
     otherCopy := false
     oneCopyMutex := DllCall("CreateMutex", "Ptr", 0, "Int", 0, "Str", "PokeMMOTools_OneCopy", "Ptr")   ; held until exit
@@ -26,8 +26,7 @@ LoadEggSettings()
 StartClockService()
 InitHoney()
 InitSubway()
-if MEDIA_ENABLED
-    LoadMediaSettings()               ; media hotkeys work from the start
+LoadMediaSettings()                   ; media hotkeys work from the start
 OnMessage(0x232, OnExitSizeMove)      ; WM_EXITSIZEMOVE: remember where windows were dragged to
 OnExit(CleanUpOnExit)                 ; the tray's Exit, the launcher's X and ExitApp all end up here
 

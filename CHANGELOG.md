@@ -3,6 +3,8 @@
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+
+## [1.3.0] - 2026-12-15
 ### Fixed
 - The volume slider now really sets the volume of every alert, also on Windows editions where the old method didn't work (it played at full volume). It updates while you drag it.
 - The egg tick sound plays: it is no longer skipped where the old volume method didn't work, and it's louder (60 % of the volume instead of 25 %, never rounded to silence).
@@ -21,6 +23,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 - For contributors: the repo enables the pstack agent workflow skills for Claude Code (`.claude/settings.json`), mapped onto the roles in `AGENTS.md`.
 
 ### Changed
+- One exe again: `PokemmoTools-NoMedia.exe` is gone; `PokemmoTools.exe` has everything.
 - The separate Media Controls window and its launcher row are gone: the music buttons live in the Egg Timer and the Honey Tree Timer, and media hotkeys are set in `Settings.ini` (`[Media]`). The launcher is back to four rows.
 
 ## [1.2.0] - 2026-12-15
@@ -78,7 +81,8 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 - Several timing edge cases in the egg timer after sleep or clock corrections.
 - Hand-edited or invalid settings can no longer break the grid.
 
-[Unreleased]: https://github.com/AIPHA02/ScraggyTools/compare/1.2.0...HEAD
+[Unreleased]: https://github.com/AIPHA02/ScraggyTools/compare/1.3.0...HEAD
+[1.3.0]: https://github.com/AIPHA02/ScraggyTools/compare/1.2.0...1.3.0
 [1.2.0]: https://github.com/AIPHA02/ScraggyTools/compare/1.1.0...1.2.0
 [1.1.0]: https://github.com/AIPHA02/ScraggyTools/compare/1.0.1...1.1.0
 [1.0.1]: https://github.com/AIPHA02/ScraggyTools/compare/1.0.0...1.0.1

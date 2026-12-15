@@ -23,7 +23,7 @@ Since 2023 certificate authorities no longer hand out a `.pfx` file you can copy
 Only works if you have a certificate whose key can still be exported (older certificates, or a test certificate). The workflow signs with it automatically:
 1. Convert it to text: `certutil -encode mycert.pfx mycert.txt` and copy the base64 text without the `-----BEGIN/END-----` lines.
 2. In the repository open **Settings → Secrets and variables → Actions** and add `SIGN_PFX_BASE64` (the text from step 1) and `SIGN_PFX_PASSWORD`.
-3. Push or publish a release. The build signs both exes with SHA-256 and a timestamp and fails if a signature does not verify.
+3. Push or publish a release. The build signs the exe with SHA-256 and a timestamp and fails if the signature does not verify.
 
 ## SmartScreen and antivirus
 Even a signed exe can show a SmartScreen warning until it has built up reputation, which takes downloads and time. Compiled AutoHotkey programs are also flagged by some antivirus products by mistake. If that happens, send the file to the vendor as a false positive; for Microsoft Defender use <https://www.microsoft.com/wdsi/filesubmission>.

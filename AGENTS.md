@@ -5,10 +5,8 @@ Read this before changing anything. It applies to every agent: AI assistants and
 ## The project in one paragraph
 
 A Windows program (AutoHotkey v2, compiled with Ahk2Exe) with a launcher and four tools:
-Grid Overlay, Egg Timer, Honey Tree Timer, Subway Surfers, plus media buttons inside the two timers. It is built as two exes from the
-same code: `PokemmoTools.ahk` (`MEDIA_ENABLED := true`) and `PokemmoTools-NoMedia.ahk` (`false`: no music
-buttons in the timers and no media hotkeys). Both use the same four-row launcher picture. Every
-change must work in both. Owner: Yugi
+Grid Overlay, Egg Timer, Honey Tree Timer, Subway Surfers, plus media buttons inside the two timers.
+One exe, built from `PokemmoTools.ahk`. Owner: Yugi
 (GitHub `AIPHA02`). The plan lives in `ROADMAP.md`; the history in `CHANGELOG.md`.
 
 ## Hard rules

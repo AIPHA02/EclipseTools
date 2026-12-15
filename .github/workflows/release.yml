@@ -1,17 +1,16 @@
-# Builds both versions on GitHub's servers, so nobody has to install AutoHotkey or compile them:
-# PokemmoTools.exe (with the music buttons in the timers) and PokemmoTools-NoMedia.exe (without).
+# Builds PokemmoTools.exe on GitHub's servers, so nobody has to install AutoHotkey or compile it.
 #
 #   Release:    create a release with a new tag on GitHub (v1.2.3 or 1.2.3), or push such a tag.
-#               Both exes, their SHA-256 checksums and a build attestation are attached.
-#   Test build: every push to main publishes both exes to the "Test build" pre-release
+#               The exe, their SHA-256 checksums and a build attestation are attached.
+#   Test build: every push to main publishes the exe to the "Test build" pre-release
 #               (releases/tag/nightly). It is replaced on each push and never counts as the latest release.
 #   Manual run: Actions tab -> "Build exe" -> Run workflow. The exes are attached to the run (Artifacts).
 #   Checks:     before compiling, tools/check_static.py, tools/check_embedded.py (the base64 in src/embedded
-#               matches assets/) and AutoHotkey's own syntax check run on both.
+#               matches assets/) and AutoHotkey's own syntax check run on it.
 #
 # Supply chain: AutoHotkey and Ahk2Exe are pinned to exact versions and verified against a SHA-256,
 # every third-party action is pinned to a commit. Only the publish job can write to releases.
-# Signing: see SIGNING.md. If the secrets described there exist, both exes are signed automatically.
+# Signing: see SIGNING.md. If the secrets described there exist, the exe are signed automatically.
 name: Build exe
 
 on:
@@ -65,7 +64,7 @@ jobs:
           }
           if ($display -match '^\d+\.\d+\.\d+$') { $numeric = "$display.0" } else { $numeric = "0.0.0.$env:RUN_NUMBER" }
           Write-Host "Version: $display ($numeric)"
-          # the placeholders live in src/Version.ahk and in both edition files
+          # the placeholders live in src/Version.ahk and PokemmoTools.ahk
           function Set-Placeholder($file, $pattern, $value) {
             $text = Get-Content $file -Raw
             if ($text -notmatch $pattern) { throw "Placeholder $pattern not found in $file" }
@@ -73,7 +72,7 @@ jobs:
             [IO.File]::WriteAllText((Resolve-Path $file), $text, (New-Object Text.UTF8Encoding($true)))
           }
           Set-Placeholder "src\Version.ahk"     '(?m)^(APP_VERSION\s*:=\s*")[^"]*'                       $display
-          foreach ($edition in "PokemmoTools.ahk", "PokemmoTools-NoMedia.ahk") {
+          foreach ($edition in @("PokemmoTools.ahk")) {
             Set-Placeholder $edition '(?m)^(;@Ahk2Exe-SetVersion\s+)\S+'           $numeric
             Set-Placeholder $edition '(?m)^(;@Ahk2Exe-SetProductVersion\s+)\S+'    $display
           }
@@ -102,7 +101,7 @@ jobs:
           python tools/check_embedded.py
           if ($LASTEXITCODE -ne 0) { throw "src/embedded doesn't match assets/ (run python tools/embed_assets.py)" }
           $ahk = (Get-ChildItem build-tools -Recurse -Filter AutoHotkey64.exe | Select-Object -First 1).FullName
-          foreach ($edition in "PokemmoTools.ahk", "PokemmoTools-NoMedia.ahk") {
+          foreach ($edition in @("PokemmoTools.ahk")) {
             # /Validate loads the script with all its includes and exits without running it;
             # /ErrorStdOut sends any error to stderr instead of a dialog (nobody could click it here)
             $p = Start-Process -FilePath $ahk -ArgumentList '/ErrorStdOut', '/Validate', $edition `
@@ -128,7 +127,7 @@ jobs:
           if (-not $base) { throw "AutoHotkey64.exe was not found in the download" }
           Write-Host "Compiler: $compiler"
           Write-Host "Base file: $base"
-          foreach ($name in "PokemmoTools", "PokemmoTools-NoMedia") {
+          foreach ($name in @("PokemmoTools")) {
             $ahkArgs = @(
               "/in",   "`"$PWD\$name.ahk`"",
               "/out",  "`"$PWD\dist\$name.exe`"",
@@ -160,7 +159,7 @@ jobs:
           $pfx = Join-Path $env:RUNNER_TEMP "signing.pfx"
           [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SIGN_PFX_BASE64))
           try {
-            foreach ($exe in "dist\PokemmoTools.exe", "dist\PokemmoTools-NoMedia.exe") {
+            foreach ($exe in @("dist\PokemmoTools.exe")) {
               & $signtool.FullName sign /fd SHA256 /f $pfx /p $env:SIGN_PFX_PASSWORD /tr http://timestamp.digicert.com /td SHA256 /d "PokeMMO Tools" $exe
               if ($LASTEXITCODE -ne 0) { throw "signtool failed for $exe ($LASTEXITCODE)" }
               & $signtool.FullName verify /pa $exe
@@ -173,7 +172,7 @@ jobs:
       - name: Checksum
         shell: pwsh
         run: |
-          $lines = foreach ($name in "PokemmoTools.exe", "PokemmoTools-NoMedia.exe") {
+          $lines = foreach ($name in @("PokemmoTools.exe")) {
             "$((Get-FileHash "dist\$name" -Algorithm SHA256).Hash.ToLower())  $name"
           }
           $lines | Out-File -Encoding ascii dist\SHA256SUMS.txt
@@ -184,14 +183,12 @@ jobs:
         with:
           subject-path: |
             dist/PokemmoTools.exe
-            dist/PokemmoTools-NoMedia.exe
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         with:
           name: PokemmoTools
           path: |
             dist/PokemmoTools.exe
-            dist/PokemmoTools-NoMedia.exe
             dist/SHA256SUMS.txt
           retention-days: 30
 
@@ -214,7 +211,6 @@ jobs:
         with:
           files: |
             dist/PokemmoTools.exe
-            dist/PokemmoTools-NoMedia.exe
             dist/SHA256SUMS.txt
           generate_release_notes: true
 
@@ -227,5 +223,5 @@ jobs:
         run: |
           notes="Automatic test build of the latest code on main (commit $SHA). It is replaced on every push. For a stable download use the newest numbered release."
           gh release delete nightly --cleanup-tag --yes --repo "$REPO" || true
-          gh release create nightly dist/PokemmoTools.exe dist/PokemmoTools-NoMedia.exe dist/SHA256SUMS.txt --prerelease --target "$SHA" \
+          gh release create nightly dist/PokemmoTools.exe dist/SHA256SUMS.txt --prerelease --target "$SHA" \
             --title "Test build (latest main)" --notes "$notes" --repo "$REPO"

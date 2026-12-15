@@ -7,7 +7,7 @@
 - **Hotkeys:** the grid toggle key works once the grid has been launched, the egg timer keys once the Egg Timer has been opened, and media hotkeys (only in `PokemmoTools.exe`, if you set any) from the start. They stay active until you exit. They are not passed on to the game unless you start the key with `~`. While you pick grid corners, `Space` and `Esc` don't reach the game either.
 
 ## Checking a download
-Every release has a `SHA256SUMS.txt` and a GitHub build attestation that proves each exe (`PokemmoTools.exe` and `PokemmoTools-NoMedia.exe`) was built by this repository's workflow from a given commit:
+Every release has a `SHA256SUMS.txt` and a GitHub build attestation that proves `PokemmoTools.exe` was built by this repository's workflow from a given commit:
 
 ```
 gh attestation verify PokemmoTools.exe --repo AIPHA02/ScraggyTools

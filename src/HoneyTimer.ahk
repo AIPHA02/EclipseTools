@@ -147,10 +147,8 @@ OpenHoneyGUI(*) {
     honeyBtnStart := AddButton(g, 20, 144, 208, 36, "Start", HoneyStart, "s10 w600", "primary")
     honeyBtnClear := AddButton(g, 236, 144, 104, 36, "Clear", HoneyClear, "s10 w600")
     y := 144 + 36
-    if MEDIA_ENABLED {
-        AddMediaStrip(g, y + 10)          ; music controls
-        y += 10 + 28
-    }
+    AddMediaStrip(g, y + 10)              ; music controls
+    y += 10 + 28
     card.h := y + 12 - card.y
     honeyCompactH := y + 12 + 10          ; compact: just the countdown card
 

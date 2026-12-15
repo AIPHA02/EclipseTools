@@ -11,7 +11,7 @@ Your `Settings.ini` is ignored by git.
 ## Project layout
 | Path | What it is |
 |---|---|
-| `PokemmoTools.ahk`, `PokemmoTools-NoMedia.ahk` | Entry points for the two exes (`MEDIA_ENABLED` true / false). They only `#Include` the files in `src/` and hold the exe metadata. |
+| `PokemmoTools.ahk` | Entry point. It only `#Include`s the files in `src/` and hold the exe metadata. |
 | `src/Common.ahk` | Shared look (palette, fonts), window helpers, hotkeys, sounds, settings helpers. |
 | `src/Clock.ahk` | Atomic clock (NTP over UDP, HTTPS fallback). |
 | `src/GridOverlay.ahk`, `EggTimer.ahk`, `HoneyTimer.ahk`, `Subway.ahk` | One file per tool. |
@@ -40,7 +40,6 @@ There are no automated tests yet (the timing maths is the best candidate if you 
 - Honey timer: start, restart, clear.
 - Compact view in both timers: the window shrinks to the countdown (plus the music buttons in `PokemmoTools.exe`) and grows back.
 - Media buttons in the Egg Timer and Honey Tree Timer: play/pause, skip, app volume.
-- Both `PokemmoTools.ahk` and `PokemmoTools-NoMedia.ahk` start; the NoMedia exe has no media buttons in the timers.
 - Close and reopen: windows come back where you left them.
 
 ## Pull requests

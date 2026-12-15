@@ -12,8 +12,6 @@
 #Requires AutoHotkey v2.0
 #SingleInstance Force
 
-MEDIA_ENABLED := true               ; this edition has the music buttons and media hotkeys (PokemmoTools-NoMedia.ahk: false)
-
 #Include src\Version.ahk            ; first: the build rewrites the version in it
 #Include src\Common.ahk
 #Include src\Clock.ahk

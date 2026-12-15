@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Flatten each edition (PokemmoTools.ahk, PokemmoTools-NoMedia.ahk) and its #Include files into one script in dist/.
+"""Flatten PokemmoTools.ahk and its #Include files into one script: dist/PokemmoTools.ahk.
 
 Ahk2Exe follows #Include by itself, so compiling the root PokemmoTools.ahk works as is.
 This single file is for people who just want one file to run or compile.
@@ -35,7 +35,7 @@ def bundle(name: str) -> None:
 
 
 def main() -> None:
-    for name in ("PokemmoTools.ahk", "PokemmoTools-NoMedia.ahk"):
+    for name in ("PokemmoTools.ahk",):
         bundle(name)
 
 

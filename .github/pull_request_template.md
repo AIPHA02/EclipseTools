@@ -4,7 +4,6 @@
 
 **Checklist**
 - [ ] Runs from source with AutoHotkey v2
-- [ ] Works in both versions (`PokemmoTools.ahk` and `PokemmoTools-NoMedia.ahk`)
 - [ ] `python tools/check_static.py` says OK
 - [ ] Nothing clips at 100%, 125% and 150% scaling (for UI changes)
 - [ ] I ran `python tools/embed_assets.py` if I touched `assets/`, and `python tools/check_embedded.py` says OK

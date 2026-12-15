@@ -20,7 +20,6 @@ COL_BAD   := "FF453A"
 UI_FONT   := "Segoe UI"
 CARD_X := 8, CARD_W := 344            ; cards in a 360 px wide window; content stays at x 20..340
 CARD_RADIUS := 12
-UI_LABEL := UI_TEXT, UI_FIELD := UI_FILL     ; old names, used by GridOverlay/EggTimer until they switch
 
 ; "always on top" (PiP) state per window
 pip := Map("launcher", false, "grid", false, "egg", false, "honey", false)
@@ -444,7 +443,6 @@ SetButtonEnabled(btn, on) {
 
 ; ---- hover tooltips: what a button does, shown after the mouse rests on it for a moment
 buttonTips := Map()                   ; button handle -> text
-mediaTips := buttonTips               ; temporary alias, removed once EggTimer uses SetButtonTip
 hoverHwnd := 0
 OnMessage(0x200, ButtonTipMouseMove)  ; WM_MOUSEMOVE
 

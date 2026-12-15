@@ -547,7 +547,7 @@ BuildSetupBar(s) {
     b.SetFont("s9 bold", UI_FONT)
     b.Add("Text", Format("x{} y{} w{} h{} +0x200 c{}", GridDpi(16), GridDpi(8), GridDpi(440), GridDpi(22), ACCENT), GRID_SETUP_HINT)
     b.SetFont("s8 norm", UI_FONT)
-    b.Add("Text", Format("x{} y{} w{} h{} +0x200 c{}", GridDpi(16), GridDpi(30), GridDpi(440), GridDpi(20), UI_LABEL)
+    b.Add("Text", Format("x{} y{} w{} h{} +0x200 c{}", GridDpi(16), GridDpi(30), GridDpi(440), GridDpi(20), UI_TEXT)
         , "Drag a box to move it, or its edges and corners to resize it.")
     s.info := b.Add("Text", Format("x{} y{} w{} h{} +0x200 c{}", GridDpi(16), GridDpi(50), GridDpi(440), GridDpi(20), UI_MUTED), "")
     ; Done stays a real button: only a real button can be the Default one that Enter presses
@@ -803,7 +803,9 @@ CloseGridGUI(*) {
         g.Destroy()
     }
     if IsObject(gridOverlay)
-        ShowTip("The grid stays on. [" gridToggleKey "] shows / hides it.", 3500)
+        ShowTip(slotKeys.Has("grid") && slotKeys["grid"] != ""
+            ? "The grid stays on. [" slotKeys["grid"] "] shows / hides it."
+            : "The grid stays on. No toggle key: set one in Grid Overlay.", 3500)
 }
 
 ProfileNames() {
@@ -883,9 +885,16 @@ DuplicateGridProfile(*) {
     AddGridProfile(p, p["Name"])                  ; the name is taken by the original: "name (2)"
 }
 
+; Rebuilds a grid that is on screen (hidden or not) after its numbers were saved.
+RefreshGridOverlay() {
+    if IsObject(gridOverlay)
+        StartGridOverlay(gridVisible)             ; a grid hidden with the toggle key stays hidden
+}
+
 RenameGridProfile(*) {
     if !ApplyGridEditor()                         ; keep what is typed before the editor reloads (it also sets +OwnDialogs)
         return
+    RefreshGridOverlay()                          ; the typed numbers were saved: the grid on screen follows them
     p := gridProfiles[gridActive]
     ib := InputBox("New name for this profile:", GRID_TITLE, "w340 h130", p["Name"])
     if (ib.Result != "OK")
@@ -917,8 +926,7 @@ DeleteGridProfile(*) {
 CopyGridCode(*) {
     if !ApplyGridEditor()                         ; share what the fields show, not older saved numbers
         return
-    if IsObject(gridOverlay)                      ; those numbers are saved now: the grid shows them too
-        StartGridOverlay(gridVisible)
+    RefreshGridOverlay()                          ; those numbers are saved now: the grid shows them too
     try {
         A_Clipboard := GridShareCode(gridProfiles[gridActive])
     } catch {
@@ -931,6 +939,7 @@ CopyGridCode(*) {
 PasteGridCode(*) {
     if !ApplyGridEditor()                         ; keep what is typed before the editor reloads (it also sets +OwnDialogs)
         return
+    RefreshGridOverlay()
     try clip := A_Clipboard
     catch {
         ShowTip("Couldn't read the clipboard. Another program may be holding it: try again.", 3500)

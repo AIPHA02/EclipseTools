@@ -41,6 +41,32 @@ change must work in both. Owner: Yugi
 
 Small items can be done by one agent playing Planner and Builder; the Reviewer is always separate.
 
+## pstack (agent workflow skills)
+
+This repo uses [pstack](https://github.com/michael-denyer/pstack-claude), the Claude Code port of Lauren Tan's
+pstack: a set of workflow skills that make agents plan, build, review and verify in a fixed order.
+`.claude/settings.json` registers its marketplace and enables it for this project. Claude Code offers it
+once the folder is trusted; if it only says the plugin "isn't installed", run:
+
+    claude plugin install pstack@pstack-claude --scope project
+
+Start any task with `poteto-mode` ("Use poteto-mode to ..."): it picks the playbook. The roles above map
+onto its skills like this:
+
+| Role / step | pstack skill |
+| --- | --- |
+| Planner | `poteto-mode` (it routes planning work to `architect` when a change crosses functions) |
+| Builder, several items at once | `swarm` (parallel builders) or `arena` (competing attempts, best one wins) |
+| Reviewer | `interrogate` (a fresh, sceptical review of the diff) |
+| Investigating a bug | `how` / `why` |
+| Cleanup after a feature | `unslop` |
+| Decision trail for Yugi | `show-me-your-work` |
+
+This file wins over pstack wherever they differ: the hard rules, the two editions, the checks below and
+"Yugi releases" stay as they are. pstack's tests and measurements step maps to `tools/check_static.py`
+plus the CI build, because AutoHotkey can't run on the agents' Linux machines. Yugi's testing of the
+nightly is the runtime check.
+
 ## Workflow for one roadmap item
 
 1. **Plan:** Planner writes the plan in the pull request description or an issue.

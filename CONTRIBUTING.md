@@ -43,3 +43,7 @@ There are no automated tests yet (the timing maths is the best candidate if you 
 
 ## Pull requests
 Small, focused pull requests are easiest to review. Describe what changed and how you tried it. Screenshots help for anything visual. The build runs on every push and attaches the exe to the run, so reviewers can try your change without installing AutoHotkey.
+
+## Working with AI agents
+
+The repo is set up for Claude Code with the pstack workflow skills (`.claude/settings.json`). Agents follow `AGENTS.md`; see its "pstack" section for how the two fit together.

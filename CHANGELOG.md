@@ -3,6 +3,9 @@
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Added
+- For contributors: the repo enables the pstack agent workflow skills for Claude Code (`.claude/settings.json`), mapped onto the roles in `AGENTS.md`.
+
 ### Changed
 - The separate Media Controls window and its launcher row are gone: the music buttons live in the Egg Timer and the Honey Tree Timer, and media hotkeys are set in `Settings.ini` (`[Media]`). The launcher is back to four rows.
 

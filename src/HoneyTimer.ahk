@@ -2,7 +2,7 @@
 ;  Honey Tree Timer
 ;  A honey tree respawns its Pokemon exactly 1 hour after you use honey. Press
 ;  Start when you put honey on the first tree of your route; a sound plays
-;  when the hour is over (twice, and the taskbar button flashes). Optionally it warns
+;  when the hour is over (once, and the taskbar button flashes). Optionally it warns
 ;  a few minutes earlier. Uses the atomic clock. The end time is saved, so closing
 ;  the program does not lose a running timer; the window's X only minimizes it.
 ; ============================================================================
@@ -87,7 +87,7 @@ HoneyTick() {
     if (honeyEnd > 0 && !honeyAlerted && honeyEnd <= nowA) {
         honeyAlerted := true
         honeyWarned := true
-        PlayAlertTwice("honey")
+        PlayAlertSound("honey")
         FlashTaskbar(honeyGui)
         ShowTip("Honey tree is ready!", 6000)
     } else if (honeyWarnMin > 0 && honeyEnd > nowA && !honeyWarned

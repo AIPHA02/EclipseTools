@@ -133,7 +133,7 @@ EggTick() {
             if (nowA - eggEndMs <= 30000) {      ; recent hatch: sound; long past (sleep, freeze): move on silently
                 eggFlashUntil := nowA + 4000
                 eggHatched += 1
-                PlayAlertTwice("hatch")
+                PlayAlertSound("hatch")
                 try FlashTaskbar(eggGui)
             }
             while (eggEndMs - nowA <= 0)
@@ -158,7 +158,7 @@ EggTick() {
         }
         if (remain <= eggAlertSecs * 1000 && !eggAlerted) {   ; once per cycle (reset re-arms it)
             eggAlerted := true
-            PlayAlertTwice("headsUp")
+            PlayAlertSound("headsUp")
             try FlashTaskbar(eggGui)
         }
     }

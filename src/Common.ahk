@@ -638,7 +638,6 @@ QUIET_TICK_VOLUME := 0.6              ; the per-tick sound plays a little quiete
 
 soundFiles := Map()                   ; kind -> file the user picked ("" = built-in sound)
 builtinReady := Map()                 ; kind -> true once this run has unpacked its built-in sound
-lastAlertLenMs := 0                   ; length of the sound PlayAlertSound started last (0 = unknown)
 masterVolume := 100
 soundRows := Map()                    ; kind -> {name, reset}, the rows currently on screen
 volumeRows := []                      ; volume sliders currently on screen
@@ -658,8 +657,6 @@ SetSoundFile(kind, path) {
 
 ; kind: "headsUp" | "tick" | "hatch" | "honey". The tick plays at QUIET_TICK_VOLUME of the volume.
 PlayAlertSound(kind) {
-    global lastAlertLenMs
-    lastAlertLenMs := 0
     path := soundFiles[kind]
     if (path = "" || !FileExist(path))
         path := BuiltinSoundPath(kind)
@@ -674,20 +671,9 @@ PlayAlertSound(kind) {
         try SoundPlay(path)                       ; the program's volume applies here too
 }
 
-; Plays the sound now and once more right after it has finished (about 700 ms later for a short sound),
-; without blocking. Every call schedules its own repeat, so overlapping calls can't disturb each other.
-PlayAlertTwice(kind) {
-    PlayAlertSound(kind)
-    if (lastAlertLenMs > 3750)                    ; a long custom sound plays once: a repeat would cut it off
-        return
-    gap := Max(700, lastAlertLenMs + 250)         ; a repeat must not cut the first play short
-    SetTimer(() => PlayAlertSound(kind), -gap)
-}
-
 ; Plays the file with MCI. Some devices refuse a file, so try two. The tick tries first the device
 ; that can set a volume for one sound; where that fails, the tick plays at the slider volume.
 PlayFile(path, kind) {
-    global lastAlertLenMs
     alias := "pmt_" kind
     mci := "winmm\mciSendStringW"
     types := (kind = "tick") ? ["type mpegvideo ", ""] : ["", "type mpegvideo "]
@@ -697,14 +683,8 @@ PlayFile(path, kind) {
             continue
         if (kind = "tick")                            ; 0..1000 of the program's volume
             DllCall(mci, "Str", "setaudio " alias " volume to " Round(QUIET_TICK_VOLUME * 1000), "Ptr", 0, "UInt", 0, "Ptr", 0)
-        if !DllCall(mci, "Str", "play " alias, "Ptr", 0, "UInt", 0, "Ptr", 0) {
-            reply := Buffer(64, 0)                    ; remember how long it runs (milliseconds), for PlayAlertTwice
-            if !DllCall(mci, "Str", "status " alias " length", "Ptr", reply, "UInt", 32, "Ptr", 0) {
-                len := StrGet(reply, "UTF-16")
-                lastAlertLenMs := IsInteger(len) ? Integer(len) : 0
-            }
+        if !DllCall(mci, "Str", "play " alias, "Ptr", 0, "UInt", 0, "Ptr", 0)
             return true
-        }
     }
     DllCall(mci, "Str", "close " alias, "Ptr", 0, "UInt", 0, "Ptr", 0)
     return false

@@ -3,6 +3,8 @@
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Changed
+- The heads-up, hatch and honey sounds play once instead of twice.
 
 ## [1.3.0] - 2026-12-15
 ### Fixed

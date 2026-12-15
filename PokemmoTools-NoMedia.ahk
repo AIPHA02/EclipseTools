@@ -1,8 +1,8 @@
-﻿; PokeMMO Tools without Media Controls: grid overlay, egg timer, honey tree timer.
+﻿; PokeMMO Tools without the music buttons: grid overlay, egg timer, honey tree timer, Subway Surfers clip.
 ; Needs AutoHotkey v2 (https://www.autohotkey.com). Run this file, or compile it with Ahk2Exe.
 ;@Ahk2Exe-SetMainIcon assets\icon.ico
 ;@Ahk2Exe-SetName PokeMMO Tools
-;@Ahk2Exe-SetDescription PokeMMO Tools: grid overlay and timers (no media controls)
+;@Ahk2Exe-SetDescription PokeMMO Tools: grid overlay, egg timer, honey tree timer, Subway Surfers clip (no music buttons)
 ;@Ahk2Exe-SetCopyright (c) 2026 Yugi. Code: MIT. Pictures and video: see ASSETS.md
 ;@Ahk2Exe-SetCompanyName Yugi (open source)
 ;@Ahk2Exe-SetOrigFilename PokemmoTools-NoMedia.exe
@@ -11,7 +11,7 @@
 #Requires AutoHotkey v2.0
 #SingleInstance Force
 
-MEDIA_ENABLED := false              ; this edition has no Media Controls (PokemmoTools.ahk: true)
+MEDIA_ENABLED := false              ; no music buttons, no media hotkeys (PokemmoTools.ahk: true)
 
 #Include src\Version.ahk            ; first: the build rewrites the version in it
 #Include src\Common.ahk

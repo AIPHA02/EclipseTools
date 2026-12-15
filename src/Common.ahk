@@ -11,9 +11,7 @@ UI_GROUND := "000000"                 ; behind the cards, and the title bar
 UI_BG     := "1C1C1E"                 ; cards (and the window colour)
 UI_FILL   := "2C2C2E"                 ; buttons and input fields on a card
 UI_TEXT   := "FFFFFF"
-UI_LABEL  := "FFFFFF"
 UI_MUTED  := "8E8E93"
-UI_FIELD  := "2C2C2E"
 UI_LINE   := "38383A"                 ; hairlines between rows
 ACCENT    := "0A84FF"                 ; iOS system blue
 COL_GOOD  := "30D158"
@@ -22,9 +20,10 @@ COL_BAD   := "FF453A"
 UI_FONT   := "Segoe UI"
 CARD_X := 8, CARD_W := 344            ; cards in a 360 px wide window; content stays at x 20..340
 CARD_RADIUS := 12
+UI_LABEL := UI_TEXT, UI_FIELD := UI_FILL     ; old names, used by GridOverlay/EggTimer until they switch
 
 ; "always on top" (PiP) state per window
-pip := Map("launcher", false, "grid", false, "egg", false, "honey", false, "media", false)
+pip := Map("launcher", false, "grid", false, "egg", false, "honey", false)
 
 SM_XVIRTUALSCREEN := 76, SM_YVIRTUALSCREEN := 77
 SM_CXVIRTUALSCREEN := 78, SM_CYVIRTUALSCREEN := 79
@@ -172,14 +171,16 @@ IsHotkeyTaken(slot, key) {
 
 ; How AutoHotkey tells hotkeys apart: ^!Space and !^Space are one hotkey, and ~ and $ only change
 ; how an existing hotkey behaves (~F9 and F9 are one hotkey). * makes a different one.
+; < and > belong to the modifier after them: <^>!F9 (left Ctrl, right Alt) is not >^<!F9.
 HotkeyId(key) {
-    if !RegExMatch(key, "^([#!^+<>*~$]*)(.*)$", &m)
-        return StrLower(key)
-    mods := ""
-    for ch in StrSplit("#!^+<>*")
-        if InStr(m[1], ch)
-            mods .= ch
-    return mods StrLower(m[2])
+    RegExMatch(key, "^([#!^+<>*~$]*)(.*)$", &m)   ; always matches: the modifiers, then the key
+    mods := "", pos := 1
+    while (pos := RegExMatch(m[1], "[<>]?[#!^+]|\*", &t, pos)) {
+        if !InStr("," mods ",", "," t[0] ",")
+            mods .= "," t[0]
+        pos += t.Len
+    }
+    return Sort(LTrim(mods, ","), "D,") StrLower(m[2])
 }
 
 ; Can this slot use `key`? It must be a valid hotkey that no other slot holds.
@@ -262,7 +263,8 @@ TrackWindow(g, key) {
 }
 
 UntrackWindow(g) {
-    trackedWindows.Delete(g.Hwnd)
+    if trackedWindows.Has(g.Hwnd)
+        trackedWindows.Delete(g.Hwnd)
 }
 
 ; Saved [x, y] of a window, or "" if there is none or the title bar would be on no monitor
@@ -276,10 +278,13 @@ SavedWindowPos(key) {
     return [x, y]
 }
 
-; The number of the monitor whose work area contains the point, or 0.
-MonitorOf(x, y) {
+; The number of the monitor whose work area (workArea false: whole monitor) contains the point, or 0.
+MonitorOf(x, y, workArea := true) {
     Loop MonitorGetCount() {
-        MonitorGetWorkArea(A_Index, &l, &t, &r, &b)
+        if workArea
+            MonitorGetWorkArea(A_Index, &l, &t, &r, &b)
+        else
+            MonitorGet(A_Index, &l, &t, &r, &b)
         if (x >= l && x < r && y >= t && y < b)
             return A_Index
     }
@@ -324,9 +329,9 @@ FlashTaskbar(g) {
     }
 }
 
-AddLabel(g, x, y, w, text, opts := "") {                 ; row label, like an iOS list row
+AddLabel(g, x, y, w, text) {                             ; row label, like an iOS list row
     g.SetFont("s10 norm", UI_FONT)
-    return g.Add("Text", Format("x{} y{} w{} h24 +0x200 c{} {}", x, y, w, UI_LABEL, opts), text)
+    return g.Add("Text", Format("x{} y{} w{} h24 +0x200 c{}", x, y, w, UI_TEXT), text)
 }
 
 AddHint(g, x, y, w, text) {                              ; small grey text
@@ -345,9 +350,9 @@ AddCompactToggle(g, compact, onToggle) {
 CompactLabel(compact) => compact ? "▼ Expand" : "▲ Compact"
 
 ; A section title above a card, on the black ground ("SOUNDS"), like iOS grouped lists.
-AddSection(g, y, text, x := 20) {
+AddSection(g, y, text) {
     g.SetFont("s8 norm", UI_FONT)
-    return g.Add("Text", Format("x{} y{} w300 h16 c{} Background{}", x, y, UI_MUTED, UI_GROUND), StrUpper(text))
+    return g.Add("Text", Format("x20 y{} w300 h16 c{} Background{}", y, UI_MUTED, UI_GROUND), StrUpper(text))
 }
 
 AddSeparator(g, y, x, w) {                               ; hairline between rows of a card
@@ -356,21 +361,22 @@ AddSeparator(g, y, x, w) {                               ; hairline between rows
 
 AddEdit(g, x, y, w, value, opts := "") {
     g.SetFont("s10 norm", UI_FONT)
-    return g.Add("Edit", Format("x{} y{} w{} h24 c{} Background{} -E0x200 {}", x, y, w, UI_TEXT, UI_FIELD, opts), value)
+    return g.Add("Edit", Format("x{} y{} w{} h24 c{} Background{} -E0x200 {}", x, y, w, UI_TEXT, UI_FILL, opts), value)
 }
 
 ; A flat button: a rounded pill drawn on the window's canvas with the text on top (see Canvas below).
-; style: "" = grey pill with blue text, "primary" = blue pill with white text, "plain" = blue text only.
-; In a window without a canvas the pill is a plain rectangle. Returns the text control (click target).
+; style: "" = grey pill with blue text, "primary" = blue pill with white text.
+; In a window without a canvas it is a plain rectangle of exactly x, y, w, h. Returns the text control (click target).
 AddButton(g, x, y, w, h, text, onClick, font := "s10 norm", style := "", face := UI_FONT) {
-    fill := (style = "primary") ? ACCENT : (style = "plain") ? UI_BG : UI_FILL
+    fill := (style = "primary") ? ACCENT : UI_FILL
     col  := (style = "primary") ? "FFFFFF" : ACCENT
-    r := (style = "plain") ? 0 : Min(8, h // 2)
-    if (r && CanvasOf(g))
-        CanvasPill(g, x, y, w, h, fill)
+    r := CanvasOf(g) ? Min(8, h // 2) : 0
+    if r
+        CanvasPill(g, x, y, w, h, fill, r)
     g.SetFont(font, face)
-    ; the text sits inside the pill's straight part, so its square corners never show
-    btn := g.Add("Text", Format("x{} y{} w{} h{} +0x200 Center c{} Background{}", x + r // 2, y + 1, w - r, h - 2, col, fill), text)
+    ; on a pill the text sits inside its straight part, so its square corners never show
+    inset := r ? 1 : 0
+    btn := g.Add("Text", Format("x{} y{} w{} h{} +0x200 Center c{} Background{}", x + r // 2, y + inset, w - r, h - 2 * inset, col, fill), text)
     btn.OnEvent("Click", FlatButtonClick.Bind(onClick))
     flatButtons[btn.Hwnd] := {on: true, color: col}
     if !windowButtons.Has(g.Hwnd)
@@ -408,8 +414,8 @@ ForgetWindow(g) {
             for b in windowButtons[h] {
                 if flatButtons.Has(b)
                     flatButtons.Delete(b)
-                if mediaTips.Has(b)
-                    mediaTips.Delete(b)
+                if buttonTips.Has(b)
+                    buttonTips.Delete(b)
             }
             windowButtons.Delete(h)
         }
@@ -436,13 +442,50 @@ SetButtonEnabled(btn, on) {
     btn.SetFont("c" (on ? b.color : UI_MUTED))
 }
 
+; ---- hover tooltips: what a button does, shown after the mouse rests on it for a moment
+buttonTips := Map()                   ; button handle -> text
+mediaTips := buttonTips               ; temporary alias, removed once EggTimer uses SetButtonTip
+hoverHwnd := 0
+OnMessage(0x200, ButtonTipMouseMove)  ; WM_MOUSEMOVE
+
+SetButtonTip(ctrl, text) {
+    buttonTips[ctrl.Hwnd] := text
+}
+
+ButtonTipMouseMove(wParam, lParam, msg, hwnd) {
+    global hoverHwnd
+    if (hwnd = hoverHwnd || !buttonTips.Has(hwnd))
+        return
+    hoverHwnd := hwnd
+    SetTimer(ShowButtonTip, -450)
+    SetTimer(ButtonTipCheck, 100)
+}
+
+ShowButtonTip() {
+    if (hoverHwnd && buttonTips.Has(hoverHwnd))
+        ToolTip(buttonTips[hoverHwnd], , , 2)
+}
+
+; Hides the tooltip once the mouse has left the button.
+ButtonTipCheck() {
+    global hoverHwnd
+    ctl := 0
+    try MouseGetPos(, , , &ctl, 2)
+    if (ctl = hoverHwnd)
+        return
+    hoverHwnd := 0
+    SetTimer(ShowButtonTip, 0)
+    SetTimer(ButtonTipCheck, 0)
+    ToolTip(, , , 2)
+}
+
 ; ============================================================================
 ;  Canvas: the rounded cards and button pills of a window, drawn smoothly (anti-aliased) by GDI+
 ;  into one picture that sits behind all controls. Call CanvasStart right after creating the window
 ;  (before any control, so the picture is at the bottom), register shapes while building, and
 ;  CanvasPaint once the window is shown. Coordinates are the window's own (DPI-scaled) units.
 ; ============================================================================
-canvases := Map()                     ; window handle -> {pic, w, h, shapes, drawn}
+canvases := Map()                     ; window handle -> {pic, w, h, shapes}
 gdipReady := 0                        ; GDI+ session token (0 = not started or not available)
 
 EnsureGdip() {
@@ -462,7 +505,7 @@ EnsureGdip() {
 
 CanvasStart(g, w, h := 1) {
     pic := g.Add("Picture", Format("x0 y0 w{} h{} 0xE", w, h))   ; 0xE: a bitmap we set ourselves
-    canvases[g.Hwnd] := {pic: pic, w: w, h: h, shapes: [], drawn: ""}
+    canvases[g.Hwnd] := {pic: pic, w: w, h: h, shapes: []}
 }
 
 ; The window's final height, once every row is placed.
@@ -484,14 +527,13 @@ CanvasCard(g, y, h := 0, x := CARD_X, w := CARD_W) {
     return shape
 }
 
-CanvasPill(g, x, y, w, h, color) {
+CanvasPill(g, x, y, w, h, color, r) {
     if (c := CanvasOf(g))
-        c.shapes.Push({kind: "pill", x: x, y: y, w: w, h: h, color: color, r: Min(8, h // 2)})
+        c.shapes.Push({kind: "pill", x: x, y: y, w: w, h: h, color: color, r: r})
 }
 
-; Draws the ground and every shape at the picture's real pixel size. Cheap to call again: it only
-; redraws when the size changed. force: draw again anyway (a shape changed).
-CanvasPaint(g, force := false) {
+; Draws the ground and every shape at the picture's real pixel size.
+CanvasPaint(g) {
     c := CanvasOf(g)
     if !c
         return
@@ -500,14 +542,10 @@ CanvasPaint(g, force := false) {
         return
     if (pw < 1 || ph < 1)
         return
-    key := pw "x" ph
-    if (!force && key = c.drawn)
-        return
     if !EnsureGdip() {                        ; no GDI+: plain colours, still readable
         c.pic.Opt("Background" UI_GROUND)
         return
     }
-    c.drawn := key
     sc := pw / c.w                            ; pixels per window unit (display scaling)
     bmp := 0, gfx := 0, hbm := 0
     if DllCall("gdiplus\GdipCreateBitmapFromScan0", "Int", pw, "Int", ph, "Int", 0, "Int", 0x26200A, "Ptr", 0, "Ptr*", &bmp)
@@ -550,7 +588,7 @@ CanvasPaint(g, force := false) {
 ; The PiP (always on top) toggle: identical, top-right, in every window.
 ; `right` = x of the right edge, `y` = top. Pass transparent for a window with a background picture.
 AddPiPToggle(g, key, right, y, transparent := false) {
-    g.SetFont("s9 norm", "Segoe UI")
+    g.SetFont("s9 norm", UI_FONT)
     bg := transparent ? "BackgroundTrans" : CanvasOf(g) ? "Background" UI_GROUND : ""   ; on the ground, above the cards
     ctl := g.Add("Text", Format("x{} y{} w84 h20 Right {} vTxtPiP", right - 84, y, bg))
     ctl.OnEvent("Click", TogglePiP.Bind(g, key))
@@ -573,7 +611,7 @@ ApplyPiP(g, key) {
 ; Footer shared by the timers: sync dot, atomic time of day, sync status, Sync button.
 ; Returns the controls for UpdateClockFooter().
 AddClockFooter(g, y) {
-    g.SetFont("s12", "Segoe UI")
+    g.SetFont("s12", UI_FONT)
     dot := g.Add("Text", "x20 y" y " w16 h24 +0x200 c" COL_BAD, Chr(0x25CF))
     g.SetFont("s12 bold", "Consolas")
     time := g.Add("Text", "x40 y" y " w84 h24 +0x200 c" UI_TEXT, "--:--:--")
@@ -588,7 +626,7 @@ UpdateClockFooter(f, nowA) {
     col := ClockDotColor()
     if (col != f.dotColor) {
         f.dotColor := col
-        f.dot.SetFont("c" col " s12 norm", "Segoe UI")
+        f.dot.SetFont("c" col " s12 norm", UI_FONT)
     }
 }
 
@@ -620,8 +658,9 @@ SetSoundFile(kind, path) {
     try IniWrite(path, CONFIG_FILE, "Audio", SOUND_KINDS[kind])
 }
 
-; kind: "headsUp" | "tick" | "hatch" | "honey". scale 0..1 makes it quieter.
-PlayAlertSound(kind, scale := 1) {
+; kind: "headsUp" | "tick" | "hatch" | "honey". The tick plays at QUIET_TICK_VOLUME of the volume.
+; The * still takes EggTimer's old second argument (ignored) until EggTimer is updated.
+PlayAlertSound(kind, *) {
     global lastAlertLenMs
     lastAlertLenMs := 0
     path := soundFiles[kind]
@@ -631,35 +670,36 @@ PlayAlertSound(kind, scale := 1) {
         SoundBeep(523, 150)
         return
     }
-    vol := Min(100, Max(0, Round(masterVolume * scale)))
-    if (masterVolume > 0)
-        vol := Max(vol, 1)                        ; a quiet tick at a low volume still plays
-    if (vol = 0)                                  ; volume 0: stay silent (the fallback below has no volume)
+    if (masterVolume = 0)                         ; volume 0: stay silent (the fallback below has no volume)
         return
-    if !PlayFileAtVolume(path, vol, kind)
-        try SoundPlay(path)                       ; the volume set above applies here too
+    SetAppVolume(masterVolume)
+    if !PlayFile(path, kind)
+        try SoundPlay(path)                       ; the program's volume applies here too
 }
 
 ; Plays the sound now and once more right after it has finished (about 700 ms later for a short sound),
 ; without blocking. Every call schedules its own repeat, so overlapping calls can't disturb each other.
-PlayAlertTwice(kind, scale := 1) {
-    PlayAlertSound(kind, scale)
+PlayAlertTwice(kind) {
+    PlayAlertSound(kind)
     if (lastAlertLenMs > 3750)                    ; a long custom sound plays once: a repeat would cut it off
         return
     gap := Max(700, lastAlertLenMs + 250)         ; a repeat must not cut the first play short
-    SetTimer(() => PlayAlertSound(kind, scale), -gap)
+    SetTimer(() => PlayAlertSound(kind), -gap)
 }
 
-; MCI lets us set the volume of just this sound. Some devices refuse, so try two.
-PlayFileAtVolume(path, vol, alias) {
+; Plays the file with MCI. Some devices refuse a file, so try two. The tick tries first the device
+; that can set a volume for one sound; where that fails, the tick plays at the slider volume.
+PlayFile(path, kind) {
     global lastAlertLenMs
-    SetAppVolume(vol)
-    alias := "pmt_" alias
+    alias := "pmt_" kind
     mci := "winmm\mciSendStringW"
-    for deviceType in ["", "type mpegvideo "] {
+    types := (kind = "tick") ? ["type mpegvideo ", ""] : ["", "type mpegvideo "]
+    for deviceType in types {
         DllCall(mci, "Str", "close " alias, "Ptr", 0, "UInt", 0, "Ptr", 0)
         if DllCall(mci, "Str", 'open "' path '" ' deviceType 'alias ' alias, "Ptr", 0, "UInt", 0, "Ptr", 0)
             continue
+        if (kind = "tick")                            ; 0..1000 of the program's volume
+            DllCall(mci, "Str", "setaudio " alias " volume to " Round(QUIET_TICK_VOLUME * 1000), "Ptr", 0, "UInt", 0, "Ptr", 0)
         if !DllCall(mci, "Str", "play " alias, "Ptr", 0, "UInt", 0, "Ptr", 0) {
             reply := Buffer(64, 0)                    ; remember how long it runs (milliseconds), for PlayAlertTwice
             if !DllCall(mci, "Str", "status " alias " length", "Ptr", reply, "UInt", 32, "Ptr", 0) {
@@ -673,9 +713,10 @@ PlayFileAtVolume(path, vol, alias) {
     return false
 }
 
-; The volume of this program's own sounds (0..100), like its slider in the Windows volume mixer.
-; It works for every way a sound is played, so the volume no longer depends on one MCI device type
-; (which some Windows editions don't have). Other programs and the Windows volume stay as they are.
+; The volume of this program's own sounds (0..100): the channel volume of its audio session, so it
+; applies to every way a sound is played (MCI with any device type, SoundPlay). Set for the whole
+; program, never per sound: changing it while a sound plays would change that sound too.
+; Other programs and the Windows volume stay as they are.
 SetAppVolume(vol) {
     v := Round(Min(100, Max(0, vol)) / 100 * 0xFFFF)
     try DllCall("winmm\waveOutSetVolume", "Ptr", 0, "UInt", v | (v << 16))   ; left and right channel
@@ -698,17 +739,16 @@ BuiltinSoundPath(kind) {
 ; One row:  label (or checkbox)  [file name]  Pick  Test  Reset
 ; `toggle` turns the label into a checkbox: {on: bool, handler: fn}.
 AddSoundRow(g, kind, label, y, toggle := "") {
-    scale := (kind = "tick") ? QUIET_TICK_VOLUME : 1
     if IsObject(toggle) {
         g.SetFont("s10 norm", UI_FONT)
-        chk := g.Add("Checkbox", Format("x20 y{} w70 h24 -Theme c{} {}", y, UI_LABEL, toggle.on ? "Checked" : ""), label)
+        chk := g.Add("Checkbox", Format("x20 y{} w70 h24 -Theme c{} {}", y, UI_TEXT, toggle.on ? "Checked" : ""), label)
         chk.OnEvent("Click", toggle.handler)
     } else {
         AddLabel(g, 20, y, 70, label)
     }
     name := AddHint(g, 94, y, 100, "")
     AddButton(g, 200, y, 44, 24, "Pick", PickSoundFile.Bind(kind), "s9 norm")
-    AddButton(g, 248, y, 44, 24, "Test", (*) => PlayAlertSound(kind, scale), "s9 norm")
+    AddButton(g, 248, y, 44, 24, "Test", (*) => PlayAlertSound(kind), "s9 norm")
     reset := AddButton(g, 296, y, 44, 24, "Reset", (*) => SetSoundFile(kind, ""), "s9 norm")
     soundRows[kind] := {name: name, reset: reset}
     RefreshSoundRows()
@@ -721,7 +761,7 @@ PickSoundFile(kind, ctrl := "", *) {
     if (file = "")
         return
     SetSoundFile(kind, file)
-    PlayAlertSound(kind, (kind = "tick") ? QUIET_TICK_VOLUME : 1)
+    PlayAlertSound(kind)
 }
 
 ; Shows the picked file's name (blank for the built-in sound); Reset only works for a picked file.
@@ -736,16 +776,10 @@ RefreshSoundRows() {
     }
 }
 
-; Call from a window's close handler so closed windows are not refreshed.
-DropSoundRows(kinds*) {
-    for kind in kinds
-        soundRows.Delete(kind)
-}
-
 ; Volume row: label, slider, percentage.
 AddVolumeRow(g, y) {
     AddLabel(g, 20, y, 70, "Volume")
-    g.SetFont("s9 norm", "Segoe UI")
+    g.SetFont("s9 norm", UI_FONT)
     ; AltSubmit: the value (and the % next to it) follows the thumb while dragging, not only on release
     sld := g.Add("Slider", Format("x94 y{} w190 h24 Range0-100 AltSubmit NoTicks -Theme Background{}", y, UI_BG), masterVolume)
     pct := g.Add("Text", Format("x290 y{} w50 h24 +0x200 Right c{}", y, UI_TEXT), masterVolume "%")
@@ -758,6 +792,7 @@ AddVolumeRow(g, y) {
 OnVolumeChange(ctrl, *) {
     global masterVolume
     masterVolume := ctrl.Value
+    SetAppVolume(masterVolume)
     SetTimer(SaveVolume, -300)                    ; wait until the slider stops moving
     SyncVolumeRows()
 }

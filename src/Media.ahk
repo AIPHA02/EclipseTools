@@ -18,26 +18,19 @@ MEDIA_NAMES := Map("spotify.exe", "Spotify", "chrome.exe", "Chrome", "msedge.exe
                  , "opera.exe", "Opera", "opera_gx.exe", "Opera GX", "brave.exe", "Brave", "vlc.exe", "VLC")
 MEDIA_ICON_FONT := "Segoe MDL2 Assets"   ; icon font built into Windows 10 and 11
 
-; action and its label in the window (every hotkey starts empty = none)
-MEDIA_ACTIONS := [["PlayPause", "Play / pause"], ["Next", "Next track"], ["Prev", "Previous track"]
-                , ["VolUp", "Volume up"], ["VolDown", "Volume down"], ["Mute", "Mute"]]
+; action -> what it does; [Media] <action>Hotkey in Settings.ini sets its key (empty = none)
 MEDIA_HANDLERS := Map("PlayPause", MediaPlayPause, "Next", MediaNext, "Prev", MediaPrev
                     , "VolUp", MediaVolUp, "VolDown", MediaVolDown, "Mute", MediaMute)
 
-mediaKeys := Map()                    ; action -> hotkey
 mediaTargetExe := ""                  ; the app the volume buttons controlled last
 
-; [Media] <action>Hotkey in Settings.ini. Hotkeys are bound at start, not only while the window is open.
+; Binds the [Media] hotkeys once, at start.
 LoadMediaSettings() {
-    for a in MEDIA_ACTIONS
-        mediaKeys[a[1]] := Trim(IniRead(CONFIG_FILE, "Media", a[1] "Hotkey", ""))
     bad := ""
-    for a in MEDIA_ACTIONS {
-        key := mediaKeys[a[1]]
-        if (key != "" && (MediaIsMediaKey(key) || MediaKeyClash(key) || !BindHotkey("media" a[1], key, MEDIA_HANDLERS[a[1]]))) {
+    for action, handler in MEDIA_HANDLERS {
+        key := Trim(IniRead(CONFIG_FILE, "Media", action "Hotkey", ""))
+        if (key != "" && (MediaIsMediaKey(key) || MediaKeyClash(key) || !BindHotkey("media" action, key, handler)))
             bad .= (bad = "" ? "" : ", ") "'" key "'"
-            mediaKeys[a[1]] := ""                 ; the field shows that it isn't active
-        }
     }
     if (bad != "")
         ShowTip("Media hotkey " bad " can't be used (invalid or taken). Change it in Settings.ini, section [Media].", 4500)
@@ -82,7 +75,8 @@ MediaChangeVolume(delta) {
 
 ; A short tooltip shows the new volume (from the timer strip or a hotkey).
 MediaVolumeTip(exe, pct, muted) {
-    ToolTip(, , , 2)                              ; the button's hover tip would sit right next to it
+    SetTimer(ShowButtonTip, 0)                    ; the button's hover tip would sit right next to it
+    ToolTip(, , , 2)
     ShowTip(MediaAppName(exe) ": " (muted ? "muted" : pct "%"), 1000)
 }
 
@@ -190,13 +184,17 @@ MediaAppName(exe) => MEDIA_NAMES.Has(exe) ? MEDIA_NAMES[exe] : StrTitle(RegExRep
 ; A small row of buttons for the timer windows: previous, play/pause, next, volume down, volume up.
 ; Two groups with a gap between them: the track buttons as icons, the volume buttons as "Vol -" / "Vol +".
 AddMediaStrip(g, y) {
-    MediaIconButton(g, 20, y, 64, 28, Chr(0xE892), MediaPrev, "s10", "Previous track")
-    MediaIconButton(g, 88, y, 64, 28, Chr(0xE768) " " Chr(0xE769), MediaPlayPause, "s10", "Play / pause")
-    MediaIconButton(g, 156, y, 64, 28, Chr(0xE893), MediaNext, "s10", "Next track")
-    MediaTextButton(g, 236, y, 50, 28, "Vol " Chr(0x2212), MediaVolDown, "s9 w600", "Volume down (only the app that is playing)")
-    MediaTextButton(g, 290, y, 50, 28, "Vol +", MediaVolUp, "s9 w600", "Volume up (only the app that is playing)")
+    MediaButton(g, 20, y, 64, Chr(0xE892), MediaPrev, "Previous track")
+    MediaButton(g, 88, y, 64, Chr(0xE768) " " Chr(0xE769), MediaPlayPause, "Play / pause")
+    MediaButton(g, 156, y, 64, Chr(0xE893), MediaNext, "Next track")
+    MediaButton(g, 236, y, 50, "Vol " Chr(0x2212), MediaVolDown, "Volume down (only the app that is playing)", "s9 w600", UI_FONT)
+    MediaButton(g, 290, y, 50, "Vol +", MediaVolUp, "Volume up (only the app that is playing)", "s9 w600", UI_FONT)
 }
 
+; One button of the strip: the same flat pill as every button (an icon by default), with a hover tip.
+MediaButton(g, x, y, w, text, onClick, tip, font := "s10 norm", face := MEDIA_ICON_FONT) {
+    SetButtonTip(AddButton(g, x, y, w, 28, text, onClick, font, "", face), tip)
+}
 
 ; Is the key one the Egg Timer or the grid uses? Those are only registered when their window or
 ; overlay opens, so the general "taken" check can't see them yet when the media keys are set.
@@ -210,57 +208,3 @@ MediaKeyClash(key) {
 
 ; The keyboard's own media keys can't be hotkeys here: sending the key from its own hotkey would loop.
 MediaIsMediaKey(key) => RegExMatch(key, "i)(Media_|Volume_|Launch_Media)") ? true : false
-
-
-
-; An icon button in the Windows icon font.
-; style: as in AddButton ("" grey pill, "primary" blue pill).
-MediaIconButton(g, x, y, w, h, glyph, onClick, fontSize := "s16", tip := "", style := "") {
-    return MediaAddButton(g, x, y, w, h, glyph, onClick, tip, fontSize " norm", MEDIA_ICON_FONT, style)
-}
-
-MediaTextButton(g, x, y, w, h, text, onClick, font, tip := "") {
-    return MediaAddButton(g, x, y, w, h, text, onClick, tip, font, UI_FONT)
-}
-
-MediaAddButton(g, x, y, w, h, text, onClick, tip, font, face, style := "") {
-    btn := AddButton(g, x, y, w, h, text, onClick, font, style, face)   ; the same flat pill as every button
-    if (tip != "")
-        mediaTips[btn.Hwnd] := tip
-    return btn
-}
-
-; ---- hover tooltips: what a button does, shown after the mouse rests on it for a moment
-mediaTips := Map()                    ; button handle -> text
-mediaHoverHwnd := 0
-OnMessage(0x200, MediaOnMouseMove)    ; WM_MOUSEMOVE
-
-MediaOnMouseMove(wParam, lParam, msg, hwnd) {
-    global mediaHoverHwnd
-    if (hwnd = mediaHoverHwnd || !mediaTips.Has(hwnd))
-        return
-    mediaHoverHwnd := hwnd
-    SetTimer(MediaShowHoverTip, -450)
-    SetTimer(MediaHoverCheck, 100)
-}
-
-MediaShowHoverTip() {
-    if (mediaHoverHwnd && mediaTips.Has(mediaHoverHwnd))
-        ToolTip(mediaTips[mediaHoverHwnd], , , 2)
-}
-
-; Hides the tooltip once the mouse has left the button.
-MediaHoverCheck() {
-    global mediaHoverHwnd
-    ctl := 0
-    try MouseGetPos(, , , &ctl, 2)
-    if (ctl = mediaHoverHwnd)
-        return
-    mediaHoverHwnd := 0
-    SetTimer(MediaShowHoverTip, 0)
-    SetTimer(MediaHoverCheck, 0)
-    ToolTip(, , , 2)
-}
-
-
-

@@ -258,6 +258,17 @@ ShowRemembered(g, key, opts) {
         }
     }
     TrackWindow(g, key)
+    NoSelectedField(g)
+}
+
+; Windows puts the focus on a window's first field and selects its text (a blue "0"
+; in the Honey Tree Timer). Clear that selection; the caret stays, typing still works.
+NoSelectedField(g) {
+    try {
+        hwnd := ControlGetFocus(g)
+        if (hwnd && WinGetClass("ahk_id " hwnd) = "Edit")
+            DllCall("PostMessage", "Ptr", hwnd, "UInt", 0xB1, "Ptr", -1, "Ptr", 0)   ; EM_SETSEL -1: deselect
+    }
 }
 
 trackedWindows := Map()               ; window handle -> key in [Windows] of the settings file

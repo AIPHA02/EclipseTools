@@ -62,9 +62,8 @@ The program can't be run where it's written, so every check that catches mistake
 ## Phase 6: Project
 
 - [ ] **P1 S: Fresh screenshots** after each release with visible changes (`docs/images/`).
-      The README still uses the old ones until then. Outdated: `launcher.png` (old look, v1.0.0) and
-      `egg-timer.png` (old button names "Restart cycle" / "1 min left", no music buttons).
-      Missing: the Honey Tree Timer and the **Fit on screen** setup.
+      `egg-timer.png` and `honey-timer.png` are from 2026-12-15 (before the polish round, so a few
+      pixels differ). Outdated: `launcher.png` (old look, v1.0.0). Missing: the **Fit on screen** setup.
 - [ ] **P3 M: Code signing**, so Windows SmartScreen stops warning (see `SIGNING.md`; costs money).
 - [ ] **P3 S: German translation** of the windows and the README.
 

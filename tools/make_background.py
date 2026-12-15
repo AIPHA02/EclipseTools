@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the launcher pictures (assets/background.jpg 960x1440, assets/background_nomedia.jpg 960x1280).
+"""Build the launcher picture (assets/background.jpg, 960x1280, four rows).
 
 Layout, top to bottom: a hero card with the author's pencil drawing (assets/drawing.png),
 five flat rows with a vector icon and a chevron, and a quiet footer for the version and the
@@ -7,7 +7,7 @@ pin toggle. The labels and their one-line descriptions are NOT in the picture: s
 puts real Text controls on the rows, so they use the same font as the other windows.
 
 The row geometry below must match LAUNCHER_LAYOUT and the LAUNCHER_* fractions in
-src/Launcher.ahk (every number there is the number here divided by 960 or 1440).
+src/Launcher.ahk (every number there is the number here divided by 960 or 1280).
 
 Needs:  pip install opencv-python-headless cairocffi numpy pillow
 Usage:  python tools/make_background.py     then   python tools/embed_assets.py
@@ -23,7 +23,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "assets" / "drawing.png"
 OUT = ROOT / "assets" / "background.jpg"
-W, H = 960, 1440                          # 2:3, like the launcher window
+W, H = 960, 1280                          # 3:4, like the launcher window
 
 # --- palette (the UI_* colours in src/Common.ahk): iOS-style dark "inset grouped" ---
 BG = "000000"                             # UI_GROUND
@@ -31,8 +31,8 @@ ROW_FILL = "1C1C1E"                       # UI_BG: the card that holds the rows
 ROW_LINE = "38383A"                       # UI_LINE: hairlines between rows
 CHEVRON = "5A5A5E"
 GLYPH = "FFFFFF"
-# one colour per tool, like the icons in iOS Settings: Grid, Egg, Honey, Media, Subway
-ICON_COLORS = ["0A84FF", "30D158", "FF9F0A", "FF375F", "BF5AF2"]
+# one colour per tool, like the icons in iOS Settings: Grid, Egg, Honey, Subway
+ICON_COLORS = ["0A84FF", "30D158", "FF9F0A", "BF5AF2"]
 
 # --- geometry (8 px grid) ---
 MARGIN = 40
@@ -40,7 +40,7 @@ HERO = (MARGIN, MARGIN, W - 2 * MARGIN, 496)          # x, y, w, h
 HERO_RADIUS = 20
 CROP = (0, 140, 720, 546)                             # left, top, right, bottom in drawing.png (880:496)
 ROW_X, ROW_W, ROW_H = MARGIN, W - 2 * MARGIN, 144    # two lines of text per row: label and description
-ROW_TOPS = [568, 728, 888, 1048, 1208]                # Grid, Egg, Honey, Media, Subway (pitch 160, gap 16)
+ROW_TOPS = [568, 728, 888, 1048]                      # Grid, Egg, Honey, Subway (pitch 160, gap 16)
 ROW_RADIUS = 16
 ICON_BOX = 56
 ICON_X = ROW_X + 24                                   # left edge of the icon square (32 px clear of the text at 176)
@@ -91,81 +91,14 @@ def rounded_mask(w, h, r):
 
 # ----------------------------------------------------------------------- icons
 # Each icon is drawn in a 56x56 box with its origin at the top-left of the box.
-def icon_grid(c):
-    rounded(c, 3, 3, 50, 50, 8)                          # frame, thirds, one marked cell
-    c.stroke()
-    c.set_line_width(3)
-    for p in (3 + 50 / 3, 3 + 100 / 3):
-        c.move_to(p, 3)
-        c.line_to(p, 53)
-        c.move_to(3, p)
-        c.line_to(53, p)
-    c.stroke()
-    rounded(c, 3 + 100 / 3 + 1.5, 3 + 1.5, 50 / 3 - 3, 50 / 3 - 3, 3)
-    c.fill()
 
 
-def icon_egg(c):
-    c.move_to(28, 4)
-    c.curve_to(38, 4, 47, 24, 47, 35)
-    c.curve_to(47, 45, 38, 52, 28, 52)
-    c.curve_to(18, 52, 9, 45, 9, 35)
-    c.curve_to(9, 24, 18, 4, 28, 4)
-    c.close_path()
-    c.stroke()
-    c.move_to(28, 23)                                    # clock hands
-    c.line_to(28, 35)
-    c.line_to(35, 39)
-    c.stroke()
 
 
-def icon_honey(c):
-    cx, cy, r = 28, 28, 25                               # pointy-top hexagon
-    for k in range(6):
-        a = math.radians(-90 + 60 * k)
-        (c.move_to if k == 0 else c.line_to)(cx + r * math.cos(a), cy + r * math.sin(a))
-    c.close_path()
-    c.stroke()
-    c.move_to(28, 16)                                    # drop
-    c.curve_to(28, 16, 19, 26, 19, 33)
-    c.curve_to(19, 38.5, 23, 42, 28, 42)
-    c.curve_to(33, 42, 37, 38.5, 37, 33)
-    c.curve_to(37, 26, 28, 16, 28, 16)
-    c.close_path()
-    c.fill()
 
 
-def icon_train(c):
-    rounded(c, 10, 5, 36, 37, 10)                        # carriage front
-    c.stroke()
-    rounded(c, 16, 12, 24, 13, 3)                        # windscreen
-    c.stroke()
-    for x in (20, 36):                                   # headlights
-        c.arc(x, 33.5, 2.6, 0, 2 * math.pi)
-        c.fill()
-    for x0, x1 in ((17, 12), (39, 44)):                  # rails
-        c.move_to(x0, 42)
-        c.line_to(x1, 52)
-        c.stroke()
 
 
-def icon_music(c):
-    for x in (13, 39):                                   # two note heads, tilted
-        c.save()
-        c.translate(x, 43)
-        c.rotate(-0.35)
-        c.scale(1, 0.75)
-        c.arc(0, 0, 7.5, 0, 2 * math.pi)
-        c.restore()
-        c.fill()
-    c.move_to(19.5, 42)                                  # stems and the beam
-    c.line_to(19.5, 10)
-    c.line_to(45.5, 4)
-    c.line_to(45.5, 36)
-    c.stroke()
-    c.move_to(19.5, 18)
-    c.line_to(45.5, 12)
-    c.stroke()
 
 
 # Solid glyphs in the spirit of iOS SF Symbols, drawn in a 56x56 box (white on the coloured square).
@@ -204,15 +137,6 @@ def solid_honey(c):
     c.fill()
 
 
-def solid_play(c):
-    c.arc(28, 28, 24, 0, 2 * math.pi)                  # play button: a disc with the triangle cut out
-    c.move_to(22, 16)
-    c.line_to(22, 40)
-    c.line_to(41, 28)
-    c.close_path()
-    c.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
-    c.fill()
-    c.set_fill_rule(cairo.FILL_RULE_WINDING)
 
 
 def solid_train(c):
@@ -233,7 +157,7 @@ def solid_train(c):
     c.stroke()
 
 
-ICONS = [solid_grid, solid_egg, solid_honey, solid_play, solid_train]
+ICONS = [solid_grid, solid_egg, solid_honey, solid_train]
 
 
 # ------------------------------------------------------------------------ main
@@ -251,8 +175,7 @@ def ui_layer(height, rows):
     rounded(c, ROW_X, top, ROW_W, bottom - top, 28)
     c.set_source_rgba(*rgb(ROW_FILL))
     c.fill()
-    icons = ICONS[:rows - 1] + [ICONS[-1]]            # without Media: Grid, Egg, Honey, Subway
-    colors = ICON_COLORS[:rows - 1] + [ICON_COLORS[-1]]
+    icons, colors = ICONS, ICON_COLORS
     for i in range(rows):
         row_top = ROW_TOPS[i]
         cy = row_top + ROW_H / 2
@@ -307,8 +230,7 @@ def build(out, height, rows):
 
 
 def main():
-    build(OUT, H, 5)                                             # with Media Controls: 960x1440
-    build(ROOT / "assets" / "background_nomedia.jpg", 1280, 4)   # without: 960x1280
+    build(OUT, H, 4)                                             # Grid, Egg, Honey, Subway
 
 
 if __name__ == "__main__":

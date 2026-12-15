@@ -4,10 +4,10 @@ Read this before changing anything. It applies to every agent: AI assistants and
 
 ## The project in one paragraph
 
-A Windows program (AutoHotkey v2, compiled with Ahk2Exe) with a launcher and five tools:
-Grid Overlay, Egg Timer, Honey Tree Timer, Media Controls, Subway Surfers. It is built as two exes from the
+A Windows program (AutoHotkey v2, compiled with Ahk2Exe) with a launcher and four tools:
+Grid Overlay, Egg Timer, Honey Tree Timer, Subway Surfers, plus media buttons inside the two timers. It is built as two exes from the
 same code: `PokemmoTools.ahk` (`MEDIA_ENABLED := true`) and `PokemmoTools-NoMedia.ahk` (`false`: no media
-row, strips, hotkeys or tray entry; four-row launcher picture `assets/background_nomedia.jpg`). Every
+strips in the timers and no media hotkeys). Both use the same four-row launcher picture. Every
 change must work in both. Owner: Yugi
 (GitHub `AIPHA02`). The plan lives in `ROADMAP.md`; the history in `CHANGELOG.md`.
 
@@ -15,7 +15,7 @@ change must work in both. Owner: Yugi
 
 1. **Never interact with the game.** No sending keys or clicks to PokeMMO, no reading its memory,
    pixels, screenshots or network traffic, no macros, no changing its files. A feature that needs
-   any of this is not built. Media Controls must keep skipping the game's audio.
+   any of this is not built. The media volume code must keep skipping the game's audio.
 2. **Commits** are authored as `Yugi <AIPHA02@users.noreply.github.com>`. No `Co-Authored-By`,
    no AI or session trailers, and no personal email address anywhere in the repo or history.
 3. **Assets:** only add pictures, sounds or video the owner made or has the rights to.
@@ -66,8 +66,7 @@ AutoHotkey can't run on Linux, so most checking is careful reading plus these to
 - `python tools/bundle.py` runs without errors.
 - After changing anything in `assets/`: `python tools/embed_assets.py`, and decoded base64 equals the file.
 - After changing the launcher picture or rows: the fractions in `src/Launcher.ahk` match
-  `tools/make_background.py` (pixel values divided by 960 wide and the picture's height: 1440, or 1280
-  for `background_nomedia.jpg`).
+  `tools/make_background.py` (pixel values divided by 960 wide and 1280 high).
 - The GitHub Actions build on `main` is green. It runs `tools/check_static.py` and AutoHotkey's own
   `/Validate` syntax check before compiling, so a script that wouldn't load fails the build.
 

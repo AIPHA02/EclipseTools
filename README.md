@@ -23,7 +23,6 @@ The pink frame marks the Breed button, so you can breed without hunting for it.
 | **Grid Overlay** | Draws a click-through 10×6 grid over the PC box, plus a frame for the Breed button, so you always click the right Pokémon. Save several layouts as **profiles** and share them with a copy-and-paste code. |
 | **Egg Timer** | Plays a sound a few seconds before an egg hatches, so you can stop breeding and refill your incubators. The time comes from an atomic clock (NTP), not from your PC clock. |
 | **Honey Tree Timer** | One 1-hour timer for your honey route, with a sound (and an optional early warning) when the trees have respawned. |
-| **Media Controls** | Play, pause and skip songs in Spotify, YouTube or any other player, and change their volume, without leaving the game. Set your own hotkeys if you like. |
 
 Every tool opens in its own window. Each window can be minimized and has a **Pin on top** toggle. The timers flash their taskbar button and repeat their sound when it is time. A small extra, **Subway Surfers**, plays a muted gameplay loop in the corner of the screen.
 
@@ -41,8 +40,8 @@ Every release has two versions. Pick one:
 
 | File | What's in it |
 | --- | --- |
-| `PokemmoTools.exe` | Everything, including **Media Controls**. |
-| `PokemmoTools-NoMedia.exe` | The same without Media Controls: no media buttons in the timers and no media hotkeys. |
+| `PokemmoTools.exe` | Everything, including the music buttons in the timers. |
+| `PokemmoTools-NoMedia.exe` | The same without music buttons and media hotkeys. |
 
 Both use the same `Settings.ini`, so you can switch at any time. Get one from the [latest release](../../releases/latest). Windows 10 or 11 (64-bit) is enough. Put the exe in its own folder; it creates `Settings.ini` next to itself (or in `%AppData%\PokeMMO Tools` if that folder is read-only). The version is shown at the bottom left of the launcher.
 
@@ -88,8 +87,14 @@ Every push to `main` also updates a **Test build** pre-release with the newest c
 ### Honey Tree Timer
 Press **Start** when you use honey on the first tree of your route. The timer runs for exactly one hour and survives closing the program. **Warn** sets an early warning, 0–30 minutes before the respawn (0 turns it off). **Clear** stops the timer. Closing the window keeps the timer running.
 
-### Media Controls
-**▲ Compact** (top left) shrinks the window to the play buttons; the Honey Tree Timer has the same switch and shrinks to its countdown, like the Egg Timer. A small row of the same buttons (previous, play/pause, next, volume down, volume up) also sits in the Egg Timer, even in its compact view, and in the Honey Tree Timer. Controls whatever Windows is playing: Spotify, YouTube in your browser and other players. **Previous**, **Play / pause** and **Next** work like the media keys on a keyboard, so the player doesn't need to be in front. The volume buttons and slider change only the app that is playing, like the Windows volume mixer: Spotify gets louder or quieter, the game and the Windows volume stay as they are. **Mute** mutes only that app. While Spotify plays, the window shows the song. Under **Hotkeys** you can set your own keys for every button, for example `^!Space` for Ctrl+Alt+Space. They work everywhere, also inside the game, as long as the program runs. Like the other hotkeys, they are not passed to the game unless the key starts with `~`. Leave a field empty for no hotkey. Media Controls are only in `PokemmoTools.exe`.
+### Media controls (in the timers)
+The Egg Timer (also in its compact view) and the Honey Tree Timer have a small row of music buttons: **previous**, **play / pause**, **next**, **Vol −** and **Vol +**. Rest the mouse on a button to see what it does.
+- They control whatever Windows is playing: Spotify, YouTube in your browser and other players, like the media keys on a keyboard, so the player doesn't need to be in front.
+- **Vol −** / **Vol +** change only the app that is playing, like the Windows volume mixer: Spotify gets louder or quieter, the game and the Windows volume stay as they are.
+- **Hotkeys** (optional): set them in `Settings.ini`, section `[Media]`, for example `PlayPauseHotkey=^!Space` for Ctrl+Alt+Space. The keys are `PlayPauseHotkey`, `NextHotkey`, `PrevHotkey`, `VolUpHotkey`, `VolDownHotkey` and `MuteHotkey`. They work everywhere, also inside the game, and like the other hotkeys they are not passed to the game unless the key starts with `~`. Restart the program after changing them.
+- The media buttons are only in `PokemmoTools.exe`.
+
+The Honey Tree Timer has a **▲ Compact** switch (top left), like the Egg Timer: it shrinks the window to the countdown.
 
 ### Sounds
 Every sound can be replaced with your own `.wav` or `.mp3` (**Pick**), tested (**Test**) or reset to the built-in one. The volume slider only changes these sounds, never the Windows volume.
@@ -98,7 +103,7 @@ Every window reopens where you left it. To play your own video in the Subway Sur
 
 ## Settings
 
-Everything is stored in `Settings.ini`: `[General]` (grid toggle key, tick second, heads-up seconds, method, egg hotkeys, compact view), `[Grid]` (active profile) and one `[GridProfile n]` section per profile (name, grid and Breed box position, size and color, `LineWidth` 1–6, `Opacity` 20–100), `[Audio]` (volume, chosen sound files, tick sound on/off), `[Honey]` (the running timer, `WarnMinutes` 0–30, compact view), `[Media]` (compact view, media hotkeys: `PlayPauseHotkey`, `NextHotkey`, `PrevHotkey`, `VolUpHotkey`, `VolDownHotkey`, `MuteHotkey`), `[Clock]` (`Enabled=0` turns all network access off) and `[Windows]` (window positions).
+Everything is stored in `Settings.ini`: `[General]` (grid toggle key, tick second, heads-up seconds, method, egg hotkeys, compact view), `[Grid]` (active profile) and one `[GridProfile n]` section per profile (name, grid and Breed box position, size and color, `LineWidth` 1–6, `Opacity` 20–100), `[Audio]` (volume, chosen sound files, tick sound on/off), `[Honey]` (the running timer, `WarnMinutes` 0–30, compact view), `[Media]` (media hotkeys: `PlayPauseHotkey`, `NextHotkey`, `PrevHotkey`, `VolUpHotkey`, `VolDownHotkey`, `MuteHotkey`), `[Clock]` (`Enabled=0` turns all network access off) and `[Windows]` (window positions).
 
 ## The atomic clock
 

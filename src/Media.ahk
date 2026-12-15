@@ -1,14 +1,13 @@
 ; ============================================================================
-;  Media Controls
+;  Media controls: a small strip of buttons in the Egg Timer and the Honey Tree Timer.
 ;  Play/pause, next and previous track for whatever Windows is playing right now
 ;  (Spotify, YouTube in a browser, ...). The buttons send the same media keys as a
 ;  keyboard with media keys, so the player doesn't need to have focus.
 ;  The volume buttons change only the app that is playing (like the Windows volume
 ;  mixer), never the Windows volume and never the game.
-;  Optional global hotkeys work everywhere, also inside the game, from the moment
-;  the program starts. A small strip of the buttons also sits in the egg and honey timers.
+;  Optional global hotkeys, set in Settings.ini ([Media]), work everywhere, also
+;  inside the game, from the moment the program starts.
 ; ============================================================================
-MEDIA_W    := 360
 MEDIA_STEP := 5                       ; volume step in percent for the - / + buttons and hotkeys
 ; apps that count as players: when several apps make sound, these win (e.g. over a Discord call)
 MEDIA_PLAYERS := "spotify.exe,chrome.exe,msedge.exe,firefox.exe,opera.exe,opera_gx.exe,brave.exe,vivaldi.exe,arc.exe,"
@@ -26,17 +25,10 @@ MEDIA_HANDLERS := Map("PlayPause", MediaPlayPause, "Next", MediaNext, "Prev", Me
                     , "VolUp", MediaVolUp, "VolDown", MediaVolDown, "Mute", MediaMute)
 
 mediaKeys := Map()                    ; action -> hotkey
-mediaGui := ""
-mediaCompact := false                 ; [Media] Compact: only the now-playing card
-mediaCompactTxt := "", mediaFullH := 0, mediaCompactH := 0
-mediaNow := "", mediaSlider := "", mediaPct := "", mediaMuteBtn := ""
-mediaShownVol := -1, mediaShownMute := -1, mediaShownApp := "-"
 mediaTargetExe := ""                  ; the app the volume buttons controlled last
 
 ; [Media] <action>Hotkey in Settings.ini. Hotkeys are bound at start, not only while the window is open.
 LoadMediaSettings() {
-    global mediaCompact
-    mediaCompact := (IniRead(CONFIG_FILE, "Media", "Compact", 0) = 1)
     for a in MEDIA_ACTIONS
         mediaKeys[a[1]] := Trim(IniRead(CONFIG_FILE, "Media", a[1] "Hotkey", ""))
     bad := ""
@@ -48,7 +40,7 @@ LoadMediaSettings() {
         }
     }
     if (bad != "")
-        ShowTip("Media hotkey " bad " can't be used (invalid or taken). Change it in Media Controls.", 4500)
+        ShowTip("Media hotkey " bad " can't be used (invalid or taken). Change it in Settings.ini, section [Media].", 4500)
 }
 
 ; ============================================================================
@@ -71,7 +63,6 @@ MediaMute(*) {
     mediaTargetExe := exe
     st := MediaAppState(sessions, exe)
     MediaApplyApp(sessions, exe, "", !st.muted)
-    MediaRefresh()
     MediaVolumeTip(exe, st.pct, !st.muted)
 }
 
@@ -86,30 +77,15 @@ MediaChangeVolume(delta) {
     st := MediaAppState(sessions, exe)
     pct := Min(100, Max(0, st.pct + delta))
     MediaApplyApp(sessions, exe, pct, delta > 0 ? false : "")
-    MediaRefresh()
     MediaVolumeTip(exe, pct, delta > 0 ? false : st.muted)
 }
 
-; With the Media window not in front (a hotkey or the timer strip), a short tooltip shows the new volume.
+; A short tooltip shows the new volume (from the timer strip or a hotkey).
 MediaVolumeTip(exe, pct, muted) {
-    if (IsObject(mediaGui) && WinActive("ahk_id " mediaGui.Hwnd))
-        return
     ToolTip(, , , 2)                              ; the button's hover tip would sit right next to it
     ShowTip(MediaAppName(exe) ": " (muted ? "muted" : pct "%"), 1000)
 }
 
-OnMediaSlider(ctrl, *) {
-    global mediaTargetExe
-    sessions := MediaSessions()
-    ; the app the window shows is the one the slider changes
-    exe := (mediaShownApp != "" && mediaShownApp != "-" && IsObject(MediaAppState(sessions, mediaShownApp)))
-        ? mediaShownApp : MediaTarget(sessions)
-    if (exe = "")
-        return
-    mediaTargetExe := exe
-    MediaApplyApp(sessions, exe, ctrl.Value, false)
-    MediaRefresh()
-}
 
 ; ============================================================================
 ;  App volume (Windows Core Audio: one audio session per app, like the volume mixer)
@@ -221,39 +197,6 @@ AddMediaStrip(g, y) {
     MediaTextButton(g, 290, y, 50, 28, "Vol +", MediaVolUp, "s9 w600", "Volume up (only the app that is playing)")
 }
 
-; ============================================================================
-;  Hotkey fields
-; ============================================================================
-OnMediaHotkeyEdit(action, ctrl, *) {
-    if !IsObject(mediaGui)                        ; the window is closing
-        return
-    key := Trim(ctrl.Value)
-    old := mediaKeys[action]
-    if (key = old)
-        return
-    if MediaKeyClash(key) {
-        ShowTip("'" key "' is already used by the Egg Timer or the Grid Overlay.", 3500)
-        ctrl.Value := old
-        return
-    }
-    if MediaIsMediaKey(key) {
-        ShowTip("Your keyboard's media and volume keys already work. Pick another key.", 3500)
-        ctrl.Value := old
-        return
-    }
-    cb := MEDIA_HANDLERS[action]
-    if (!IsHotkeyAvailable("media" action, key, cb) || !BindHotkey("media" action, key, cb)) {
-        ShowTip("'" key "' can't be used: not a valid hotkey, or already taken.", 3500)
-        ctrl.Value := old
-        return
-    }
-    mediaKeys[action] := key
-    try {
-        IniWrite(key, CONFIG_FILE, "Media", action "Hotkey")
-    } catch {
-        ShowTip("Couldn't write " CONFIG_FILE, 4000)
-    }
-}
 
 ; Is the key one the Egg Timer or the grid uses? Those are only registered when their window or
 ; overlay opens, so the general "taken" check can't see them yet when the media keys are set.
@@ -268,108 +211,7 @@ MediaKeyClash(key) {
 ; The keyboard's own media keys can't be hotkeys here: sending the key from its own hotkey would loop.
 MediaIsMediaKey(key) => RegExMatch(key, "i)(Media_|Volume_|Launch_Media)") ? true : false
 
-; ============================================================================
-;  Window
-; ============================================================================
-OpenMediaGUI(*) {
-    global mediaGui, mediaNow, mediaSlider, mediaPct, mediaMuteBtn, mediaShownVol, mediaShownMute, mediaShownApp
-    global mediaCompactTxt, mediaFullH, mediaCompactH
 
-    if IsObject(mediaGui) {
-        ShowWindow(mediaGui)
-        return MediaRefresh()
-    }
-    mediaShownVol := -1, mediaShownMute := -1, mediaShownApp := "-"
-
-    g := NewWindow("Media Controls", CloseMediaGUI)
-    CanvasStart(g, MEDIA_W)                       ; first: the cards are drawn behind every control
-    mediaCompactTxt := AddCompactToggle(g, mediaCompact, ToggleMediaCompact)
-    AddPiPToggle(g, "media", 340, 10)
-
-    ; --- now playing (Spotify shows the song in its window title) and the three big buttons
-    card := CanvasCard(g, 36)
-    g.SetFont("s10 norm", UI_FONT)
-    mediaNow := g.Add("Text", "x20 y46 w320 h24 Center +0x200 +0x4000 c" UI_MUTED, "")   ; 0x4000: "..." when too long
-    MediaIconButton(g, 20, 78, 96, 48, Chr(0xE892), MediaPrev, , "Previous track")
-    MediaIconButton(g, 124, 78, 112, 48, Chr(0xE768) "  " Chr(0xE769), MediaPlayPause, , "Play / pause", "primary")
-    MediaIconButton(g, 244, 78, 96, 48, Chr(0xE893), MediaNext, , "Next track")
-    g.SetFont("s8 norm", UI_FONT)                                     ; a caption under each big button
-    for cap in [[20, 96, "Previous"], [124, 112, "Play / pause"], [244, 96, "Next"]]
-        g.Add("Text", Format("x{} y128 w{} h16 Center c{}", cap[1], cap[2], UI_MUTED), cap[3])
-    y := 128 + 16 + 10
-    card.h := y - card.y
-    mediaCompactH := y + 10                       ; compact: just this card
-
-    ; --- app volume
-    y += 12
-    AddSection(g, y, "Volume")
-    y += 20
-    card := CanvasCard(g, y)
-    y += 10
-    AddLabel(g, 20, y, 120, "App volume")
-    g.SetFont("s10 norm", UI_FONT)
-    mediaPct := g.Add("Text", Format("x140 y{} w200 h24 +0x200 Right c{}", y, UI_TEXT), "")
-    y += 32
-    AddSeparator(g, y, 20, 320)
-    y += 8
-    MediaTextButton(g, 20, y, 40, 28, Chr(0x2212), MediaVolDown, "s12 bold", "Volume down")
-    g.SetFont("s9 norm", UI_FONT)
-    mediaSlider := g.Add("Slider", Format("x64 y{} w180 h28 Range0-100 AltSubmit NoTicks -Theme Background{}", y, UI_BG), 0)
-    mediaSlider.OnEvent("Change", OnMediaSlider)
-    MediaTextButton(g, 248, y, 40, 28, "+", MediaVolUp, "s12 bold", "Volume up")
-    mediaMuteBtn := MediaIconButton(g, 296, y, 44, 28, Chr(0xE74F), MediaMute, "s11", "Mute / unmute")
-    y += 28 + 8
-    g.SetFont("s8 norm", UI_FONT)
-    g.Add("Text", Format("x20 y{} w320 h40 c{}", y, UI_MUTED)     ; room for a third line at large scaling
-        , "Changes only the app that is playing (Spotify, your browser, ...), like the Windows volume mixer. The game stays as it is.")
-    y += 40 + 10
-    card.h := y - card.y
-
-    ; --- hotkeys
-    y += 12
-    AddSection(g, y, "Hotkeys").Move(, , 160)     ; leaves room for the hint on the right
-    g.SetFont("s8 norm", UI_FONT)
-    g.Add("Text", Format("x200 y{} w140 h16 Right c{} Background{}", y, UI_MUTED, UI_GROUND), "empty = none")
-    y += 20
-    card := CanvasCard(g, y)
-    y += 10
-    for a in MEDIA_ACTIONS {
-        if (A_Index > 1) {
-            AddSeparator(g, y + 8, 20, 320)       ; hairline between rows
-            y += 16
-        }
-        AddLabel(g, 20, y, 200, a[2])
-        ed := AddEdit(g, 270, y, 70, mediaKeys[a[1]], "Center")
-        ed.OnEvent("LoseFocus", OnMediaHotkeyEdit.Bind(a[1]))
-        y += 24
-    }
-    y += 10
-    card.h := y - card.y
-
-    ; --- footer on the ground under the card, like an iOS list footer
-    y += 8
-    g.SetFont("s8 norm", UI_FONT)
-    g.Add("Text", Format("x20 y{} w320 h44 c{} Background{}", y, UI_MUTED, UI_GROUND)
-        , "They work everywhere, also in the game, and aren't passed to it (start a key with ~ to pass it). "
-        . "Examples: ^!Space = Ctrl+Alt+Space, F7, #Right = Win+Right.")
-    y += 44 + 12
-
-    mediaGui := g                                 ; only now can the refresh timer touch the window
-    CanvasFinish(g, y)
-    mediaFullH := y
-    ShowRemembered(g, "media", "w" MEDIA_W " h" (mediaCompact ? mediaCompactH : mediaFullH))
-    CanvasPaint(g)
-    MediaRefresh()
-    SetTimer(MediaRefresh, 500)                   ; volume changed elsewhere, a new song in Spotify
-}
-
-ToggleMediaCompact(*) {
-    global mediaCompact
-    mediaCompact := !mediaCompact
-    mediaCompactTxt.Text := CompactLabel(mediaCompact)
-    mediaGui.Show("NA h" (mediaCompact ? mediaCompactH : mediaFullH))
-    try IniWrite(mediaCompact ? 1 : 0, CONFIG_FILE, "Media", "Compact")
-}
 
 ; An icon button in the Windows icon font.
 ; style: as in AddButton ("" grey pill, "primary" blue pill).
@@ -420,44 +262,5 @@ MediaHoverCheck() {
     ToolTip(, , , 2)
 }
 
-; The X hides the window. The hotkeys stay active; the launcher brings the window back.
-CloseMediaGUI(g, *) {
-    g.Hide()
-    return 1
-}
 
-MediaRefresh() {
-    global mediaShownVol, mediaShownMute, mediaShownApp
-    if (!IsObject(mediaGui) || !DllCall("IsWindowVisible", "Ptr", mediaGui.Hwnd)
-        || WinGetMinMax("ahk_id " mediaGui.Hwnd) = -1)       ; hidden or minimized: nothing to show
-        return
-    sessions := MediaSessions()
-    exe := MediaTarget(sessions)
-    st := (exe != "") ? MediaAppState(sessions, exe) : ""
-    vol := IsObject(st) ? st.pct : 0
-    muted := IsObject(st) ? st.muted : false
-    if (exe != mediaShownApp || vol != mediaShownVol || muted != mediaShownMute) {
-        mediaShownApp := exe, mediaShownVol := vol, mediaShownMute := muted
-        if (mediaSlider.Value != vol)
-            mediaSlider.Value := vol
-        mediaSlider.Enabled := (exe != "")
-        mediaPct.Text := (exe = "") ? "nothing playing" : MediaAppName(exe) "  " (muted ? "muted" : vol "%")
-        mediaPct.SetFont("s10 norm c" ((exe = "") ? UI_MUTED : muted ? COL_WARN : UI_TEXT), UI_FONT)
-        mediaMuteBtn.Text := muted ? Chr(0xE767) : Chr(0xE74F)   ; muted: show "unmute"
-    }
-    song := SpotifySong()
-    SetIfChanged(mediaNow, song != "" ? "Spotify:  " song : "Controls Spotify, YouTube and other players")
-}
 
-; The song Spotify shows in its window title ("Artist - Song"), or "" when paused or not running.
-SpotifySong() {
-    DetectHiddenWindows(true)                     ; Spotify can sit hidden in the tray
-    try {
-        for hwnd in WinGetList("ahk_exe Spotify.exe") {
-            title := WinGetTitle(hwnd)
-            if (InStr(title, " - ") && InStr(WinGetClass(hwnd), "Chrome_WidgetWin"))
-                return title
-        }
-    }
-    return ""
-}

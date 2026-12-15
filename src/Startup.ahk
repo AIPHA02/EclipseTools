@@ -54,8 +54,6 @@ A_TrayMenu.Add("Open launcher", ShowLauncher)
 A_TrayMenu.Add("Grid Overlay", OpenGridGUI)
 A_TrayMenu.Add("Egg Timer", OpenEggGUI)
 A_TrayMenu.Add("Honey Tree Timer", OpenHoneyGUI)
-if MEDIA_ENABLED
-    A_TrayMenu.Add("Media Controls", OpenMediaGUI)
 A_TrayMenu.Add("Subway Surfers", ToggleSubway)
 A_TrayMenu.Add()
 A_TrayMenu.Add("Exit", LauncherClose)         ; asks first while a timer is running, like the launcher's X

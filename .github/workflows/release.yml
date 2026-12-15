@@ -1,5 +1,5 @@
 # Builds both versions on GitHub's servers, so nobody has to install AutoHotkey or compile them:
-# PokemmoTools.exe (with Media Controls) and PokemmoTools-NoMedia.exe (without).
+# PokemmoTools.exe (with the music buttons in the timers) and PokemmoTools-NoMedia.exe (without).
 #
 #   Release:    create a release with a new tag on GitHub (v1.2.3 or 1.2.3), or push such a tag.
 #               Both exes, their SHA-256 checksums and a build attestation are attached.

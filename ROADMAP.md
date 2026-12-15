@@ -52,7 +52,7 @@ The program can't be run where it's written, so every check that catches mistake
       (like the grid), for people who don't want a window.
 - [ ] **P3 S: Sound packs.** A few built-in sound choices besides picking your own file.
 
-## Phase 5: Media Controls
+## Phase 5: Media buttons
 
 - [ ] **P2 S: Show the controlled app** (e.g. "Spotify") in the timer strip's tooltip.
 - [ ] **P3 S: Optional:** let the keyboard's volume knob change the playing app instead of Windows.

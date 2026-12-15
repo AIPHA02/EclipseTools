@@ -4,31 +4,22 @@
 ;  which can be minimized and has its own "Pin on top" toggle.
 ; ============================================================================
 APP_TITLE   := "PokeMMO Tools"
-LAUNCHER_BG := TEMP_PREFIX (MEDIA_ENABLED ? "background.jpg" : "background_nomedia.jpg")   ; each version its own file
+LAUNCHER_BG := TEMP_PREFIX "background.jpg"
 
-; The picture (assets/background.jpg, 960x1440, 2:3) draws one row per tool; the edition without Media
-; Controls uses assets/background_nomedia.jpg (960x1280, 3:4, four rows). These numbers are fractions of the
-; window and must match tools/make_background.py (its pixel values divided by 960 wide / the picture's height).
+; The picture (assets/background.jpg, 960x1280, 3:4) draws one row per tool, four rows.
+; These numbers are fractions of the window and must match tools/make_background.py
+; (its pixel values divided by 960 wide / 1280 high).
 LAUNCHER_ROW_X  := 0.041667            ; the rows span 40..920 of 960
 LAUNCHER_ROW_W  := 0.916667
 LAUNCHER_LABEL_X := 0.183333           ; where the text starts, right of the icon (176 of 960)
 LAUNCHER_LABEL_W := 0.708333           ; ...and ends before the chevron (856 of 960)
 LAUNCHER_PIP_RIGHT := 0.041667         ; footer margin on the right (and on the left for the version)
-if MEDIA_ENABLED {
-    LAUNCHER_ASPECT := 0.666667        ; client width / height (2:3)
-    LAUNCHER_PIP_Y := 0.972222         ; vertical centre of the footer line (1400 of 1440)
-    ; name, top and height of each row (568, 728, 888, 1048, 1208 and 144 of 1440)
-    LAUNCHER_LAYOUT := [["Grid", 0.394444, 0.1], ["Egg", 0.505556, 0.1], ["Honey", 0.616667, 0.1]
-                      , ["Media", 0.727778, 0.1], ["Subway", 0.838889, 0.1]]
-    LAUNCHER_H := 510, LAUNCHER_MIN_H := 383
-} else {
-    LAUNCHER_ASPECT := 0.75            ; 3:4
-    LAUNCHER_PIP_Y := 0.96875          ; 1240 of 1280
-    ; 568, 728, 888, 1048 and 144 of 1280
-    LAUNCHER_LAYOUT := [["Grid", 0.44375, 0.1125], ["Egg", 0.56875, 0.1125]
-                      , ["Honey", 0.69375, 0.1125], ["Subway", 0.81875, 0.1125]]
-    LAUNCHER_H := 453, LAUNCHER_MIN_H := 340
-}
+LAUNCHER_ASPECT := 0.75                ; client width / height (3:4)
+LAUNCHER_PIP_Y := 0.96875              ; vertical centre of the footer line (1240 of 1280)
+; name, top and height of each row (568, 728, 888, 1048 and 144 of 1280)
+LAUNCHER_LAYOUT := [["Grid", 0.44375, 0.1125], ["Egg", 0.56875, 0.1125]
+                  , ["Honey", 0.69375, 0.1125], ["Subway", 0.81875, 0.1125]]
+LAUNCHER_H := 453, LAUNCHER_MIN_H := 340
 LAUNCHER_LABEL_H := 22                 ; the label (s11) and the description (s8) are stacked, centred in the row
 LAUNCHER_DESC_H  := 18                 ; (window units, like the other control sizes)
 SUBWAY_DESC_IDLE := "Gameplay clip in a small window"
@@ -61,8 +52,6 @@ BuildLauncher() {
     AddLauncherRow(launcher, "Grid", "Grid Overlay", "Click-through grid for the PC box", OpenGridGUI)
     AddLauncherRow(launcher, "Egg", "Egg Timer", "Hatch alert synced to the server tick", OpenEggGUI)
     AddLauncherRow(launcher, "Honey", "Honey Tree Timer", "One-hour respawn timer", OpenHoneyGUI)
-    if MEDIA_ENABLED
-        AddLauncherRow(launcher, "Media", "Media Controls", "Play, pause, skip and volume", OpenMediaGUI)
     AddLauncherRow(launcher, "Subway", "Subway Surfers", SUBWAY_DESC_IDLE, ToggleSubway)
 
     ; footer: the version on the left, the pin toggle on the right

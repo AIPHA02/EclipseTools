@@ -19,7 +19,7 @@ The settings file `Settings.ini` is created next to the script (or in `%AppData%
 | `src/Version.ahk` | `APP_VERSION`. The build replaces it with the release version. |
 | `src/embedded/` | **Generated.** Pictures, sounds and the video as base64 so the exe is one file. |
 | `assets/` | The source files for `src/embedded/`. |
-| `tools/` | `embed_assets.py` (assets to `src/embedded/`), `bundle.py` (one flat script per version, in `dist/`), `check_static.py` (static checks, also run by the build), `make_background.py` (the five-row launcher picture). |
+| `tools/` | `embed_assets.py` (assets to `src/embedded/`), `bundle.py` (one flat script per version, in `dist/`), `check_static.py` (static checks, also run by the build), `make_background.py` (the launcher picture). |
 
 After changing anything in `assets/`, run `python tools/embed_assets.py` and commit the result.
 
@@ -37,8 +37,8 @@ There are no automated tests yet (the timing maths is the best candidate if you 
 - Grid: toggle key shows and hides the grid, Pick area works, profiles can be added and shared.
 - Egg timer: set the tick second, start a cycle, the heads-up and hatch sounds play, the clock status says "synced".
 - Honey timer: start, restart, clear.
-- Media Controls: buttons, app volume, hotkeys.
-- Both `PokemmoTools.ahk` and `PokemmoTools-NoMedia.ahk` start; the NoMedia launcher has four rows.
+- Media buttons in the Egg Timer and Honey Tree Timer: play/pause, skip, app volume.
+- Both `PokemmoTools.ahk` and `PokemmoTools-NoMedia.ahk` start; the NoMedia exe has no media buttons in the timers.
 - Close and reopen: windows come back where you left them.
 
 ## Pull requests

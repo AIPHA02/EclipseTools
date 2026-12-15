@@ -17,7 +17,7 @@ MEDIA_ENABLED := false              ; this edition has no Media Controls (Pokemm
 #Include src\Common.ahk
 #Include src\Clock.ahk
 #Include src\embedded\Sounds.ahk
-#Include src\embedded\BackgroundNoMedia.ahk   ; the launcher picture with four rows
+#Include src\embedded\Background.ahk
 #Include src\embedded\SubwayVideo.ahk
 #Include src\GridOverlay.ahk
 #Include src\EggTimer.ahk

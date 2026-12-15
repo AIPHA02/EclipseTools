@@ -18,6 +18,11 @@ COL_GOOD  := "30D158"
 COL_WARN  := "FF9F0A"
 COL_BAD   := "FF453A"
 UI_FONT   := "Segoe UI"
+UI_FILL_FOCUS := "3A3A3C"             ; an input field while it has the keyboard focus
+; type scale used by the helpers: rows, small controls (buttons in a row, toggles), captions and hints
+UI_BODY    := "s10 norm"
+UI_SMALL   := "s9 norm"
+UI_CAPTION := "s8 norm"
 CARD_X := 8, CARD_W := 344            ; cards in a 360 px wide window; content stays at x 20..340
 CARD_RADIUS := 12
 
@@ -329,18 +334,18 @@ FlashTaskbar(g) {
 }
 
 AddLabel(g, x, y, w, text) {                             ; row label, like an iOS list row
-    g.SetFont("s10 norm", UI_FONT)
+    g.SetFont(UI_BODY, UI_FONT)
     return g.Add("Text", Format("x{} y{} w{} h24 +0x200 c{}", x, y, w, UI_TEXT), text)
 }
 
 AddHint(g, x, y, w, text) {                              ; small grey text
-    g.SetFont("s8 norm", UI_FONT)
+    g.SetFont(UI_CAPTION, UI_FONT)
     return g.Add("Text", Format("x{} y{} w{} h24 +0x200 c{}", x, y, w, UI_MUTED), text)
 }
 
 ; The "▲ Compact" / "▼ Expand" switch, top-left on the ground (Egg Timer, Honey Tree Timer).
 AddCompactToggle(g, compact, onToggle) {
-    g.SetFont("s9 norm", UI_FONT)
+    g.SetFont(UI_SMALL, UI_FONT)
     t := g.Add("Text", Format("x20 y10 w100 h20 c{} Background{}", ACCENT, UI_GROUND), CompactLabel(compact))
     t.OnEvent("Click", onToggle)
     return t
@@ -350,7 +355,7 @@ CompactLabel(compact) => compact ? "▼ Expand" : "▲ Compact"
 
 ; A section title above a card, on the black ground ("SOUNDS"), like iOS grouped lists.
 AddSection(g, y, text) {
-    g.SetFont("s8 norm", UI_FONT)
+    g.SetFont(UI_CAPTION, UI_FONT)
     return g.Add("Text", Format("x20 y{} w300 h16 c{} Background{}", y, UI_MUTED, UI_GROUND), StrUpper(text))
 }
 
@@ -358,34 +363,62 @@ AddSeparator(g, y, x, w) {                               ; hairline between rows
     g.Add("Text", Format("x{} y{} w{} h1 Background{}", x, y, w, UI_LINE))
 }
 
+; An input field. It turns a shade lighter while it has the keyboard focus, so it is clear where typing goes.
+; (Callers add their own Focus / LoseFocus handlers; these run first and return nothing, so theirs still run.)
 AddEdit(g, x, y, w, value, opts := "") {
-    g.SetFont("s10 norm", UI_FONT)
-    return g.Add("Edit", Format("x{} y{} w{} h24 c{} Background{} -E0x200 {}", x, y, w, UI_TEXT, UI_FILL, opts), value)
+    g.SetFont(UI_BODY, UI_FONT)
+    ed := g.Add("Edit", Format("x{} y{} w{} h24 c{} Background{} -E0x200 {}", x, y, w, UI_TEXT, UI_FILL, opts), value)
+    ed.OnEvent("Focus", EditFocusCue.Bind(true))
+    ed.OnEvent("LoseFocus", EditFocusCue.Bind(false))
+    return ed
+}
+
+EditFocusCue(focused, ctrl, *) {
+    try ctrl.Opt("Background" (focused ? UI_FILL_FOCUS : UI_FILL))
 }
 
 ; A flat button: a rounded pill drawn on the window's canvas with the text on top (see Canvas below).
 ; style: "" = grey pill with blue text, "primary" = blue pill with white text.
 ; In a window without a canvas it is a plain rectangle of exactly x, y, w, h. Returns the text control (click target).
+; Hover and press feedback: a grey pill's blue text brightens under the mouse and dims while pressed;
+; a primary (blue) pill turns a lighter blue under the mouse and a deeper blue while pressed.
 AddButton(g, x, y, w, h, text, onClick, font := "s10 norm", style := "", face := UI_FONT) {
-    fill := (style = "primary") ? ACCENT : UI_FILL
-    col  := (style = "primary") ? "FFFFFF" : ACCENT
+    primary := (style = "primary")
+    fill := primary ? ACCENT : UI_FILL
+    col  := primary ? "FFFFFF" : ACCENT
     r := CanvasOf(g) ? Min(8, h // 2) : 0
-    if r
-        CanvasPill(g, x, y, w, h, fill, r)
+    pill := r ? CanvasPill(g, x, y, w, h, fill, r) : ""
     g.SetFont(font, face)
     ; on a pill the text sits inside its straight part, so its square corners never show
     inset := r ? 1 : 0
     btn := g.Add("Text", Format("x{} y{} w{} h{} +0x200 Center c{} Background{}", x + r // 2, y + inset, w - r, h - 2 * inset, col, fill), text)
     btn.OnEvent("Click", FlatButtonClick.Bind(onClick))
-    flatButtons[btn.Hwnd] := {on: true, color: col}
+    downFill := primary ? BlendColor(ACCENT, UI_GROUND, 0.3) : fill
+    flatButtons[btn.Hwnd] := {on: true, color: col, ctrl: btn, pill: pill, look: "normal"
+        , fill: fill, hoverFill: primary ? BlendColor(ACCENT, "FFFFFF", 0.15) : fill, downFill: downFill
+        , hoverText: primary ? col : BlendColor(ACCENT, "FFFFFF", 0.3)
+        , downText: BlendColor(col, downFill, primary ? 0.15 : 0.45)
+        , shownText: col, shownFill: fill}
     if !windowButtons.Has(g.Hwnd)
         windowButtons[g.Hwnd] := []
     windowButtons[g.Hwnd].Push(btn.Hwnd)
     return btn
 }
 
-flatButtons := Map()                  ; text control handle -> {on, color}
+; Mixes two "RRGGBB" colours: t = 0 gives a, t = 1 gives b.
+BlendColor(a, b, t) {
+    a := Integer("0x" a), b := Integer("0x" b), out := ""
+    for shift in [16, 8, 0] {
+        ca := (a >> shift) & 0xFF, cb := (b >> shift) & 0xFF
+        out .= Format("{:02X}", Round(ca + (cb - ca) * t))
+    }
+    return out
+}
+
+flatButtons := Map()                  ; text control handle -> {on, color, ctrl, pill, look, colours...}
 OnMessage(0x203, FlatButtonDoubleClick)   ; WM_LBUTTONDBLCLK
+OnMessage(0x201, FlatButtonMouseDown)     ; WM_LBUTTONDOWN: pressed look
+OnMessage(0x202, FlatButtonMouseUp)       ; WM_LBUTTONUP: back to the hover look
 
 ; A quick second click on a Text control arrives as a double-click: AutoHotkey would report it as
 ; DoubleClick (not Click) and Windows would copy the button's text to the clipboard. Turn it back
@@ -401,6 +434,7 @@ windowButtons := Map()                ; window handle -> its flat buttons' handl
 ; Before a window is destroyed: drop what the shared lists keep about it, so a new window that
 ; Windows gives the same handle later never inherits it.
 ForgetWindow(g) {
+    global hoverHwnd
     try {
         h := g.Hwnd
         if canvases.Has(h) {                  ; free the canvas bitmap (the control doesn't on destroy)
@@ -411,6 +445,12 @@ ForgetWindow(g) {
         }
         if windowButtons.Has(h) {
             for b in windowButtons[h] {
+                if (b = hoverHwnd) {          ; the mouse was on it: stop watching it
+                    hoverHwnd := 0
+                    SetTimer(ShowButtonTip, 0)
+                    SetTimer(ButtonTipCheck, 0)
+                    ToolTip(, , , 2)
+                }
                 if flatButtons.Has(b)
                     flatButtons.Delete(b)
                 if buttonTips.Has(b)
@@ -438,10 +478,54 @@ SetButtonEnabled(btn, on) {
     if (b.on = (on ? true : false))
         return
     b.on := on ? true : false
-    btn.SetFont("c" (on ? b.color : UI_MUTED))
+    FlatButtonShow(btn.Hwnd)              ; a switched-off button shows no hover or press look
 }
 
-; ---- hover tooltips: what a button does, shown after the mouse rests on it for a moment
+; Sets a flat button's look ("normal", "hover" or "down") and draws it if that changes its colours.
+SetButtonLook(hwnd, look) {
+    if !flatButtons.Has(hwnd)
+        return
+    flatButtons[hwnd].look := look
+    FlatButtonShow(hwnd)
+}
+
+FlatButtonShow(hwnd) {
+    b := flatButtons[hwnd]
+    look := b.on ? b.look : "normal"
+    text := !b.on ? UI_MUTED : (look = "hover") ? b.hoverText : (look = "down") ? b.downText : b.color
+    fill := (look = "hover") ? b.hoverFill : (look = "down") ? b.downFill : b.fill
+    try {                                 ; the window may be gone already
+        if (fill != b.shownFill) {
+            b.shownFill := fill
+            b.ctrl.Opt("Background" fill)
+            if IsObject(b.pill) {
+                b.pill.color := fill
+                CanvasRefresh(b.ctrl.Gui, b.pill)
+            }
+        }
+        if (text != b.shownText) {
+            b.shownText := text
+            b.ctrl.SetFont("c" text)
+        }
+    }
+}
+
+FlatButtonMouseDown(wParam, lParam, msg, hwnd) {
+    if !flatButtons.Has(hwnd)
+        return                            ; (no return value: other handlers of this message still run)
+    if (hwnd != hoverHwnd)
+        HoverEnter(hwnd)                  ; e.g. clicked without moving the mouse first
+    SetButtonLook(hwnd, "down")
+}
+
+FlatButtonMouseUp(wParam, lParam, msg, hwnd) {
+    if (flatButtons.Has(hwnd) && flatButtons[hwnd].look = "down")
+        SetButtonLook(hwnd, (hwnd = hoverHwnd) ? "hover" : "normal")
+}
+
+; ---- hover: flat buttons light up under the mouse, and buttons with a tip show what they do
+; after the mouse rests on them for a moment. One button at a time; a 100 ms check runs only
+; while the mouse is on one, and notices when it leaves the window.
 buttonTips := Map()                   ; button handle -> text
 hoverHwnd := 0
 OnMessage(0x200, ButtonTipMouseMove)  ; WM_MOUSEMOVE
@@ -451,12 +535,34 @@ SetButtonTip(ctrl, text) {
 }
 
 ButtonTipMouseMove(wParam, lParam, msg, hwnd) {
-    global hoverHwnd
-    if (hwnd = hoverHwnd || !buttonTips.Has(hwnd))
+    if (hwnd = hoverHwnd)
         return
+    known := buttonTips.Has(hwnd) || flatButtons.Has(hwnd)
+    if (hoverHwnd)
+        HoverLeave()                      ; moved from a button onto something else in our windows
+    if known
+        HoverEnter(hwnd)
+}
+
+HoverEnter(hwnd) {
+    global hoverHwnd
+    if hoverHwnd
+        HoverLeave()
     hoverHwnd := hwnd
-    SetTimer(ShowButtonTip, -450)
+    SetButtonLook(hwnd, "hover")
+    if buttonTips.Has(hwnd)
+        SetTimer(ShowButtonTip, -450)
     SetTimer(ButtonTipCheck, 100)
+}
+
+HoverLeave() {
+    global hoverHwnd
+    old := hoverHwnd
+    hoverHwnd := 0
+    SetTimer(ShowButtonTip, 0)
+    SetTimer(ButtonTipCheck, 0)
+    ToolTip(, , , 2)
+    SetButtonLook(old, "normal")
 }
 
 ShowButtonTip() {
@@ -464,17 +570,20 @@ ShowButtonTip() {
         ToolTip(buttonTips[hoverHwnd], , , 2)
 }
 
-; Hides the tooltip once the mouse has left the button.
+; Ends the hover once the mouse has left the button (also out of the window, where we get no
+; mouse messages), and ends a press whose button-up went elsewhere.
 ButtonTipCheck() {
-    global hoverHwnd
     ctl := 0
     try MouseGetPos(, , , &ctl, 2)
-    if (ctl = hoverHwnd)
+    if (ctl != hoverHwnd) {
+        HoverLeave()
         return
-    hoverHwnd := 0
-    SetTimer(ShowButtonTip, 0)
-    SetTimer(ButtonTipCheck, 0)
-    ToolTip(, , , 2)
+    }
+    if (flatButtons.Has(ctl) && flatButtons[ctl].look = "down") {
+        vk := DllCall("GetSystemMetrics", "Int", 23) ? 2 : 1    ; SM_SWAPBUTTON: the primary button
+        if (DllCall("GetAsyncKeyState", "Int", vk, "Short") >= 0)
+            SetButtonLook(ctl, "hover")
+    }
 }
 
 ; ============================================================================
@@ -525,29 +634,60 @@ CanvasCard(g, y, h := 0, x := CARD_X, w := CARD_W) {
     return shape
 }
 
+; A pill: returns the shape ("" without a canvas), so its colour can change later (see CanvasRefresh).
 CanvasPill(g, x, y, w, h, color, r) {
-    if (c := CanvasOf(g))
-        c.shapes.Push({kind: "pill", x: x, y: y, w: w, h: h, color: color, r: r})
+    if !(c := CanvasOf(g))
+        return ""
+    shape := {kind: "pill", x: x, y: y, w: w, h: h, color: color, r: r}
+    c.shapes.Push(shape)
+    return shape
 }
 
 ; Draws the ground and every shape at the picture's real pixel size.
 CanvasPaint(g) {
     c := CanvasOf(g)
-    if !c
+    if (c && CanvasRender(c))
+        WinRedraw(g.Hwnd)                     ; the picture was drawn over the controls: draw them on top again
+}
+
+; After a shape's colour changed (a button under the mouse): draws the picture again, but shows only
+; that shape's area anew, with the controls on it, so the rest of the window doesn't flicker.
+CanvasRefresh(g, shape) {
+    c := CanvasOf(g)
+    if (!c || !gdipReady)
         return
+    pic := c.pic.Hwnd
+    DllCall("SendMessage", "Ptr", pic, "UInt", 0xB, "Ptr", 0, "Ptr", 0)       ; WM_SETREDRAW off: the new
+    try {                                                                      ; picture must not paint over
+        done := CanvasRender(c)                                                ; the controls right away
+    } finally {
+        DllCall("SendMessage", "Ptr", pic, "UInt", 0xB, "Ptr", 1, "Ptr", 0)
+    }
+    if !done
+        return
+    sc := c.scale, rc := Buffer(16)
+    NumPut("Int", Floor(shape.x * sc) - 1, "Int", Floor(shape.y * sc) - 1
+         , "Int", Ceil((shape.x + shape.w) * sc) + 1, "Int", Ceil((shape.y + shape.h) * sc) + 1, rc)
+    ; RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW: the picture (first in z-order), then the controls on it
+    DllCall("RedrawWindow", "Ptr", g.Hwnd, "Ptr", rc, "Ptr", 0, "UInt", 0x181)
+}
+
+; Draws every shape into a new bitmap and gives it to the picture. Returns true if it did.
+CanvasRender(c) {
     try WinGetPos(, , &pw, &ph, c.pic.Hwnd)
     catch
-        return
+        return false
     if (pw < 1 || ph < 1)
-        return
+        return false
     if !EnsureGdip() {                        ; no GDI+: plain colours, still readable
         c.pic.Opt("Background" UI_GROUND)
-        return
+        return false
     }
     sc := pw / c.w                            ; pixels per window unit (display scaling)
+    c.scale := sc
     bmp := 0, gfx := 0, hbm := 0
     if DllCall("gdiplus\GdipCreateBitmapFromScan0", "Int", pw, "Int", ph, "Int", 0, "Int", 0x26200A, "Ptr", 0, "Ptr*", &bmp)
-        return
+        return false
     DllCall("gdiplus\GdipGetImageGraphicsContext", "Ptr", bmp, "Ptr*", &gfx)
     DllCall("gdiplus\GdipSetSmoothingMode", "Ptr", gfx, "Int", 4)          ; anti-aliased
     DllCall("gdiplus\GdipSetPixelOffsetMode", "Ptr", gfx, "Int", 4)        ; half: crisp edges
@@ -573,20 +713,20 @@ CanvasPaint(g) {
     DllCall("gdiplus\GdipDeleteGraphics", "Ptr", gfx)
     DllCall("gdiplus\GdipDisposeImage", "Ptr", bmp)
     if !hbm
-        return
+        return false
     old := DllCall("SendMessage", "Ptr", c.pic.Hwnd, "UInt", 0x172, "Ptr", 0, "Ptr", hbm, "Ptr")   ; STM_SETIMAGE
     if old
         DllCall("DeleteObject", "Ptr", old)
     if (DllCall("SendMessage", "Ptr", c.pic.Hwnd, "UInt", 0x173, "Ptr", 0, "Ptr", 0, "Ptr") != hbm)   ; the control kept a copy
         DllCall("DeleteObject", "Ptr", hbm)
-    WinRedraw(g.Hwnd)                         ; the picture was drawn over the controls: draw them on top again
+    return true
 }
 
 ; ============================================================================
 ; The PiP (always on top) toggle: identical, top-right, in every window.
 ; `right` = x of the right edge, `y` = top. Pass transparent for a window with a background picture.
 AddPiPToggle(g, key, right, y, transparent := false) {
-    g.SetFont("s9 norm", UI_FONT)
+    g.SetFont(UI_SMALL, UI_FONT)
     bg := transparent ? "BackgroundTrans" : CanvasOf(g) ? "Background" UI_GROUND : ""   ; on the ground, above the cards
     ctl := g.Add("Text", Format("x{} y{} w84 h20 Right {} vTxtPiP", right - 84, y, bg))
     ctl.OnEvent("Click", TogglePiP.Bind(g, key))
@@ -602,19 +742,19 @@ ApplyPiP(g, key) {
     on := pip[key]
     g.Opt(on ? "+AlwaysOnTop" : "-AlwaysOnTop")
     g["TxtPiP"].Text := on ? "Pinned" : "Pin on top"
-    g["TxtPiP"].SetFont("s9 norm c" (on ? ACCENT : UI_MUTED), UI_FONT)
+    g["TxtPiP"].SetFont(UI_SMALL " c" (on ? ACCENT : UI_MUTED), UI_FONT)
     try WinRedraw(g.Hwnd)                 ; no leftover pixels from the previous text
 }
 
 ; Footer shared by the timers: sync dot, atomic time of day, sync status, Sync button.
 ; Returns the controls for UpdateClockFooter().
 AddClockFooter(g, y) {
-    g.SetFont("s12", UI_FONT)
+    g.SetFont("s12 norm", UI_FONT)              ; norm: not bold from an earlier SetFont
     dot := g.Add("Text", "x20 y" y " w16 h24 +0x200 c" COL_BAD, Chr(0x25CF))
     g.SetFont("s12 bold", "Consolas")
     time := g.Add("Text", "x40 y" y " w84 h24 +0x200 c" UI_TEXT, "--:--:--")
     status := AddHint(g, 130, y, 140, "")
-    AddButton(g, 274, y, 66, 24, "Sync", StartClockSync, "s9 norm")
+    AddButton(g, 274, y, 66, 24, "Sync", StartClockSync, UI_SMALL)
     return {dot: dot, time: time, status: status, dotColor: ""}
 }
 
@@ -717,16 +857,16 @@ BuiltinSoundPath(kind) {
 ; `toggle` turns the label into a checkbox: {on: bool, handler: fn}.
 AddSoundRow(g, kind, label, y, toggle := "") {
     if IsObject(toggle) {
-        g.SetFont("s10 norm", UI_FONT)
+        g.SetFont(UI_BODY, UI_FONT)
         chk := g.Add("Checkbox", Format("x20 y{} w70 h24 -Theme c{} {}", y, UI_TEXT, toggle.on ? "Checked" : ""), label)
         chk.OnEvent("Click", toggle.handler)
     } else {
         AddLabel(g, 20, y, 70, label)
     }
     name := AddHint(g, 94, y, 100, "")
-    AddButton(g, 200, y, 44, 24, "Pick", PickSoundFile.Bind(kind), "s9 norm")
-    AddButton(g, 248, y, 44, 24, "Test", (*) => PlayAlertSound(kind), "s9 norm")
-    reset := AddButton(g, 296, y, 44, 24, "Reset", (*) => SetSoundFile(kind, ""), "s9 norm")
+    AddButton(g, 200, y, 44, 24, "Pick", PickSoundFile.Bind(kind), UI_SMALL)
+    AddButton(g, 248, y, 44, 24, "Test", (*) => PlayAlertSound(kind), UI_SMALL)
+    reset := AddButton(g, 296, y, 44, 24, "Reset", (*) => SetSoundFile(kind, ""), UI_SMALL)
     soundRows[kind] := {name: name, reset: reset}
     RefreshSoundRows()
 }
@@ -756,7 +896,7 @@ RefreshSoundRows() {
 ; Volume row: label, slider, percentage.
 AddVolumeRow(g, y) {
     AddLabel(g, 20, y, 70, "Volume")
-    g.SetFont("s9 norm", UI_FONT)
+    g.SetFont(UI_SMALL, UI_FONT)
     ; AltSubmit: the value (and the % next to it) follows the thumb while dragging, not only on release
     sld := g.Add("Slider", Format("x94 y{} w190 h24 Range0-100 AltSubmit NoTicks -Theme Background{}", y, UI_BG), masterVolume)
     pct := g.Add("Text", Format("x290 y{} w50 h24 +0x200 Right c{}", y, UI_TEXT), masterVolume "%")

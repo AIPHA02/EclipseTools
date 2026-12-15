@@ -48,7 +48,7 @@ GRID_COLS         := 10
 GRID_ROWS         := 6
 GRID_LINE_PX      := 3                ; default line width; the Breed frame is 1 px thicker
 
-GRID_COLX := [104, 164, 224, 284, 344]     ; settings window columns: X, Y, W, H, Color (52 wide, 8 apart; Color 72)
+GRID_COLX := [104, 164, 224, 284, 344]     ; settings window columns: X, Y, W, H, Color (52 wide, 8 apart; Color 70)
 GRID_MAX_PX := 100000                       ; sanity limit for any coordinate or size
 
 ; The two profiles every install starts with (also the template for "New").
@@ -174,7 +174,7 @@ ReadGridValue(section, key, field, def) {
 
 IsColorField(field) => InStr(field, "Color") > 0
 IsHexColor(s) => RegExMatch(s, "i)^[0-9A-F]{6}$")
-IsValidGridName(name) => (name = Trim(name) && RegExMatch(name, "^[\p{L}\p{N} .@()×-]{1,32}$"))
+IsValidGridName(name) => (name = Trim(name) && RegExMatch(name, "^[\p{L}\p{N} .@()×-]{1," GRID_NAME_MAX "}\z"))
 
 ; `name`, or "name (2)", "name (3)" ... if a profile (other than gridProfiles[skip]) already has it.
 UniqueGridName(name, list, skip := 0) {
@@ -322,11 +322,12 @@ StartGridOverlay(show := true, *) {
         prev.Destroy()
 
     ; the toggle key is only grabbed while an overlay exists
-    if !SetGridHotkey(gridToggleKey) {
+    bound := SetGridHotkey(gridToggleKey)
+    if !bound {
         gridToggleKey := GRID_DEFAULT_KEY
-        SetGridHotkey(gridToggleKey)
+        bound := SetGridHotkey(gridToggleKey)
     }
-    note := cfg["Name"] "`n[" gridToggleKey "] shows / hides the grid"
+    note := cfg["Name"] "`n" (bound ? "[" gridToggleKey "] shows / hides the grid" : "No toggle key: set one in Grid Overlay")
     if (!GridMonitorAt(cfg["GridX"] + cfg["GridW"] // 2, cfg["GridY"] + cfg["GridH"] // 2)
      && !GridMonitorAt(cfg["BreedX"] + cfg["BreedW"] // 2, cfg["BreedY"] + cfg["BreedH"] // 2))
         note .= "`nIt is outside every screen: press Fit on screen to bring it back."
@@ -517,7 +518,7 @@ BuildSetupWindows(s, p) {
         s.ctrls[which] := list
     }
     c.Show(pos)
-    ln.Show(pos)                                  ; shown first: laying out a hidden window would show it early
+    ln.Show(pos)                                  ; before the first layout: laying out a hidden window would show it early
     LayoutSetupLines(s)
     s.bar := BuildSetupBar(s)
 }
@@ -537,8 +538,7 @@ LayoutSetupLines(s) {
             for cy in [y, y + q["H"]]
                 rects.Push([cx - hs // 2, cy - hs // 2, hs, hs])
         ctrls := s.ctrls[which]
-        ; WM_SETREDRAW off: all lines move in one frame. DllCall, not SendMessage(): the window is still
-        ; hidden the first time, and AutoHotkey's window commands don't find hidden windows
+        ; WM_SETREDRAW off: all lines move in one frame
         DllCall("SendMessage", "Ptr", s.lines.Hwnd, "UInt", 0xB, "Ptr", 0, "Ptr", 0)
         for i, r in rects
             ctrls[i].Move(r[1], r[2], r[3], r[4])
@@ -810,8 +810,8 @@ OpenGridGUI(*) {
     CanvasPaint(g)
 }
 
-; Closing the window ends the tool, unless a grid is on screen: then the grid
-; stays (toggle key + tray icon).
+; Closing the window keeps a grid that is on screen (toggle key + tray icon)
+; and cancels a running setup.
 CloseGridGUI(*) {
     global gridGui, gridProfileDdl
     EndGridSetup(false)                           ; closing the window cancels a running setup
@@ -868,7 +868,7 @@ SelectGridProfile(idx) {
     RefreshGridList()
     LoadGridEditor()
     if IsObject(gridOverlay)
-        StartGridOverlay()
+        StartGridOverlay(gridVisible)             ; a grid hidden with the toggle key stays hidden
 }
 
 OnGridProfileChange(ctrl, *) {
@@ -942,6 +942,8 @@ DeleteGridProfile(*) {
 CopyGridCode(*) {
     if !ApplyGridEditor(false, false)             ; share what the fields show, not older saved numbers
         return
+    if IsObject(gridOverlay)                      ; those numbers are saved now: the grid shows them too
+        StartGridOverlay(gridVisible)
     try {
         A_Clipboard := GridShareCode(gridProfiles[gridActive])
     } catch {
@@ -1043,7 +1045,8 @@ SaveGridFromGui(*) {
     ApplyGridEditor(true, true)
 }
 
-; Reset: line width and opacity back to their defaults, saved right away (the other fields stay as typed).
+; Reset: line width and opacity back to their defaults, then saved right away like Save
+; (with whatever the other fields show).
 ResetGridStyle(*) {
     gridEdits["LineWidth"].Value := GRID_LINE_PX
     gridEdits["Opacity"].Value := 100
@@ -1124,7 +1127,7 @@ ApplyGridEditor(announce, refresh) {
 
     if (refresh && IsObject(gridOverlay)) {       ; apply right away
         SetGridHotkey(gridToggleKey)
-        StartGridOverlay()
+        StartGridOverlay(gridVisible)             ; a grid hidden with the toggle key stays hidden
     }
     if announce
         ShowTip("Saved", 1500)

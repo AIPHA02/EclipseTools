@@ -14,7 +14,6 @@ honeyEnd := 0                         ; atomic UTC ms when the tree is ready (0 
 honeyAlerted := false                 ; sound already played for this timer?
 honeyWarnMin := 0                     ; [Honey] WarnMinutes: early warning this long before the respawn (0 = off)
 honeyWarned := false                  ; early warning already given for this timer?
-honeyWarnEdit := ""
 honeyLoadPending := true              ; a saved timer is judged only after the clock has synced
 honeyGui := ""
 honeyCompact := false                 ; [Honey] Compact: only the countdown card
@@ -25,7 +24,6 @@ honeyShown := ""                      ; what the window currently shows (skips u
 
 InitHoney() {
     global honeyEnd, honeyWarnMin, honeyCompact
-    OnExit(SaveHoneyOnExit)
     e := IniRead(CONFIG_FILE, "Honey", "End", 0)
     honeyEnd := IsNumber(e) ? Number(e) : 0
     honeyCompact := (IniRead(CONFIG_FILE, "Honey", "Compact", 0) = 1)
@@ -37,12 +35,7 @@ InitHoney() {
 ; True while a timer is counting down (the launcher asks before exiting).
 HoneyTimerRunning() => (honeyEnd > 0 && AtomicNowMs() < honeyEnd)
 
-SaveHoneyOnExit(*) {
-    SaveHoney()
-    return 0
-}
-
-; [Honey] End in Settings.ini
+; [Honey] End in Settings.ini. Every change of honeyEnd saves it at once.
 SaveHoney() {
     try {
         IniWrite(Round(honeyEnd), CONFIG_FILE, "Honey", "End")
@@ -54,8 +47,10 @@ SaveHoney() {
 ; ============================================================================
 ;  Timer
 ; ============================================================================
+; Both buttons settle the timer for good: the check of a saved timer at the first sync must not undo them.
 HoneyStart(*) {
-    global honeyEnd, honeyAlerted, honeyWarned
+    global honeyEnd, honeyAlerted, honeyWarned, honeyLoadPending
+    honeyLoadPending := false
     honeyEnd := Round(AtomicNowMs() + HONEY_MS)
     honeyAlerted := false
     honeyWarned := false
@@ -64,7 +59,8 @@ HoneyStart(*) {
 }
 
 HoneyClear(*) {
-    global honeyEnd, honeyAlerted, honeyWarned
+    global honeyEnd, honeyAlerted, honeyWarned, honeyLoadPending
+    honeyLoadPending := false
     honeyEnd := 0
     honeyAlerted := false
     honeyWarned := false
@@ -130,7 +126,7 @@ OnHoneyWarnLeave(ctrl, *) {                     ; leaving the field: show the va
 ;  Window
 ; ============================================================================
 OpenHoneyGUI(*) {
-    global honeyGui, honeyShown, honeyTime, honeyStatus, honeyBtnStart, honeyBtnClear, honeyFooter, honeyWarnEdit
+    global honeyGui, honeyShown, honeyTime, honeyStatus, honeyBtnStart, honeyBtnClear, honeyFooter
     global honeyCompactTxt, honeyFullH, honeyCompactH
 
     if IsObject(honeyGui)
@@ -165,9 +161,10 @@ OpenHoneyGUI(*) {
     card := CanvasCard(g, y)
     y += 10
     AddLabel(g, 20, y, 70, "Warn")
-    honeyWarnEdit := AddEdit(g, 94, y, 56, honeyWarnMin, "Number Center Limit2")
-    honeyWarnEdit.OnEvent("Change", OnHoneyWarnEdit)
-    honeyWarnEdit.OnEvent("LoseFocus", OnHoneyWarnLeave)
+    warn := AddEdit(g, 94, y, 56, honeyWarnMin, "Number Center Limit2 vWarn")
+    warn.OnEvent("Change", OnHoneyWarnEdit)
+    warn.OnEvent("LoseFocus", OnHoneyWarnLeave)
+    warn.Visible := !honeyCompact          ; cut off in compact view: Tab must not reach it there
     AddHint(g, 158, y, 182, "minutes before · 0 = off")
     y += 32
     AddSeparator(g, y, 20, 320)
@@ -199,16 +196,18 @@ OpenHoneyGUI(*) {
     HoneyRefresh()
 }
 
-; The X only minimizes the window (the timer, its alert and the taskbar flash keep working);
-; the launcher button brings it back. Returning 1 stops AutoHotkey from destroying the window.
+; Compact: the window is cut off below the countdown card.
 ToggleHoneyCompact(*) {
     global honeyCompact
     honeyCompact := !honeyCompact
     honeyCompactTxt.Text := CompactLabel(honeyCompact)
+    honeyGui["Warn"].Visible := !honeyCompact
     honeyGui.Show("NA h" (honeyCompact ? honeyCompactH : honeyFullH))
     try IniWrite(honeyCompact ? 1 : 0, CONFIG_FILE, "Honey", "Compact")
 }
 
+; The X only minimizes the window (the timer, its alert and the taskbar flash keep working);
+; the launcher button brings it back. Returning 1 stops AutoHotkey from destroying the window.
 CloseHoneyGUI(g, *) {
     try WinMinimize("ahk_id " g.Hwnd)
     if (honeyEnd > 0 && !honeyAlerted)

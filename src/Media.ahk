@@ -27,12 +27,16 @@ MEDIA_HANDLERS := Map("PlayPause", MediaPlayPause, "Next", MediaNext, "Prev", Me
 
 mediaKeys := Map()                    ; action -> hotkey
 mediaGui := ""
+mediaCompact := false                 ; [Media] Compact: only the now-playing card
+mediaCompactTxt := "", mediaFullH := 0, mediaCompactH := 0
 mediaNow := "", mediaSlider := "", mediaPct := "", mediaMuteBtn := ""
 mediaShownVol := -1, mediaShownMute := -1, mediaShownApp := "-"
 mediaTargetExe := ""                  ; the app the volume buttons controlled last
 
 ; [Media] <action>Hotkey in Settings.ini. Hotkeys are bound at start, not only while the window is open.
 LoadMediaSettings() {
+    global mediaCompact
+    mediaCompact := (IniRead(CONFIG_FILE, "Media", "Compact", 0) = 1)
     for a in MEDIA_ACTIONS
         mediaKeys[a[1]] := Trim(IniRead(CONFIG_FILE, "Media", a[1] "Hotkey", ""))
     bad := ""
@@ -269,6 +273,7 @@ MediaIsMediaKey(key) => RegExMatch(key, "i)(Media_|Volume_|Launch_Media)") ? tru
 ; ============================================================================
 OpenMediaGUI(*) {
     global mediaGui, mediaNow, mediaSlider, mediaPct, mediaMuteBtn, mediaShownVol, mediaShownMute, mediaShownApp
+    global mediaCompactTxt, mediaFullH, mediaCompactH
 
     if IsObject(mediaGui) {
         ShowWindow(mediaGui)
@@ -278,6 +283,7 @@ OpenMediaGUI(*) {
 
     g := NewWindow("Media Controls", CloseMediaGUI)
     CanvasStart(g, MEDIA_W)                       ; first: the cards are drawn behind every control
+    mediaCompactTxt := AddCompactToggle(g, mediaCompact, ToggleMediaCompact)
     AddPiPToggle(g, "media", 340, 10)
 
     ; --- now playing (Spotify shows the song in its window title) and the three big buttons
@@ -292,6 +298,7 @@ OpenMediaGUI(*) {
         g.Add("Text", Format("x{} y128 w{} h16 Center c{}", cap[1], cap[2], UI_MUTED), cap[3])
     y := 128 + 16 + 10
     card.h := y - card.y
+    mediaCompactH := y + 10                       ; compact: just this card
 
     ; --- app volume
     y += 12
@@ -349,10 +356,19 @@ OpenMediaGUI(*) {
 
     mediaGui := g                                 ; only now can the refresh timer touch the window
     CanvasFinish(g, y)
-    ShowRemembered(g, "media", "w" MEDIA_W " h" y)
+    mediaFullH := y
+    ShowRemembered(g, "media", "w" MEDIA_W " h" (mediaCompact ? mediaCompactH : mediaFullH))
     CanvasPaint(g)
     MediaRefresh()
     SetTimer(MediaRefresh, 500)                   ; volume changed elsewhere, a new song in Spotify
+}
+
+ToggleMediaCompact(*) {
+    global mediaCompact
+    mediaCompact := !mediaCompact
+    mediaCompactTxt.Text := CompactLabel(mediaCompact)
+    mediaGui.Show("NA h" (mediaCompact ? mediaCompactH : mediaFullH))
+    try IniWrite(mediaCompact ? 1 : 0, CONFIG_FILE, "Media", "Compact")
 }
 
 ; An icon button in the Windows icon font.

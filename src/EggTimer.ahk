@@ -336,7 +336,7 @@ EggRowGap(g, y) {
 ToggleEggCompact(*) {
     global eggCompact
     eggCompact := !eggCompact
-    eggCompactTxt.Text := eggCompact ? "▼ Expand" : "▲ Compact"
+    eggCompactTxt.Text := CompactLabel(eggCompact)
     eggGui.Show("NA h" (eggCompact ? eggCompactH : eggFullH))
     SetTimer(SaveEggSettings, -400)
 }
@@ -364,9 +364,7 @@ OpenEggGUI(*) {
     CanvasStart(g, EGG_W)                     ; first: the cards are drawn behind every control
 
     ; --- toolbar, on the ground above the cards
-    g.SetFont("s9 norm", UI_FONT)
-    eggCompactTxt := g.Add("Text", "x20 y10 w100 h20 c" ACCENT " Background" UI_GROUND, eggCompact ? "▼ Expand" : "▲ Compact")
-    eggCompactTxt.OnEvent("Click", ToggleEggCompact)
+    eggCompactTxt := AddCompactToggle(g, eggCompact, ToggleEggCompact)
     AddPiPToggle(g, "egg", 340, 10)
 
     ; --- the countdown card (the part that stays when compact)

@@ -334,6 +334,16 @@ AddHint(g, x, y, w, text) {                              ; small grey text
     return g.Add("Text", Format("x{} y{} w{} h24 +0x200 c{}", x, y, w, UI_MUTED), text)
 }
 
+; The "▲ Compact" / "▼ Expand" switch, top-left on the ground (Egg Timer, Honey Tree Timer, Media Controls).
+AddCompactToggle(g, compact, onToggle) {
+    g.SetFont("s9 norm", UI_FONT)
+    t := g.Add("Text", Format("x20 y10 w100 h20 c{} Background{}", ACCENT, UI_GROUND), CompactLabel(compact))
+    t.OnEvent("Click", onToggle)
+    return t
+}
+
+CompactLabel(compact) => compact ? "▼ Expand" : "▲ Compact"
+
 ; A section title above a card, on the black ground ("SOUNDS"), like iOS grouped lists.
 AddSection(g, y, text, x := 20) {
     g.SetFont("s8 norm", UI_FONT)

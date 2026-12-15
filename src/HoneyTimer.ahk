@@ -17,15 +17,18 @@ honeyWarned := false                  ; early warning already given for this tim
 honeyWarnEdit := ""
 honeyLoadPending := true              ; a saved timer is judged only after the clock has synced
 honeyGui := ""
+honeyCompact := false                 ; [Honey] Compact: only the countdown card
+honeyCompactTxt := "", honeyFullH := 0, honeyCompactH := 0
 honeyTime := "", honeyStatus := "", honeyBtnStart := "", honeyBtnClear := ""
 honeyFooter := ""
 honeyShown := ""                      ; what the window currently shows (skips unchanged updates)
 
 InitHoney() {
-    global honeyEnd, honeyWarnMin
+    global honeyEnd, honeyWarnMin, honeyCompact
     OnExit(SaveHoneyOnExit)
     e := IniRead(CONFIG_FILE, "Honey", "End", 0)
     honeyEnd := IsNumber(e) ? Number(e) : 0
+    honeyCompact := (IniRead(CONFIG_FILE, "Honey", "Compact", 0) = 1)
     w := IniRead(CONFIG_FILE, "Honey", "WarnMinutes", 0)
     honeyWarnMin := IsInteger(w) ? Min(HONEY_WARN_MAX, Max(0, Integer(w))) : 0
     SetTimer(HoneyTick, 500)
@@ -128,6 +131,7 @@ OnHoneyWarnLeave(ctrl, *) {                     ; leaving the field: show the va
 ; ============================================================================
 OpenHoneyGUI(*) {
     global honeyGui, honeyShown, honeyTime, honeyStatus, honeyBtnStart, honeyBtnClear, honeyFooter, honeyWarnEdit
+    global honeyCompactTxt, honeyFullH, honeyCompactH
 
     if IsObject(honeyGui)
         return ShowWindow(honeyGui)
@@ -135,6 +139,7 @@ OpenHoneyGUI(*) {
 
     g := NewWindow("Honey Tree Timer", CloseHoneyGUI)
     CanvasStart(g, HONEY_W)                ; first: the cards are drawn behind every control
+    honeyCompactTxt := AddCompactToggle(g, honeyCompact, ToggleHoneyCompact)
     AddPiPToggle(g, "honey", 340, 10)
 
     ; --- the countdown card
@@ -151,6 +156,7 @@ OpenHoneyGUI(*) {
         y += 10 + 28
     }
     card.h := y + 12 - card.y
+    honeyCompactH := y + 12 + 10          ; compact: just the countdown card
 
     ; --- alert settings
     y += 12 + 20
@@ -187,13 +193,22 @@ OpenHoneyGUI(*) {
 
     honeyGui := g                         ; only now can the 500 ms tick touch the window
     CanvasFinish(g, y)
-    ShowRemembered(g, "honey", "w" HONEY_W " h" y)
+    honeyFullH := y
+    ShowRemembered(g, "honey", "w" HONEY_W " h" (honeyCompact ? honeyCompactH : honeyFullH))
     CanvasPaint(g)
     HoneyRefresh()
 }
 
 ; The X only minimizes the window (the timer, its alert and the taskbar flash keep working);
 ; the launcher button brings it back. Returning 1 stops AutoHotkey from destroying the window.
+ToggleHoneyCompact(*) {
+    global honeyCompact
+    honeyCompact := !honeyCompact
+    honeyCompactTxt.Text := CompactLabel(honeyCompact)
+    honeyGui.Show("NA h" (honeyCompact ? honeyCompactH : honeyFullH))
+    try IniWrite(honeyCompact ? 1 : 0, CONFIG_FILE, "Honey", "Compact")
+}
+
 CloseHoneyGUI(g, *) {
     try WinMinimize("ahk_id " g.Hwnd)
     if (honeyEnd > 0 && !honeyAlerted)

@@ -3,6 +3,9 @@
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Added
+- Compact view for the Honey Tree Timer (just the countdown) and Media Controls (just the play buttons), like the Egg Timer's.
+
 ### Changed
 - New iOS-style look: rounded cards on black with section titles, flat pill buttons (the main action in blue), thin large timer numbers, iOS colours, and a launcher list with coloured icons. On Windows 11 the title bar matches and the corners are round.
 

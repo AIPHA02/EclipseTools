@@ -1,27 +1,27 @@
 #!/usr/bin/env python3
-"""Build the launcher picture (assets/background.jpg, 960x1280, four rows).
+"""Redraw the rows of the launcher picture (assets/background.jpg, 960x1280, four rows).
 
-Layout, top to bottom: a hero card with the author's pencil drawing (assets/drawing.png),
-five flat rows with a vector icon and a chevron, and a quiet footer for the version and the
-pin toggle. The labels and their one-line descriptions are NOT in the picture: src/Launcher.ahk
+Layout, top to bottom: a card with the author's pencil drawing, four rows (Grid, Egg, Honey,
+Subway) with a coloured icon and a chevron, and a quiet footer for the version and the pin toggle.
+The drawing is copied unchanged from the current background.jpg; this script never redraws it
+(AGENTS.md, Hard rule 3). The labels and their descriptions are NOT in the picture: src/Launcher.ahk
 puts real Text controls on the rows, so they use the same font as the other windows.
 
 The row geometry below must match LAUNCHER_LAYOUT and the LAUNCHER_* fractions in
 src/Launcher.ahk (every number there is the number here divided by 960 or 1280).
+Each run saves the JPEG once more, so run it only when the rows change.
 
-Needs:  pip install opencv-python-headless cairocffi numpy pillow
+Needs:  pip install cairocffi numpy pillow
 Usage:  python tools/make_background.py     then   python tools/embed_assets.py
 """
 import math
 from pathlib import Path
 
 import cairocffi as cairo
-import cv2
 import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "assets" / "drawing.png"
 OUT = ROOT / "assets" / "background.jpg"
 W, H = 960, 1280                          # 3:4, like the launcher window
 
@@ -38,12 +38,11 @@ ICON_COLORS = ["0A84FF", "30D158", "FF9F0A", "BF5AF2"]
 MARGIN = 40
 HERO = (MARGIN, MARGIN, W - 2 * MARGIN, 496)          # x, y, w, h
 HERO_RADIUS = 20
-CROP = (0, 140, 720, 546)                             # left, top, right, bottom in drawing.png (880:496)
 ROW_X, ROW_W, ROW_H = MARGIN, W - 2 * MARGIN, 144    # two lines of text per row: label and description
 ROW_TOPS = [568, 728, 888, 1048]                      # Grid, Egg, Honey, Subway (pitch 160, gap 16)
-ROW_RADIUS = 16
 ICON_BOX = 56
-ICON_X = ROW_X + 24                                   # left edge of the icon square (32 px clear of the text at 176)
+ICON_X = ROW_X + 24                                   # left edge of the icon square (32 px clear of the text)
+TEXT_X = 176                                          # where the label text starts (LAUNCHER_LABEL_X)
 STROKE = 4.5
 
 
@@ -60,22 +59,7 @@ def rounded(c, x, y, w, h, r):
     c.close_path()
 
 
-# ---------------------------------------------------------------- hero picture
-def hero_image():
-    """The pencil drawing, cropped to head and shoulders, with the photo's uneven light removed."""
-    img = cv2.imread(str(SRC), cv2.IMREAD_COLOR)
-    l, t, r, b = CROP
-    gray = cv2.cvtColor(img[t:b, l:r], cv2.COLOR_BGR2GRAY).astype(np.float32)
-    paper = cv2.GaussianBlur(cv2.dilate(gray, np.ones((15, 15), np.uint8)), (0, 0), 35)
-    flat = np.clip(gray / np.maximum(paper, 1) * 255, 0, 255)
-    flat = np.clip((flat - 35) / (236 - 35), 0, 1) ** 1.05 * 255          # paper white, keep the shading
-    hw, hh = HERO[2], HERO[3]
-    up = cv2.resize(flat, (hw, hh), interpolation=cv2.INTER_LANCZOS4)
-    up = np.clip(up + 0.6 * (up - cv2.GaussianBlur(up, (0, 0), 1.6)), 0, 255)   # unsharp mask
-    tint = np.array([0.975, 0.968, 0.948], np.float32)                    # warm paper, not clinical white
-    return Image.fromarray((up[:, :, None] * tint).astype(np.uint8), "RGB")
-
-
+# ---------------------------------------------------------------- hero mask
 def rounded_mask(w, h, r):
     s = cairo.ImageSurface(cairo.FORMAT_A8, w, h)
     c = cairo.Context(s)
@@ -90,17 +74,6 @@ def rounded_mask(w, h, r):
 
 
 # ----------------------------------------------------------------------- icons
-# Each icon is drawn in a 56x56 box with its origin at the top-left of the box.
-
-
-
-
-
-
-
-
-
-
 # Solid glyphs in the spirit of iOS SF Symbols, drawn in a 56x56 box (white on the coloured square).
 def solid_grid(c):
     cell, gap = 14, 5                                  # 3x3 rounded squares
@@ -137,8 +110,6 @@ def solid_honey(c):
     c.fill()
 
 
-
-
 def solid_train(c):
     rounded(c, 11, 4, 34, 40, 10)                      # carriage front with windscreen and lights cut out
     c.new_sub_path()
@@ -165,27 +136,25 @@ ICON_SQUIRCLE = 80                                    # the coloured rounded squ
 GROUP_PAD = 8                                         # the card reaches 8 px above the first and below the last row
 
 
-def ui_layer(height, rows):
+def ui_layer():
     """The grouped card with one row per tool: coloured icon, hairline, chevron (labels are real text)."""
-    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, height)
+    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     c = cairo.Context(s)
     c.set_antialias(cairo.ANTIALIAS_BEST)
     top = ROW_TOPS[0] - GROUP_PAD
-    bottom = ROW_TOPS[rows - 1] + ROW_H + GROUP_PAD
+    bottom = ROW_TOPS[-1] + ROW_H + GROUP_PAD
     rounded(c, ROW_X, top, ROW_W, bottom - top, 28)
     c.set_source_rgba(*rgb(ROW_FILL))
     c.fill()
-    icons, colors = ICONS, ICON_COLORS
-    for i in range(rows):
-        row_top = ROW_TOPS[i]
+    for i, row_top in enumerate(ROW_TOPS):
         cy = row_top + ROW_H / 2
         if i:                                         # hairline from the text to the right edge, iOS style
-            c.rectangle(176, row_top - GROUP_PAD - 1, ROW_X + ROW_W - 176, 2)
+            c.rectangle(TEXT_X, row_top - GROUP_PAD - 1, ROW_X + ROW_W - TEXT_X, 2)
             c.set_source_rgba(*rgb(ROW_LINE))
             c.fill()
         sx, sy = ICON_X, cy - ICON_SQUIRCLE / 2
         rounded(c, sx, sy, ICON_SQUIRCLE, ICON_SQUIRCLE, 20)
-        c.set_source_rgba(*rgb(colors[i]))
+        c.set_source_rgba(*rgb(ICON_COLORS[i]))
         c.fill()
         c.save()                                      # the white glyph, scaled into the squircle
         k = 0.70
@@ -195,7 +164,7 @@ def ui_layer(height, rows):
         c.set_line_width(STROKE)
         c.set_line_cap(cairo.LINE_CAP_ROUND)
         c.set_line_join(cairo.LINE_JOIN_ROUND)
-        icons[i](c)
+        ICONS[i](c)
         c.restore()
         c.save()                                      # chevron
         c.translate(ROW_X + ROW_W - 56, cy)
@@ -209,18 +178,18 @@ def ui_layer(height, rows):
         c.stroke()
         c.restore()
     s.flush()
-    buf = np.frombuffer(s.get_data(), np.uint8).reshape(height, s.get_stride() // 4, 4)[:, :W].copy()
+    buf = np.frombuffer(s.get_data(), np.uint8).reshape(H, s.get_stride() // 4, 4)[:, :W].copy()
     return Image.fromarray(buf[:, :, [2, 1, 0, 3]], "RGBA")      # cairo is BGRA, premultiplied
 
 
-def build(out, height, rows):
-    """One launcher picture. The hero (the author's drawing) is copied pixel for pixel from the existing
+def build(out):
+    """The launcher picture. The hero (the author's drawing) is copied pixel for pixel from the existing
     picture, so it is never redrawn; only the ground and the rows are new."""
     hx, hy, hw, hh = HERO
     hero = Image.open(out).convert("RGB").crop((hx, hy, hx + hw, hy + hh))
-    base = Image.new("RGB", (W, height), "#" + BG)
+    base = Image.new("RGB", (W, H), "#" + BG)
     base.paste(hero, (hx, hy), rounded_mask(hw, hh, HERO_RADIUS))
-    ui = ui_layer(height, rows)
+    ui = ui_layer()
     arr = np.asarray(base, np.float32)
     u = np.asarray(ui, np.float32)
     a = u[:, :, 3:4] / 255
@@ -230,7 +199,7 @@ def build(out, height, rows):
 
 
 def main():
-    build(OUT, H, 4)                                             # Grid, Egg, Honey, Subway
+    build(OUT)
 
 
 if __name__ == "__main__":

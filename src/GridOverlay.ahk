@@ -555,12 +555,13 @@ BuildSetupBar(s) {
     s.info := b.Add("Text", Format("x{} y{} w{} h{} +0x200 c{}", GridDpi(16), GridDpi(50), GridDpi(440), GridDpi(20), UI_TEXT), "")
     ; Done stays a real button: only a real button can be the Default one that Enter presses.
     ; Cancel is a real one too, so the pair looks alike; -Tabstop: Tab can't move the focus
-    ; (and with it Enter) onto Cancel. Esc cancels through the Escape event.
+    ; (and with it Enter) onto Cancel. Group on both: the arrow keys can't move it there either.
+    ; Esc cancels through the Escape event.
     b.SetFont("s10 w600", UI_FONT)
-    done := b.Add("Button", Format("x{} y{} w{} h{} Default", GridDpi(468), GridDpi(24), GridDpi(76), GridDpi(30)), "Done")
+    done := b.Add("Button", Format("x{} y{} w{} h{} Default Group", GridDpi(468), GridDpi(24), GridDpi(76), GridDpi(30)), "Done")
     done.OnEvent("Click", (*) => EndGridSetup(true))
     DarkControl(done)
-    cancel := b.Add("Button", Format("x{} y{} w{} h{} -Tabstop", GridDpi(552), GridDpi(24), GridDpi(76), GridDpi(30)), "Cancel")
+    cancel := b.Add("Button", Format("x{} y{} w{} h{} -Tabstop Group", GridDpi(552), GridDpi(24), GridDpi(76), GridDpi(30)), "Cancel")
     cancel.OnEvent("Click", (*) => EndGridSetup(false))
     DarkControl(cancel)
 

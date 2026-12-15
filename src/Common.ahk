@@ -385,7 +385,10 @@ AddEdit(g, x, y, w, value, opts := "") {
 }
 
 EditFocusCue(focused, ctrl, *) {
-    try ctrl.Opt("Background" (focused ? UI_FILL_FOCUS : UI_FILL))
+    try {
+        ctrl.Opt("Background" (focused ? UI_FILL_FOCUS : UI_FILL))
+        ctrl.Redraw()                     ; Opt alone may not repaint the whole field at once
+    }
 }
 
 ; A flat button: a rounded pill drawn on the window's canvas with the text on top (see Canvas below).
@@ -525,8 +528,9 @@ FlatButtonMouseDown(wParam, lParam, msg, hwnd) {
     if !flatButtons.Has(hwnd)
         return                            ; (no return value: other handlers of this message still run)
     if (hwnd != hoverHwnd)
-        HoverEnter(hwnd)                  ; e.g. clicked without moving the mouse first
-    SetButtonLook(hwnd, "down")
+        HoverEnter(hwnd, "down")          ; clicked without moving the mouse first: draw the pill once
+    else
+        SetButtonLook(hwnd, "down")
 }
 
 FlatButtonMouseUp(wParam, lParam, msg, hwnd) {
@@ -555,12 +559,12 @@ ButtonTipMouseMove(wParam, lParam, msg, hwnd) {
         HoverEnter(hwnd)
 }
 
-HoverEnter(hwnd) {
+HoverEnter(hwnd, look := "hover") {
     global hoverHwnd
     if hoverHwnd
         HoverLeave()
     hoverHwnd := hwnd
-    SetButtonLook(hwnd, "hover")
+    SetButtonLook(hwnd, look)
     if buttonTips.Has(hwnd)
         SetTimer(ShowButtonTip, -450)
     SetTimer(ButtonTipCheck, 100)

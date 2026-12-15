@@ -273,7 +273,7 @@ EggTimerRunning() => eggRunning
 ; ---- global hotkeys (registered while the window is open)
 EggHotkeyReset(*) {
     if RestartEggCycle()
-        ShowTip("Egg cycle restarted", 1200)
+        ShowTip("Hatching started", 1200)
 }
 
 EggHotkeyOneMin(*) {
@@ -320,7 +320,7 @@ OnEggHotkeyEdit(slot, ctrl, *) {
 ; The buttons show their hotkey.
 ShowEggHotkeyLabels() {
     ; long key names (XButton1) get the short label so the text still fits the button
-    eggBtnReset.Text := (StrLen(eggResetKey) > 4 ? "Restart" : "Restart cycle") EggKeyHint(eggResetKey)
+    eggBtnReset.Text := (StrLen(eggResetKey) > 4 ? "Start" : "Start hatching") EggKeyHint(eggResetKey)
     eggBtnOneMin.Text := (StrLen(eggOneMinKey) > 4 ? "Missed" : "Missed tick") EggKeyHint(eggOneMinKey)
 }
 
@@ -378,9 +378,10 @@ OpenEggGUI(*) {
     g.SetFont("s10 norm", UI_FONT)
     eggStatus := g.Add("Text", "x20 y108 w320 h24 +0x200 Center c" UI_MUTED, "")
     eggBar := g.Add("Progress", "x20 y140 w320 h6 -Theme -Smooth Background" UI_LINE " c" ACCENT " Range0-1000", 0)
-    eggBtnReset := AddButton(g, 20, 158, 140, 36, "", RestartEggCycle, "s10 w600", "primary")
-    eggBtnOneMin := AddButton(g, 168, 158, 120, 36, "", EggOneMinuteLeft, "s10 w600")
-    eggBtnStop := AddButton(g, 296, 158, 44, 36, "Stop", StopEggCycle, "s10 w600")
+    ; s9: "Start hatching [F2]" and "Missed tick [F3]" fit their buttons
+    eggBtnReset := AddButton(g, 20, 158, 156, 36, "", RestartEggCycle, "s9 w600", "primary")
+    eggBtnOneMin := AddButton(g, 184, 158, 112, 36, "", EggOneMinuteLeft, "s9 w600")
+    eggBtnStop := AddButton(g, 300, 158, 40, 36, "Stop", StopEggCycle, "s9 w600")
     ShowEggHotkeyLabels()
     SetButtonTip(eggBtnOneMin, "Missed an egg tick? The egg hatches on the next tick.")   ; hover tooltip
     SetButtonTip(eggBtnReset, "Press once, after the first 8 eggs are in your incubator. After that, cycles restart by themselves.")
@@ -426,7 +427,7 @@ OpenEggGUI(*) {
     ddl.OnEvent("Change", OnEggMethod)
     DarkControl(ddl, "DarkMode_CFD")
     y := EggRowGap(g, y)
-    AddLabel(g, 20, y, 200, "Restart cycle hotkey")
+    AddLabel(g, 20, y, 240, "Start hatching hotkey")
     AddEdit(g, 270, y, 70, eggResetKey, "Center").OnEvent("LoseFocus", OnEggHotkeyEdit.Bind("eggReset"))
     y := EggRowGap(g, y)
     AddLabel(g, 20, y, 200, "Missed tick hotkey")

@@ -3,6 +3,8 @@
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+
+## [1.2.0] - 2026-12-15
 ### Added
 - Compact view for the Honey Tree Timer (just the countdown) and Media Controls (just the play buttons), like the Egg Timer's.
 
@@ -57,7 +59,8 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 - Several timing edge cases in the egg timer after sleep or clock corrections.
 - Hand-edited or invalid settings can no longer break the grid.
 
-[Unreleased]: https://github.com/AIPHA02/ScraggyTools/compare/1.1.0...HEAD
+[Unreleased]: https://github.com/AIPHA02/ScraggyTools/compare/1.2.0...HEAD
+[1.2.0]: https://github.com/AIPHA02/ScraggyTools/compare/1.1.0...1.2.0
 [1.1.0]: https://github.com/AIPHA02/ScraggyTools/compare/1.0.1...1.1.0
 [1.0.1]: https://github.com/AIPHA02/ScraggyTools/compare/1.0.0...1.0.1
 [1.0.0]: https://github.com/AIPHA02/ScraggyTools/releases/tag/1.0.0

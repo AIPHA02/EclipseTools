@@ -60,7 +60,7 @@ onto its skills like this:
 | Cleanup after a feature | `unslop` |
 | Decision trail for Yugi | `show-me-your-work` |
 
-This file wins over pstack wherever they differ: the hard rules, the two editions, the checks below and
+This file wins over pstack wherever they differ: the hard rules, the single exe, the checks below and
 "Yugi releases" stay as they are. pstack's tests and measurements step maps to `tools/check_static.py`
 plus the CI build, because AutoHotkey can't run on the agents' Linux machines. Yugi's testing of the
 nightly is the runtime check.

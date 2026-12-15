@@ -1,15 +1,15 @@
 # Code signing
 
-**Status: the exes are not signed yet.** A signature needs a certificate issued to a verified person or organisation, and that cannot be created from inside a repository. Everything on the build side is ready, so signing is one setting away once a certificate exists.
+**Status: the exe is not signed yet.** A signature needs a certificate issued to a verified person or organisation, and that cannot be created from inside a repository. Everything on the build side is ready, so signing is one setting away once a certificate exists.
 
 ## What already protects a download
-- Both exes are built by GitHub's servers from the tagged commit, never on a personal computer.
+- The exe is built by GitHub's servers from the tagged commit, never on a personal computer.
 - AutoHotkey and the Ahk2Exe compiler are pinned to exact versions and verified against a SHA-256 in `.github/workflows/release.yml`. Third-party actions are pinned to commits.
 - Every release carries `SHA256SUMS.txt` and a **build attestation** (provenance signed by GitHub). Verify it with the GitHub CLI:
   ```
   gh attestation verify PokemmoTools.exe --repo AIPHA02/ScraggyTools
   ```
-- Each exe has a version number, a company name and a product name in its file properties.
+- The exe has a version number, a company name and a product name in its file properties.
 
 ## Getting a real signature
 Since 2023 certificate authorities no longer hand out a `.pfx` file you can copy around: the private key has to stay on a hardware token or in a cloud service. That decides which routes work for an automatic build:

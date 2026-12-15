@@ -14,4 +14,4 @@ PokeMMO and the names of Pokémon belong to their owners. This project is not af
 
 The files in `src/embedded/` are base64 copies of these assets and have the same terms as the originals.
 
-To build `PokemmoTools.exe` without the non-MIT files, delete them, run `python tools/embed_assets.py` and build as usual. The program works without them: the launcher gets a plain dark picture, the Subway Surfers row reports that no video is built in (your own `subway.mp4` next to the exe still plays), and the exe gets the default icon.
+To build `PokemmoTools.exe` without the non-MIT files, delete them, remove the `;@Ahk2Exe-SetMainIcon` line from `PokemmoTools.ahk`, run `python tools/embed_assets.py` and build as usual. The program works without them: the launcher gets a plain dark picture, the Subway Surfers row reports that no video is built in (your own `subway.mp4` next to the exe still plays), and the exe gets the default icon.

@@ -6,6 +6,14 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 ### Changed
 - The heads-up, hatch and honey sounds play once instead of twice.
 - Egg Timer: **Restart cycle** is now called **Start hatching**: press it once after the first 8 eggs are in your incubator; after that each cycle starts by itself. Your hotkey (F2) stays the same.
+- A slightly more modern look: buttons light up under the mouse and dim while pressed, input fields show which one has the focus, launcher rows react to hover and clicks.
+- Egg Timer: evenly spaced buttons that line up with the card edges, a thinner progress bar, tidier rows, larger help text under Tick second.
+- Honey Tree Timer: same spacing as the Egg Timer, a tidier Warn row, and a ready tree shows when it respawned. The window is smaller.
+- Grid Overlay window: clearer groups, column titles above their fields, Fit on screen next to Pick area, Launch as the main button.
+- Music buttons: two groups (track, volume), a wider play/pause, shorter tips; the volume tip shows e.g. "Spotify 45 %".
+- Subway Surfers: round corners and a thin border on Windows 11.
+- Launcher: a double-click opens a tool once (it no longer starts and stops the clip).
+- README rewritten to be quicker to scan.
 
 ## [1.3.0] - 2026-12-15
 ### Fixed

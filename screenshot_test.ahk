@@ -9,22 +9,11 @@ DirCreate(OUT_DIR)
 TEST_LOG := OUT_DIR "\log.txt"
 
 Snap(name, target) {
-    if IsObject(target)
-        WinGetPos(&x, &y, &w, &h, "ahk_id " target.Hwnd)
-    else
-        WinGetPos(&x, &y, &w, &h, target)
-    RunWait(Format('powershell -NoProfile -ExecutionPolicy Bypass -File "{1}\tools\snap.ps1" {2} {3} {4} {5} "{6}\{7}.png"'
-        , A_ScriptDir, x, y, w, h, OUT_DIR, name))
-    FileAppend(name " " w "x" h "`n", TEST_LOG)
-}
-
-WriteLog(msg) => FileAppend(FormatTime(, "HH:mm:ss") " " msg "`\n", TEST_LOG)
-
-; Always leave: a blocked step must not hang the runner
-SetTimer(HardStop, -100000)
-HardStop() {
-    WriteLog("hard stop after 100 s")
-    ExitApp()
+    hwnd := IsObject(target) ? target.Hwnd : WinGetID(target)
+    WinGetPos(&x, &y, &w, &h, "ahk_id " hwnd)
+    RunWait(Format('powershell -NoProfile -ExecutionPolicy Bypass -File "{1}\tools\snap-window.ps1" {2} {3} {4} "{5}\{6}.png"'
+        , A_ScriptDir, hwnd, w, h, OUT_DIR, name))
+    WriteLog(name " " w "x" h)
 }
 
 Steps() {

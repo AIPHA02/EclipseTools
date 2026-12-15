@@ -4,7 +4,7 @@
 CoordMode("Mouse", "Screen")          ; default for every thread (hotkeys, timers)
 ; Only one copy runs: #SingleInstance covers the same exe, this mutex covers the other version
 ; (PokemmoTools.exe and PokemmoTools-NoMedia.exe share Settings.ini, hotkeys and sounds).
-Loop 10 {                             ; a copy that #SingleInstance Force just closed may need a moment
+Loop 30 {                             ; a copy that #SingleInstance Force just closed may need up to 3 s
     otherCopy := false
     oneCopyMutex := DllCall("CreateMutex", "Ptr", 0, "Int", 0, "Str", "PokeMMOTools_OneCopy", "Ptr")   ; held until exit
     if (A_LastError != 183)           ; ERROR_ALREADY_EXISTS

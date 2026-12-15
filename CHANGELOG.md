@@ -11,6 +11,11 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 - A hidden grid stays hidden when you switch profiles or save.
 - Alerts no longer get quieter when a tick plays during them.
 - Honey Tree Timer: the Warn field is hidden in compact view.
+- Egg Timer: a hatch is still announced if the timer was held up for a few seconds (up to 30 s late); a tick missed during sleep no longer plays late; the last tick before the hatch is no longer silent with a long heads-up.
+- Egg Timer: "Hatched now" takes your reaction time into account (half a second), and works offline too (with a note that the PC clock is used).
+- Egg Timer: changing the method after a hatch keeps the hatch on the right tick; the progress bar starts at 0.
+- Atomic clock: no repeated freezes while DNS is slow or offline, the time stays right when Windows corrects the PC clock, and the web fallback is more precise.
+- Grid Overlay: Rename, Paste and Copy update the grid on screen; the close note doesn't name a toggle key that isn't set.
 
 ### Added
 - For contributors: the repo enables the pstack agent workflow skills for Claude Code (`.claude/settings.json`), mapped onto the roles in `AGENTS.md`.

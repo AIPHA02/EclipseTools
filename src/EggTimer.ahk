@@ -25,7 +25,7 @@ eggRunning    := false
 eggEndMs      := 0                    ; the hatch tick
 eggCycleMs    := 1                    ; length of the current cycle (start, Missed tick or hatch to eggEndMs), for the bar
 eggUnsynced   := false                ; started before the first clock sync: redo it once synced
-eggStartSys   := 0                    ; when the cycle was started, on the PC clock (for re-aligning)
+eggStartTick  := 0                    ; when the cycle started, as A_TickCount: a PC clock change or a sync can't move it
 eggAlerted    := false                ; heads-up already played this cycle
 eggLastTick   := 0                    ; index of the last tick we already announced (set when a cycle starts)
 eggFlashUntil := 0                    ; show "HATCH!" until then
@@ -89,9 +89,9 @@ TickIndex(nowA) => Floor((nowA - eggTickSec * 1000) / MS_PER_MIN)
 
 ; The egg hatches on the Nth upcoming server tick after you press reset.
 StartEggCycle(*) {
-    global eggRunning, eggEndMs, eggCycleMs, eggAlerted, eggFlashUntil, eggUnsynced, eggLastTick, eggStartSys
+    global eggRunning, eggEndMs, eggCycleMs, eggAlerted, eggFlashUntil, eggUnsynced, eggLastTick, eggStartTick
     nowA := AtomicNowMs()
-    eggStartSys := SysUtcMs()                  ; kept on the PC clock, so a later sync can re-align it
+    eggStartTick := A_TickCount                ; a later sync re-aligns from this moment
     eggEndMs := Round(nowA + MsToNextTick(nowA)) + (EggTicksTotal() - 1) * MS_PER_MIN   ; exact ms: ticks sit on whole seconds
     eggCycleMs := eggEndMs - nowA
     eggRunning := true
@@ -109,7 +109,7 @@ StopEggCycle(*) {
 ; The egg missed its hatch: it hatches on the next server tick (at most 1 minute
 ; away), and the heads-up sound plays again before it.
 EggOneMinuteLeft(*) {
-    global eggEndMs, eggCycleMs, eggAlerted, eggFlashUntil, eggStartSys, eggHatched
+    global eggEndMs, eggCycleMs, eggAlerted, eggFlashUntil, eggStartTick, eggHatched
     if !eggRunning
         return
     nowA := AtomicNowMs()
@@ -118,13 +118,13 @@ EggOneMinuteLeft(*) {
     eggEndMs := Round(nowA + MsToNextTick(nowA))
     eggCycleMs := eggEndMs - nowA
     ; a cycle start that puts the hatch on this next tick, for any later re-alignment
-    eggStartSys := SysUtcMs() - (EggTicksTotal() - 1) * MS_PER_MIN
+    eggStartTick := A_TickCount - (EggTicksTotal() - 1) * MS_PER_MIN
     eggAlerted := false
     eggFlashUntil := 0
 }
 
 EggTick() {
-    global eggEndMs, eggCycleMs, eggStartSys, eggAlerted, eggFlashUntil, eggLastTick, eggHatched
+    global eggEndMs, eggCycleMs, eggStartTick, eggAlerted, eggFlashUntil, eggLastTick, eggHatched
     if (eggRunning && eggUnsynced && !ClockNeverSynced())
         RealignEggCycle()                         ; the first sync landed: re-align to the real clock
     nowA := AtomicNowMs()
@@ -143,7 +143,7 @@ EggTick() {
             ; just after it, so it isn't counted again). Before the first sync that tick is only a guess
             ; on the PC clock: keep the real start, the re-align then counts whole cycles from it.
             if !eggUnsynced
-                eggStartSys := eggEndMs - eggCycleMs + 500 - clockOffsetMs
+                eggStartTick := A_TickCount - (nowA - (eggEndMs - eggCycleMs + 500))
             eggAlerted := false
             eggLastTick := TickIndex(nowA)             ; the hatch tick has its own sound
         }
@@ -220,7 +220,7 @@ RealignEggCycle() {
     if !eggRunning
         return
     nowA := AtomicNowMs()
-    startA := eggStartSys + clockOffsetMs      ; the start, on the atomic clock as it is known now
+    startA := AtomicNowMs() - (A_TickCount - eggStartTick)   ; the start, on the atomic clock as it is known now
     endMs := Round(startA + MsToNextTick(startA)) + (EggTicksTotal() - 1) * MS_PER_MIN
     while (endMs <= nowA)                      ; whole cycles that already passed
         endMs += EggTicksTotal() * MS_PER_MIN
@@ -234,10 +234,12 @@ RealignEggCycle() {
 ; The player presses this the moment an egg hatches: that second of the minute is the tick second.
 OnEggHatchedNow(*) {
     global eggTickSec, eggTickSet
-    if ClockNeverSynced() {                    ; a second from the PC clock could be off: don't save it
-        ShowTip("Clock not synced yet. Try again soon.", 2500)
+    if (clockState = "none" || clockState = "syncing") && clockLastOkTick = 0 {   ; the first sync is running
+        ShowTip("Clock not synced yet. Try again in a moment.", 2500)
         return
     }
+    if ClockNeverSynced()                      ; offline: the PC clock is all there is, but say so
+        ShowTip("No atomic clock (offline): the tick second comes from your PC clock.", 3500)
     eggTickSec := Mod(Floor((AtomicNowMs() - 500) / 1000), 60)   ; -500 ms: the reaction time
     eggTickSet := true
     eggTickEdit.Value := eggTickSec

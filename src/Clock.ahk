@@ -88,6 +88,8 @@ StartClockSync(*) {
     }
     if (IsObject(syncJob) || IsObject(httpJob))
         return
+    global ntpDnsFailed
+    ntpDnsFailed := false                     ; each sync may try DNS again (the network may be back)
     syncJob := {server: 0, phase: "next", sock: 0, ip: 0, host: "", sample: 0, wsa: false
               , nextAt: 0, deadline: 0, t1: 0, nonceA: 0, nonceB: 0, bestDelay: 1e12, bestOffset: 0}
     clockState := "syncing"

@@ -657,8 +657,7 @@ SetSoundFile(kind, path) {
 }
 
 ; kind: "headsUp" | "tick" | "hatch" | "honey". The tick plays at QUIET_TICK_VOLUME of the volume.
-; The * still takes EggTimer's old second argument (ignored) until EggTimer is updated.
-PlayAlertSound(kind, *) {
+PlayAlertSound(kind) {
     global lastAlertLenMs
     lastAlertLenMs := 0
     path := soundFiles[kind]

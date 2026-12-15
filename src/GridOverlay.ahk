@@ -272,7 +272,7 @@ ParseGridShareCode(text, &profile) {
 ;  The overlay
 ; ============================================================================
 ; show = false builds the grid hidden (it was hidden with the toggle key).
-StartGridOverlay(show := true) {
+StartGridOverlay(show := true, quiet := false) {   ; quiet: no tooltip (a refresh behind a dialog)
     global gridOverlay, gridVisible, gridToggleKey
 
     if (gridActive < 1 || gridActive > gridProfiles.Length || IsObject(gridSetup))
@@ -323,7 +323,7 @@ StartGridOverlay(show := true) {
     if (!MonitorOf(cfg["GridX"] + cfg["GridW"] // 2, cfg["GridY"] + cfg["GridH"] // 2, false)
      && !MonitorOf(cfg["BreedX"] + cfg["BreedW"] // 2, cfg["BreedY"] + cfg["BreedH"] // 2, false))
         note .= "`nIt is outside every screen: press Fit on screen to bring it back."
-    if show
+    if (show && !quiet)
         ShowTip(note, 4000)
 }
 
@@ -888,7 +888,7 @@ DuplicateGridProfile(*) {
 ; Rebuilds a grid that is on screen (hidden or not) after its numbers were saved.
 RefreshGridOverlay() {
     if IsObject(gridOverlay)
-        StartGridOverlay(gridVisible)             ; a grid hidden with the toggle key stays hidden
+        StartGridOverlay(gridVisible, true)       ; hidden stays hidden; no tooltip over the dialog that follows
 }
 
 RenameGridProfile(*) {

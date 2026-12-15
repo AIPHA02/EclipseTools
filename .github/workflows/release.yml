@@ -4,13 +4,13 @@
 #               The exe, their SHA-256 checksums and a build attestation are attached.
 #   Test build: every push to main publishes the exe to the "Test build" pre-release
 #               (releases/tag/nightly). It is replaced on each push and never counts as the latest release.
-#   Manual run: Actions tab -> "Build exe" -> Run workflow. The exes are attached to the run (Artifacts).
+#   Manual run: Actions tab -> "Build exe" -> Run workflow. The exe is attached to the run (Artifacts).
 #   Checks:     before compiling, tools/check_static.py, tools/check_embedded.py (the base64 in src/embedded
 #               matches assets/) and AutoHotkey's own syntax check run on it.
 #
 # Supply chain: AutoHotkey and Ahk2Exe are pinned to exact versions and verified against a SHA-256,
 # every third-party action is pinned to a commit. Only the publish job can write to releases.
-# Signing: see SIGNING.md. If the secrets described there exist, the exe are signed automatically.
+# Signing: see SIGNING.md. If the secrets described there exist, the exe is signed automatically.
 name: Build exe
 
 on:

@@ -53,7 +53,7 @@ Download `PokemmoTools.exe` from the [latest release](../../releases/latest), pu
 - **Method:** *Flame Body* = 5 ticks, *Flame Body + donator* = 4 ticks.
 - **Heads-up (seconds):** how early the warning sound plays (1–120, default 10). A different sound plays at the hatch. Both flash the taskbar button.
 - **Tick:** a softer sound (60 % volume) on every server tick. Untick it to turn it off.
-- **Hotkeys:** **Start hatching** `F2` and **Missed tick** `F3` work while the game has focus. Change them in the window (a field applies when you click elsewhere), or leave a field empty for none. Examples: `F2`, `^r` (Ctrl+R), `~XButton1`. They are not passed to the game unless the key starts with `~`.
+- **Hotkeys:** **Start hatching** `F2` and **Missed tick** `F3` work while the game has focus, once you have opened the Egg Timer. Change them in the window (a field applies when you click elsewhere), or leave a field empty for none. Examples: `F2`, `^r` (Ctrl+R), `~XButton1`. They are not passed to the game unless the key starts with `~`.
 - **Hatched this session** counts hatches since you started the program; **Reset** sets it to 0.
 - **▲ Compact** (top left) shrinks the window to the countdown and the music buttons. **Pin on top** (top right) keeps it above the game.
 

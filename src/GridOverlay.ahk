@@ -792,7 +792,7 @@ AddGridCard(g, &y, title) {
     return card
 }
 
-; The space between two rows of a card (rows 40 apart, like the Honey Tree Timer):
+; The space between two rows of a card (rows 40 apart):
 ; a hairline 8 px under the row. Takes the row's top, returns the next one.
 GridRowGap(g, y) {
     AddSeparator(g, y + 32, 20, GRID_W - 40)

@@ -327,7 +327,7 @@ ShowEggHotkeyLabels() {
 EggKeyHint(key) {
     if (key = "")
         return ""
-    return " [" (StrLen(key) > 8 ? SubStr(key, 1, 7) "…" : key) "]"
+    return " [" (StrLen(key) > 7 ? SubStr(key, 1, 6) "…" : key) "]"
 }
 
 ; The space between two rows of a card: a hairline in the middle. Takes the row's top, returns the next one.
@@ -380,12 +380,12 @@ OpenEggGUI(*) {
     eggStatus := g.Add("Text", "x20 y108 w320 h24 +0x200 Center c" UI_MUTED, "")
     eggBar := g.Add("Progress", "x20 y140 w320 h4 -Theme -Smooth Background" UI_LINE " c" ACCENT " Range0-1000", 0)
     ; one row from edge to edge (x 20..340), 8 px apart; s9 so "Start hatching [F2]" and "Missed tick [F3]" fit
-    eggBtnReset := AddButton(g, 20, 156, 148, 36, "", RestartEggCycle, "s9 w600", "primary")
-    eggBtnOneMin := AddButton(g, 176, 156, 112, 36, "", EggOneMinuteLeft, "s9 w600")
+    eggBtnReset := AddButton(g, 20, 156, 140, 36, "", RestartEggCycle, "s9 w600", "primary")
+    eggBtnOneMin := AddButton(g, 168, 156, 120, 36, "", EggOneMinuteLeft, "s9 w600")
     eggBtnStop := AddButton(g, 296, 156, 44, 36, "Stop", StopEggCycle, "s9 w600")
     ShowEggHotkeyLabels()
     SetButtonTip(eggBtnOneMin, "Missed an egg tick? The egg hatches on the next tick.")   ; hover tooltip
-    SetButtonTip(eggBtnReset, "Press once, after the first 8 eggs are in your incubator. After that, every cycle starts by itself.")
+    SetButtonTip(eggBtnReset, "Press once, after the first 8 eggs are in your incubator. After that, each cycle starts by itself.")
     SetButtonEnabled(eggBtnStop, false)
     y := 156 + 36
     AddMediaStrip(g, y + 12)                  ; music controls, also in the compact view
@@ -413,7 +413,7 @@ OpenEggGUI(*) {
     y += 28
     g.SetFont("s9 norm", UI_FONT)              ; two lines of s9 are 32 px: h36 leaves room for rounding
     g.Add("Text", Format("x20 y{} w320 h36 c{}", y, UI_MUTED)
-        , "Second of the minute when the server ticks. Press Hatched now the moment an egg hatches.")
+        , "Second of the minute when the server ticks. When an egg hatches, press Hatched now.")
     y := EggRowGap(g, y + 12)                  ; the hairline 4 px below the text, like after a row
     AddLabel(g, 20, y, 240, "Heads-up (seconds)")
     ed := AddEdit(g, 270, y, 70, eggAlertSecs, "Center Number Limit3")

@@ -150,13 +150,13 @@ OpenHoneyGUI(*) {
     honeyBtnStart := AddButton(g, 20, 144, 208, 36, "Start", HoneyStart, "s10 w600", "primary")
     honeyBtnClear := AddButton(g, 236, 144, 104, 36, "Clear", HoneyClear, "s10 w600")
     y := 144 + 36
-    AddMediaStrip(g, y + 10)              ; music controls, also in the compact view
-    y += 10 + 28
-    card.h := y + 12 - card.y
-    honeyCompactH := y + 12 + 10          ; compact: the countdown card and the ground below it
+    AddMediaStrip(g, y + 12)              ; music controls, also in the compact view (same gaps as the Egg Timer)
+    y += 12 + 28
+    card.h := y + 8 - card.y
+    honeyCompactH := y + 8 + 10           ; compact: the countdown card and the ground below it
 
     ; --- alert settings (rows 36 apart with hairlines, like the Egg Timer)
-    y += 12 + 10
+    y += 8 + 10
     AddSection(g, y, "Alert")
     y += 18
     card := CanvasCard(g, y)

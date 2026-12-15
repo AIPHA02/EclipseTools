@@ -598,7 +598,7 @@ UpdateClockFooter(f, nowA) {
 ;  The volume only scales our own sounds; the Windows volume is never touched.
 ; ============================================================================
 SOUND_KINDS := Map("headsUp", "HeadsUpSound", "tick", "TickSound", "hatch", "HatchSound", "honey", "HoneySound")
-QUIET_TICK_VOLUME := 0.25             ; the per-tick sound plays at this share of the volume
+QUIET_TICK_VOLUME := 0.6              ; the per-tick sound plays a little quieter than the alerts
 
 soundFiles := Map()                   ; kind -> file the user picked ("" = built-in sound)
 builtinReady := Map()                 ; kind -> true once this run has unpacked its built-in sound
@@ -632,10 +632,12 @@ PlayAlertSound(kind, scale := 1) {
         return
     }
     vol := Min(100, Max(0, Round(masterVolume * scale)))
+    if (masterVolume > 0)
+        vol := Max(vol, 1)                        ; a quiet tick at a low volume still plays
     if (vol = 0)                                  ; volume 0: stay silent (the fallback below has no volume)
         return
-    if (!PlayFileAtVolume(path, vol, kind) && scale >= 1)    ; a quiet sound is skipped rather than played loud
-        SoundPlay(path)
+    if !PlayFileAtVolume(path, vol, kind)
+        try SoundPlay(path)                       ; the volume set above applies here too
 }
 
 ; Plays the sound now and once more right after it has finished (about 700 ms later for a short sound),
@@ -651,14 +653,12 @@ PlayAlertTwice(kind, scale := 1) {
 ; MCI lets us set the volume of just this sound. Some devices refuse, so try two.
 PlayFileAtVolume(path, vol, alias) {
     global lastAlertLenMs
+    SetAppVolume(vol)
     alias := "pmt_" alias
     mci := "winmm\mciSendStringW"
     for deviceType in ["", "type mpegvideo "] {
         DllCall(mci, "Str", "close " alias, "Ptr", 0, "UInt", 0, "Ptr", 0)
         if DllCall(mci, "Str", 'open "' path '" ' deviceType 'alias ' alias, "Ptr", 0, "UInt", 0, "Ptr", 0)
-            continue
-        volumeFailed := DllCall(mci, "Str", "setaudio " alias " volume to " (vol * 10), "Ptr", 0, "UInt", 0, "Ptr", 0)
-        if (volumeFailed && vol < 100)
             continue
         if !DllCall(mci, "Str", "play " alias, "Ptr", 0, "UInt", 0, "Ptr", 0) {
             reply := Buffer(64, 0)                    ; remember how long it runs (milliseconds), for PlayAlertTwice
@@ -671,6 +671,14 @@ PlayFileAtVolume(path, vol, alias) {
     }
     DllCall(mci, "Str", "close " alias, "Ptr", 0, "UInt", 0, "Ptr", 0)
     return false
+}
+
+; The volume of this program's own sounds (0..100), like its slider in the Windows volume mixer.
+; It works for every way a sound is played, so the volume no longer depends on one MCI device type
+; (which some Windows editions don't have). Other programs and the Windows volume stay as they are.
+SetAppVolume(vol) {
+    v := Round(Min(100, Max(0, vol)) / 100 * 0xFFFF)
+    try DllCall("winmm\waveOutSetVolume", "Ptr", 0, "UInt", v | (v << 16))   ; left and right channel
 }
 
 ; The built-in sounds are inside this script; unpack one to the program's data folder when first needed.
@@ -738,7 +746,8 @@ DropSoundRows(kinds*) {
 AddVolumeRow(g, y) {
     AddLabel(g, 20, y, 70, "Volume")
     g.SetFont("s9 norm", "Segoe UI")
-    sld := g.Add("Slider", Format("x94 y{} w190 h24 Range0-100 -Theme Background{}", y, UI_BG), masterVolume)
+    ; AltSubmit: the value (and the % next to it) follows the thumb while dragging, not only on release
+    sld := g.Add("Slider", Format("x94 y{} w190 h24 Range0-100 AltSubmit NoTicks -Theme Background{}", y, UI_BG), masterVolume)
     pct := g.Add("Text", Format("x290 y{} w50 h24 +0x200 Right c{}", y, UI_TEXT), masterVolume "%")
     row := {slider: sld, pct: pct}
     sld.OnEvent("Change", OnVolumeChange)

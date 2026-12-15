@@ -3,6 +3,10 @@
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Fixed
+- The volume slider now really sets the volume of every alert, also on Windows editions where the old method didn't work (it played at full volume). It updates while you drag it.
+- The egg tick sound plays: it is no longer skipped where the old volume method didn't work, and it's louder (60 % of the volume instead of 25 %, never rounded to silence).
+
 ### Added
 - For contributors: the repo enables the pstack agent workflow skills for Claude Code (`.claude/settings.json`), mapped onto the roles in `AGENTS.md`.
 

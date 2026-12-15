@@ -26,9 +26,12 @@ jobs:
       - name: Open each window and take its picture
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath build-tools\AutoHotkey64.exe -ArgumentList "screenshot_test.ahk" -PassThru
-          if (-not $p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force; "killed after 120 s" | Out-File screenshots\\log.txt -Append }
-          Get-Content screenshots\log.txt
+          New-Item -ItemType Directory -Force -Path screenshots | Out-Null
+          # /ErrorStdOut: a load-time error is printed to the log instead of waiting on a dialog nobody can close
+          $p = Start-Process -FilePath build-tools\AutoHotkey64.exe -ArgumentList "/ErrorStdOut", "screenshot_test.ahk" -PassThru -RedirectStandardOutput screenshots\stdout.txt -RedirectStandardError screenshots\stderr.txt
+          if (-not $p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force; Add-Content screenshots\log.txt "killed after 120 s" }
+          Get-ChildItem screenshots | Select-Object Name, Length
+          Get-Content screenshots\log.txt, screenshots\stdout.txt, screenshots\stderr.txt -ErrorAction SilentlyContinue
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         if: always()
         with:

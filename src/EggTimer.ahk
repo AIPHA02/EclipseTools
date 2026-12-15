@@ -34,6 +34,8 @@ EGGS_PER_HATCH := 8                   ; the incubator always hatches 8 eggs at o
 eggGoal       := 600                  ; your goal in eggs (0 = off), set in the Cycle card
 eggGoalAlerted := false               ; the warning for this goal already played
 eggGoalEdit   := ""
+eggNoteUntil  := 0                    ; the "2 egg hatches left" note in the compact view shows until then (A_TickCount)
+eggNoteText   := ""
 
 ; window
 eggGui := ""
@@ -133,7 +135,7 @@ EggOneMinuteLeft(*) {
 }
 
 EggTick() {
-    global eggEndMs, eggCycleMs, eggStartTick, eggAlerted, eggFlashUntil, eggLastTick, eggHatched, eggGoalAlerted
+    global eggEndMs, eggCycleMs, eggStartTick, eggAlerted, eggFlashUntil, eggLastTick, eggHatched, eggGoalAlerted, eggNoteText, eggNoteUntil
     if (eggRunning && eggUnsynced && !ClockNeverSynced())
         RealignEggCycle()                         ; the first sync landed: re-align to the real clock
     nowA := AtomicNowMs()
@@ -146,6 +148,8 @@ EggTick() {
                 try FlashTaskbar(eggGui)
                 if (eggGoal > 0 && !eggGoalAlerted && EggCount() >= EggGoalWarnAt()) {
                     eggGoalAlerted := true
+                    eggNoteText := EggHatchesLeftText()
+                    eggNoteUntil := A_TickCount + 8000
                     SetTimer(PlayGoalWarning, -2000)   ; after the hatch sound, so the two don't overlap
                 }
             }
@@ -278,6 +282,7 @@ EggGoalRearm() {
 }
 
 PlayGoalWarning() => PlayAlertSound("headsUp")
+EggHatchesLeftText() => Max(1, Ceil((eggGoal - EggCount()) / EGGS_PER_HATCH)) " egg hatches left"
 
 ; The goal field was edited (applied when you leave the field). 0 = off.
 OnEggGoalEdit(ctrl, *) {
@@ -374,7 +379,11 @@ EggKeyHint(key) {
 
 ; "580 eggs": hatches since the program started, 8 eggs each.
 EggCountText() => (eggGoal > 0 ? EggCount() " / " eggGoal : EggCount()) " eggs"
-EggTopText() => eggGoal > 0 ? EggCountText() : EggCountText() " hatched"
+EggTopText() {
+    if (A_TickCount < eggNoteUntil)               ; the short pop-up at the warning, then back to the count
+        return eggNoteText
+    return eggGoal > 0 ? EggCountText() : EggCountText() " hatched"
+}
 
 ; The space between two rows of a card: a hairline in the middle. Takes the row's top, returns the next one.
 EggRowGap(g, y) {

@@ -16,7 +16,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 - Subway Surfers: round corners and a thin border on Windows 11.
 - Launcher: a double-click opens a tool once (it no longer starts and stops the clip).
 - Egg Timer: the session counter counts eggs (8 per hatch) and is shown at the top of the compact view, e.g. "580 eggs hatched".
-- Egg Timer: a custom goal in eggs (Cycle card, default 600, 0 = off). The compact view shows "580 / 600 eggs", and a warning sound plays 16 eggs (two hatches) before the goal.
+- Egg Timer: a custom goal in eggs (Cycle card, default 600, 0 = off). The compact view shows "580 / 600 eggs", and a warning sound plays 16 eggs (two hatches) before the goal, with "2 egg hatches left" shown at the top for 8 seconds.
 - README rewritten to be quicker to scan.
 
 ### Fixed

@@ -6,6 +6,11 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 ### Fixed
 - The volume slider now really sets the volume of every alert, also on Windows editions where the old method didn't work (it played at full volume). It updates while you drag it.
 - The egg tick sound plays: it is no longer skipped where the old volume method didn't work, and it's louder (60 % of the volume instead of 25 %, never rounded to silence).
+- A honey timer started before the first clock sync is no longer lost.
+- Subway Surfers hooks the mouse only while its video window exists.
+- A hidden grid stays hidden when you switch profiles or save.
+- Alerts no longer get quieter when a tick plays during them.
+- Honey Tree Timer: the Warn field is hidden in compact view.
 
 ### Added
 - For contributors: the repo enables the pstack agent workflow skills for Claude Code (`.claude/settings.json`), mapped onto the roles in `AGENTS.md`.

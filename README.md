@@ -24,7 +24,7 @@ The pink frame marks the Breed button, so you can breed without hunting for it.
 | **Egg Timer** | Plays a sound a few seconds before an egg hatches, so you can stop breeding and refill your incubators. The time comes from an atomic clock (NTP), not from your PC clock. |
 | **Honey Tree Timer** | One 1-hour timer for your honey route, with a sound (and an optional early warning) when the trees have respawned. |
 
-Every tool opens in its own window. Each window can be minimized and has a **Pin on top** toggle. The timers flash their taskbar button and repeat their sound when it is time. A small extra, **Subway Surfers**, plays a muted gameplay loop in the corner of the screen.
+Every tool opens in its own window, which reopens where you left it. Each window can be minimized and has a **Pin on top** toggle. The timers flash their taskbar button and repeat their sound when it is time. A small extra, **Subway Surfers**, plays a muted gameplay loop in the corner of the screen.
 
 > Not affiliated with PokeMMO, Nintendo or The Pokémon Company. The tools never read or change the game: the grid is a separate transparent window drawn on top of your screen, and the timers only count time. As always, check the rules yourself if you are unsure.
 
@@ -36,14 +36,7 @@ Every tool opens in its own window. Each window can be minimized and has a **Pin
 
 ## Download
 
-Every release has two versions. Pick one:
-
-| File | What's in it |
-| --- | --- |
-| `PokemmoTools.exe` | Everything, including the music buttons in the timers. |
-| `PokemmoTools-NoMedia.exe` | The same without music buttons and media hotkeys. |
-
-Both use the same `Settings.ini`, so you can switch at any time. Get one from the [latest release](../../releases/latest). Windows 10 or 11 (64-bit) is enough. Put the exe in its own folder; it creates `Settings.ini` next to itself (or in `%AppData%\PokeMMO Tools` if that folder is read-only). The version is shown at the bottom left of the launcher.
+Both exes use the same `Settings.ini`, so you can switch at any time. Windows 10 or 11 (64-bit) is enough. Put the exe in its own folder; it creates `Settings.ini` next to itself (or in `%AppData%\PokeMMO Tools` if that folder is read-only). The version is shown at the bottom left of the launcher.
 
 The exe is not signed with a code-signing certificate yet, so Windows SmartScreen or your antivirus may warn about it. This is common for compiled AutoHotkey programs. You can check what you downloaded:
 
@@ -51,8 +44,6 @@ The exe is not signed with a code-signing certificate yet, so Windows SmartScree
 - GitHub attests that the exe was built from this repository: `gh attestation verify PokemmoTools.exe --repo AIPHA02/ScraggyTools`.
 
 See [SIGNING.md](SIGNING.md) and [SECURITY.md](SECURITY.md) for details. To avoid the exe altogether, [run it from source](#run-from-source).
-
-Every push to `main` also updates a **Test build** pre-release with the newest code. It is meant for testing, not for everyday use.
 
 ### Run from source
 1. Install [AutoHotkey v2](https://www.autohotkey.com).
@@ -66,44 +57,44 @@ Every push to `main` also updates a **Test build** pre-release with the newest c
 2. Press **Launch**. **Save** keeps your numbers.
 3. The toggle key (default `F9`) shows and hides the grid. It is not passed to the game; start a key with `~` if the game should still receive it.
 4. It needs PokeMMO in windowed or borderless mode. Exclusive fullscreen hides the overlay.
-5. Any monitor works, also one left of or above the main screen (negative X / Y). **Fit on screen** covers every screen; a profile from another monitor layout that is on no screen starts on the main monitor. If your monitors use different display scaling (for example 100 % and 150 %), the grid can be slightly off on one of them; the same scaling on every monitor avoids that.
+5. Any monitor works. If your monitors use different display scaling, the grid can be slightly off on one of them.
 
 **Profiles:** the *Profile* list holds one layout per screen resolution or UI scale. Use **New**, **Duplicate**, **Rename** and **Delete** to manage them. Two profiles (2560×1440 and 1920×1080) are included, and your settings from older versions are converted automatically.
 
 **Line width and opacity:** each profile has its own *Line width* (1–6 px, default 3; the Breed frame is 1 px thicker) and *Opacity* (20–100 %, default 100). They apply on **Launch** or **Save**. **Reset** sets both back to the defaults and saves.
 
-**Sharing:** **Copy share code** puts a one-line code on the clipboard. Paste it into a forum post or message. Someone else presses **Paste share code**, checks the name and adds your layout as a new profile. The code only contains the name and the numbers (format described at the top of `src/GridOverlay.ahk`). A profile with its own line width or opacity is copied as a `PMTGRID2:` code that carries both; one with the defaults is copied as a `PMTGRID1:` code, which older versions can read too. Old `PMTGRID1:` codes still work and get the defaults.
+**Sharing:** **Copy share code** puts a one-line code on the clipboard. Paste it into a forum post or message. Someone else presses **Paste share code**, checks the name and adds your layout as a new profile. The code only contains the name and the numbers. Codes from older versions still work.
 
 ### Egg Timer
 - **Tick second:** eggs hatch on a server tick, always at the same second of the minute, and it only changes when the server restarts. Type that second (0–59), or press **Hatched now** the moment an egg hatches. Until it is set, the timer says so and does not start.
 - **Method:** Flame Body = 5 ticks, Flame Body + donator = 4 ticks.
 - **Restart cycle** when your eggs start. The egg hatches on the Nth upcoming tick, then the next cycle starts by itself.
 - **Missed tick:** for when you missed an egg tick. The timer jumps to the next server tick, so the egg hatches on that tick instead of a full cycle later.
-- **Heads-up:** how many seconds before the hatch the heads-up sound plays. A very quiet tick plays on every server tick, and a different sound at the hatch. Heads-up and hatch sounds repeat and flash the taskbar button.
+- **Heads-up:** how many seconds before the hatch the heads-up sound plays. A different sound plays at the hatch. Heads-up and hatch sounds repeat and flash the taskbar button.
+- **Tick:** a softer tick (60 % of the volume) on every server tick; untick **Tick** to turn it off.
 - **Hotkeys:** both buttons have a global hotkey (default `F2` and `F3`) that works while the game has focus. Change them in the window; a field applies when you click elsewhere. They are not passed to the game unless the key starts with `~`. Examples: `F2`, `^r` (Ctrl+R), `~XButton1`. Leave a field empty for no hotkey.
 - **Closing or minimizing** the window keeps the timer and its hotkeys running. **Stop** ends the cycle.
 - **Compact** shrinks the window to the countdown, so it can stay on top of the game. **Hatched this session** counts the hatches since you started the program.
 
 ### Honey Tree Timer
-Press **Start** when you use honey on the first tree of your route. The timer runs for exactly one hour and survives closing the program. **Warn** sets an early warning, 0–30 minutes before the respawn (0 turns it off). **Clear** stops the timer. Closing the window keeps the timer running.
+Press **Start** when you use honey on the first tree of your route. The timer runs for exactly one hour and survives closing the program. **Warn** sets an early warning, 0–30 minutes before the respawn (0 turns it off). **Clear** stops the timer. Closing the window keeps the timer running. **▲ Compact** (top left) shrinks the window to the countdown, like the Egg Timer.
 
 ### Media controls (in the timers)
-The Egg Timer (also in its compact view) and the Honey Tree Timer have a small row of music buttons: **previous**, **play / pause**, **next**, **Vol −** and **Vol +**. Rest the mouse on a button to see what it does.
+Both timers have a small row of music buttons, also in compact view: **previous**, **play / pause**, **next**, **Vol −** and **Vol +**. Rest the mouse on a button to see what it does.
 - They control whatever Windows is playing: Spotify, YouTube in your browser and other players, like the media keys on a keyboard, so the player doesn't need to be in front.
 - **Vol −** / **Vol +** change only the app that is playing, like the Windows volume mixer: Spotify gets louder or quieter, the game and the Windows volume stay as they are.
-- **Hotkeys** (optional): set them in `Settings.ini`, section `[Media]`, for example `PlayPauseHotkey=^!Space` for Ctrl+Alt+Space. The keys are `PlayPauseHotkey`, `NextHotkey`, `PrevHotkey`, `VolUpHotkey`, `VolDownHotkey` and `MuteHotkey`. They work everywhere, also inside the game, and like the other hotkeys they are not passed to the game unless the key starts with `~`. Restart the program after changing them.
-- The media buttons are only in `PokemmoTools.exe`.
-
-The Honey Tree Timer has a **▲ Compact** switch (top left), like the Egg Timer: it shrinks the window to the countdown.
+- **Hotkeys** (optional): set them in `Settings.ini`, section `[Media]`, for example `PlayPauseHotkey=^!Space` for Ctrl+Alt+Space. The six keys are `PlayPauseHotkey`, `NextHotkey`, `PrevHotkey`, `VolUpHotkey`, `VolDownHotkey` and `MuteHotkey`. They work everywhere, also inside the game, and like the other hotkeys they are not passed to the game unless the key starts with `~`. Restart the program after changing them.
+- The music buttons and media hotkeys are only in `PokemmoTools.exe`.
 
 ### Sounds
-Every sound can be replaced with your own `.wav` or `.mp3` (**Pick**), tested (**Test**) or reset to the built-in one. The volume slider only changes these sounds, never the Windows volume.
+Every sound can be replaced with your own `.wav` or `.mp3` (**Pick**), tested (**Test**) or reset to the built-in one. The volume slider sets this program's own volume; other apps and the Windows volume stay as they are.
 
-Every window reopens where you left it. To play your own video in the Subway Surfers window, put a file named `subway.mp4` next to the exe.
+### Subway Surfers
+To play your own video instead of the built-in clip, put a file named `subway.mp4` next to the exe.
 
 ## Settings
 
-Everything is stored in `Settings.ini`: `[General]` (grid toggle key, tick second, heads-up seconds, method, egg hotkeys, compact view), `[Grid]` (active profile) and one `[GridProfile n]` section per profile (name, grid and Breed box position, size and color, `LineWidth` 1–6, `Opacity` 20–100), `[Audio]` (volume, chosen sound files, tick sound on/off), `[Honey]` (the running timer, `WarnMinutes` 0–30, compact view), `[Media]` (media hotkeys: `PlayPauseHotkey`, `NextHotkey`, `PrevHotkey`, `VolUpHotkey`, `VolDownHotkey`, `MuteHotkey`), `[Clock]` (`Enabled=0` turns all network access off) and `[Windows]` (window positions).
+Everything is stored in `Settings.ini`: `[General]` (grid toggle key, tick second, heads-up seconds, method, egg hotkeys, compact view), `[Grid]` (active profile) and one `[GridProfile n]` section per profile (name, grid and Breed box position, size and color, `LineWidth` 1–6, `Opacity` 20–100), `[Audio]` (volume, chosen sound files, tick sound on/off), `[Honey]` (the running timer, `WarnMinutes` 0–30, compact view), `[Media]` (media hotkeys, see above), `[Clock]` (`Enabled=0` turns all network access off) and `[Windows]` (window positions).
 
 ## The atomic clock
 

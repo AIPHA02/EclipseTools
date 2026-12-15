@@ -6,7 +6,7 @@ Thanks for helping. PokeMMO Tools is a small AutoHotkey v2 program, so most chan
 1. Install [AutoHotkey v2](https://www.autohotkey.com/) (64-bit).
 2. Clone the repo and double-click `PokemmoTools.ahk`.
 
-The settings file `Settings.ini` is created next to the script (or in `%AppData%\PokeMMO Tools` if the folder is read-only). It is ignored by git.
+Your `Settings.ini` is ignored by git.
 
 ## Project layout
 | Path | What it is |
@@ -14,20 +14,21 @@ The settings file `Settings.ini` is created next to the script (or in `%AppData%
 | `PokemmoTools.ahk`, `PokemmoTools-NoMedia.ahk` | Entry points for the two exes (`MEDIA_ENABLED` true / false). They only `#Include` the files in `src/` and hold the exe metadata. |
 | `src/Common.ahk` | Shared look (palette, fonts), window helpers, hotkeys, sounds, settings helpers. |
 | `src/Clock.ahk` | Atomic clock (NTP over UDP, HTTPS fallback). |
-| `src/GridOverlay.ahk`, `EggTimer.ahk`, `HoneyTimer.ahk`, `Media.ahk`, `Subway.ahk` | One file per tool. |
+| `src/GridOverlay.ahk`, `EggTimer.ahk`, `HoneyTimer.ahk`, `Subway.ahk` | One file per tool. |
+| `src/Media.ahk` | The music buttons in the timers and the `[Media]` hotkeys. |
 | `src/Launcher.ahk`, `Startup.ahk` | The main window and the start-up sequence. |
 | `src/Version.ahk` | `APP_VERSION`. The build replaces it with the release version. |
 | `src/embedded/` | **Generated.** Pictures, sounds and the video as base64 so the exe is one file. |
 | `assets/` | The source files for `src/embedded/`. |
-| `tools/` | `embed_assets.py` (assets to `src/embedded/`), `bundle.py` (one flat script per version, in `dist/`), `check_static.py` (static checks, also run by the build), `make_background.py` (the launcher picture). |
+| `tools/` | `embed_assets.py` (assets to `src/embedded/`), `bundle.py` (one flat script per version, in `dist/`), `check_static.py` (static checks), `check_embedded.py` (`src/embedded/` matches `assets/`; both checks also run in the build), `make_background.py` (the rows of the launcher picture). |
 
-After changing anything in `assets/`, run `python tools/embed_assets.py` and commit the result.
+After changing anything in `assets/`, run `python tools/embed_assets.py`, check with `python tools/check_embedded.py` and commit the result.
 
 ## Conventions
 - AutoHotkey **v2** only. Four-space indent, `:=` for assignment, one function per job, a comment that says *why* where it is not obvious.
 - Functions are assume-local: declare `global` before the first use of a global in a function.
 - Shared colours come from the `UI_*` / `ACCENT` / `COL_*` constants in `Common.ahk`. Do not hard-code colours or add emoji to the UI.
-- Layout is on an 8 px grid. Check that nothing clips at 100%, 125% and 150% display scaling.
+- Check that nothing clips at 100%, 125% and 150% display scaling.
 - Settings are validated when read and when saved. A bad value must fall back to a default, never raise an error.
 - Keep the licence note in `ASSETS.md` correct when you add or replace an asset.
 
@@ -37,12 +38,13 @@ There are no automated tests yet (the timing maths is the best candidate if you 
 - Grid: toggle key shows and hides the grid, Pick area works, profiles can be added and shared.
 - Egg timer: set the tick second, start a cycle, the heads-up and hatch sounds play, the clock status says "synced".
 - Honey timer: start, restart, clear.
+- Compact view in both timers: the window shrinks to the countdown (plus the music buttons in `PokemmoTools.exe`) and grows back.
 - Media buttons in the Egg Timer and Honey Tree Timer: play/pause, skip, app volume.
 - Both `PokemmoTools.ahk` and `PokemmoTools-NoMedia.ahk` start; the NoMedia exe has no media buttons in the timers.
 - Close and reopen: windows come back where you left them.
 
 ## Pull requests
-Small, focused pull requests are easiest to review. Describe what changed and how you tried it. Screenshots help for anything visual. The build runs on every push and attaches the exe to the run, so reviewers can try your change without installing AutoHotkey.
+Small, focused pull requests are easiest to review. Describe what changed and how you tried it. Screenshots help for anything visual. The build runs on every push and attaches the exe to the run, so reviewers can try your change without installing AutoHotkey. Every push to `main` also updates the **Test build** pre-release with the newest code; it is meant for testing, not for everyday use.
 
 ## Working with AI agents
 

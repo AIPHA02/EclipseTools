@@ -6,8 +6,8 @@ Read this before changing anything. It applies to every agent: AI assistants and
 
 A Windows program (AutoHotkey v2, compiled with Ahk2Exe) with a launcher and four tools:
 Grid Overlay, Egg Timer, Honey Tree Timer, Subway Surfers, plus media buttons inside the two timers. It is built as two exes from the
-same code: `PokemmoTools.ahk` (`MEDIA_ENABLED := true`) and `PokemmoTools-NoMedia.ahk` (`false`: no media
-strips in the timers and no media hotkeys). Both use the same four-row launcher picture. Every
+same code: `PokemmoTools.ahk` (`MEDIA_ENABLED := true`) and `PokemmoTools-NoMedia.ahk` (`false`: no music
+buttons in the timers and no media hotkeys). Both use the same four-row launcher picture. Every
 change must work in both. Owner: Yugi
 (GitHub `AIPHA02`). The plan lives in `ROADMAP.md`; the history in `CHANGELOG.md`.
 
@@ -86,15 +86,15 @@ contain only the fix, and are also applied to `main`.
 
 AutoHotkey can't run on Linux, so most checking is careful reading plus these tools:
 
-- `python tools/check_static.py`: no new "ASSUME-LOCAL" flags (one known false positive:
-  `AddSoundRow` / `scale`) and no unknown call names that look like ours.
+- `python tools/check_static.py` says OK: no "ASSUME-LOCAL" flags and no unknown call names that look like ours.
 - No line with an odd number of `"` outside comments (a broken string stops the script from loading).
 - `python tools/bundle.py` runs without errors.
-- After changing anything in `assets/`: `python tools/embed_assets.py`, and decoded base64 equals the file.
+- After changing anything in `assets/`: `python tools/embed_assets.py`, then `python tools/check_embedded.py` says OK
+  (the base64 in `src/embedded/` decodes to the files in `assets/`).
 - After changing the launcher picture or rows: the fractions in `src/Launcher.ahk` match
   `tools/make_background.py` (pixel values divided by 960 wide and 1280 high).
-- The GitHub Actions build on `main` is green. It runs `tools/check_static.py` and AutoHotkey's own
-  `/Validate` syntax check before compiling, so a script that wouldn't load fails the build.
+- The GitHub Actions build on `main` is green. It runs `tools/check_static.py`, `tools/check_embedded.py`
+  and AutoHotkey's own `/Validate` syntax check before compiling, so a script that wouldn't load fails the build.
 
 ## Reviewer checklist
 
@@ -106,14 +106,16 @@ AutoHotkey can't run on Linux, so most checking is careful reading plus these to
 - No new code path sends input to the game window. No blocking `Sleep` in timers.
 - Window commands (`WinExist`, `WinGet*`, `SendMessage`, ...) with `"ahk_id " hwnd` don't find hidden windows
   (DetectHiddenWindows is off). For a window that may not be shown yet, use `DllCall` with the handle.
-- Window layouts: no overlapping controls, everything inside the window width (320 px content, x 20..340).
+- Window layouts: content sits at x 20..340, inside the cards' 8 px margins; no overlapping controls,
+  and nothing clips at 100 %, 125 % and 150 % display scaling.
 - User-facing text is short, plain English, and consistent with the README.
 
 ## Code style
 
 - AutoHotkey v2 only. One tool per file in `src/`; shared helpers in `src/Common.ahk`.
 - Use the palette constants (`UI_BG`, `UI_TEXT`, `ACCENT`, ...) and the helpers
-  (`NewWindow`, `AddLabel`, `AddButton`, `AddPiPToggle`, `ShowRemembered`).
+  (`NewWindow`, `CanvasCard`, `AddSection`, `AddLabel`, `AddButton`, `SetButtonEnabled`, `SetButtonTip`,
+  `AddCompactToggle`, `AddPiPToggle`, `ShowRemembered`).
 - Comments explain *why*, in plain English. Keep functions short.
 - Settings keys go in their tool's section of `Settings.ini` and are documented in the README.
 

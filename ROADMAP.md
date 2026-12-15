@@ -9,10 +9,11 @@ Size: **S** = an evening, **M** = a few evenings, **L** = a project.
 
 ## Phase 0: Finish what's open (owner: Yugi, on GitHub)
 
-- [ ] Publish release **1.0.1** from branch `release-1.0` (the "Missed tick" rename).
-- [ ] Test the nightly (both exes): media buttons in the compact egg timer, app volume, hotkeys, icons, Fit on screen, and the four-row launcher of the NoMedia exe.
+- [x] Publish release **1.0.1** from branch `release-1.0` (the "Missed tick" rename).
+- [ ] Test the nightly (both exes): music buttons in both timers (also in compact view), `[Media]` hotkeys,
+      the volume slider, the softer tick, the Honey compact view and the four-row launcher.
 - [ ] Ask PokeMMO staff whether the tool is OK to share (support ticket or forum help section).
-- [ ] Delete the old tags `v1.0.0` and `v1.0.2` (their commits contain old metadata).
+- [x] Delete the old tags `v1.0.0` and `v1.0.2` (their commits contain old metadata).
 - [ ] GitHub settings: "Keep my email addresses private" and "Block command line pushes that expose my email".
 - [ ] Forum post: download link to `releases/latest`, add the breeding screenshot.
 
@@ -23,7 +24,7 @@ The program can't be run where it's written, so every check that catches mistake
 - [x] **P1 S: Syntax check in the build.** *(done, tested with a deliberately broken script)* CI runs `AutoHotkey64.exe /Validate dist\PokemmoTools.ahk`
       (or the source) before compiling, so a typo fails the build instead of the user's start.
 - [x] **P1 S: Static checks in CI.** Run `tools/check_static.py` on every push. *(done)*
-- [ ] **P1 S: Release Media Controls** as 1.1.0 once Phase 0 testing is done.
+- [x] **P1 S: Release Media Controls** as 1.1.0. *(1.1.0 and 1.2.0 published)*
 - [ ] **P2 S: Error log.** Unexpected errors go to `%LocalAppData%\PokeMMO Tools\error.log`
       (time, version, message, line) instead of only a dialog, so bug reports can include it.
 - [ ] **P2 S: About window.** Version, links to GitHub, the README and "Report a bug"
@@ -39,11 +40,11 @@ The program can't be run where it's written, so every check that catches mistake
 
 ## Phase 3: Grid Overlay
 
-- [ ] **P1 M: Fit the grid by dragging.** *(built, in testing: "Fit on screen" in the Grid window)*
+- [x] **P1 M: Fit the grid by dragging.** *("Fit on screen", shipped in 1.1.0)*
 - [ ] **P2 S: Built-in profiles** for common resolutions (1920×1080, 2560×1440 at common UI scalings),
       collected from users' share codes.
-- [ ] **P2 S: Line thickness and opacity** settings. *(built, in testing; Reset button included)*
-- [ ] **P3 S: Second monitor** check. *(built, in testing)*
+- [x] **P2 S: Line thickness and opacity** settings. *(shipped in 1.1.0)*
+- [x] **P3 S: Second monitor** check. *(shipped in 1.1.0)*
 
 ## Phase 4: Egg Timer
 
@@ -54,20 +55,21 @@ The program can't be run where it's written, so every check that catches mistake
 
 ## Phase 5: Media buttons
 
-- [ ] **P2 S: Show the controlled app** (e.g. "Spotify") in the timer strip's tooltip.
+- [ ] **P2 S: Show the controlled app** (e.g. "Spotify") in the music buttons' tooltip.
 - [ ] **P3 S: Optional:** let the keyboard's volume knob change the playing app instead of Windows.
 - [ ] **P3 L: Optional Spotify Premium mode** (Spotify's Web API, needs login). Only if people ask for it.
 
 ## Phase 6: Project
 
-- [ ] **P2 S: Fresh screenshots** after each release with visible changes (`docs/images/`).
+- [ ] **P1 S: Fresh screenshots** after each release with visible changes (`docs/images/`).
+      TODO: `launcher.png` and `egg-timer.png` are outdated.
 - [ ] **P3 M: Code signing**, so Windows SmartScreen stops warning (see `SIGNING.md`; costs money).
 - [ ] **P3 S: German translation** of the windows and the README.
 
 ## Ideas (not planned yet)
 
 - Remember the window layout per monitor setup.
-- A "breeding session" mode that opens grid, egg timer and media strip together.
+- A "breeding session" mode that opens the grid and the egg timer (with its music buttons) together.
 
 ## Never
 

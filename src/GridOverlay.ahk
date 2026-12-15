@@ -376,7 +376,8 @@ SetGridHotkey(key) => BindHotkey("grid", key, ToggleGridOverlay)
 ;  A drag is followed by a 15 ms timer that stops when the button is released.
 ; ============================================================================
 GRID_SETUP_MIN  := Map("Grid", [100, 60], "Breed", [24, 16])      ; smallest W, H a drag can make
-GRID_SETUP_HINT := "Drag the grid onto the PC box · Enter = done · Esc = cancel"
+GRID_SETUP_HINT := "Drag the grid onto the PC box"
+GRID_SETUP_KEYS := "Enter = done · Esc = cancel"
 
 StartGridSetup(*) {
     global gridSetup
@@ -544,18 +545,24 @@ BuildSetupBar(s) {
     b.BackColor := UI_BG
     b.OnEvent("Escape", (*) => EndGridSetup(false))
     b.OnEvent("Close", (*) => EndGridSetup(false))
-    b.SetFont("s9 bold", UI_FONT)
-    b.Add("Text", Format("x{} y{} w{} h{} +0x200 c{}", GridDpi(16), GridDpi(8), GridDpi(440), GridDpi(22), ACCENT), GRID_SETUP_HINT)
+    ; the settings windows' type: a white semibold title, grey s8 text, s10 semibold buttons
+    b.SetFont("s10 w600", UI_FONT)
+    b.Add("Text", Format("x{} y{} w{} h{} +0x200 c{}", GridDpi(16), GridDpi(8), GridDpi(260), GridDpi(22), UI_TEXT), GRID_SETUP_HINT)
     b.SetFont("s8 norm", UI_FONT)
-    b.Add("Text", Format("x{} y{} w{} h{} +0x200 c{}", GridDpi(16), GridDpi(30), GridDpi(440), GridDpi(20), UI_TEXT)
+    b.Add("Text", Format("x{} y{} w{} h{} +0x200 Right c{}", GridDpi(276), GridDpi(8), GridDpi(180), GridDpi(22), UI_MUTED), GRID_SETUP_KEYS)
+    b.Add("Text", Format("x{} y{} w{} h{} +0x200 c{}", GridDpi(16), GridDpi(30), GridDpi(440), GridDpi(20), UI_MUTED)
         , "Drag a box to move it, or its edges and corners to resize it.")
-    s.info := b.Add("Text", Format("x{} y{} w{} h{} +0x200 c{}", GridDpi(16), GridDpi(50), GridDpi(440), GridDpi(20), UI_MUTED), "")
-    ; Done stays a real button: only a real button can be the Default one that Enter presses
+    s.info := b.Add("Text", Format("x{} y{} w{} h{} +0x200 c{}", GridDpi(16), GridDpi(50), GridDpi(440), GridDpi(20), UI_TEXT), "")
+    ; Done stays a real button: only a real button can be the Default one that Enter presses.
+    ; Cancel is a real one too, so the pair looks alike; -Tabstop: Tab can't move the focus
+    ; (and with it Enter) onto Cancel. Esc cancels through the Escape event.
     b.SetFont("s10 w600", UI_FONT)
     done := b.Add("Button", Format("x{} y{} w{} h{} Default", GridDpi(468), GridDpi(24), GridDpi(76), GridDpi(30)), "Done")
     done.OnEvent("Click", (*) => EndGridSetup(true))
     DarkControl(done)
-    AddButton(b, GridDpi(552), GridDpi(24), GridDpi(76), GridDpi(30), "Cancel", (*) => EndGridSetup(false))
+    cancel := b.Add("Button", Format("x{} y{} w{} h{} -Tabstop", GridDpi(552), GridDpi(24), GridDpi(76), GridDpi(30)), "Cancel")
+    cancel.OnEvent("Click", (*) => EndGridSetup(false))
+    DarkControl(cancel)
 
     bw := GridDpi(644), bh := GridDpi(78), gap := GridDpi(12)
     g := s.rects["Grid"]
@@ -704,73 +711,69 @@ OpenGridGUI(*) {
     gridGui := g
     AddPiPToggle(g, "grid", GRID_W - 20, 10)
 
-    ; --- profiles: dropdown, actions, sharing
+    ; --- profiles: the list, then a 4-column grid of buttons (x 20 / 152 / 284 / 416, 124 wide, 8 apart)
+    AddSection(g, 12, "Profile")                  ; y 12: level with "Pin on top" (s9 at y 10)
     y := 36
     card := CanvasCard(g, y, , 8, GRID_W - 16)   ; cards: x 8, w 544; content x 20..540
     y += 10
-    AddLabel(g, 20, y, 80, "Profile")
     g.SetFont("s10 norm", UI_FONT)
-    gridProfileDdl := g.Add("DropDownList", Format("x{} y{} w{} Choose{}", GRID_COLX[1], y, GRID_W - 20 - GRID_COLX[1], Max(gridActive, 1)), ProfileNames())
+    gridProfileDdl := g.Add("DropDownList", Format("x20 y{} w{} Choose{}", y, GRID_W - 40, Max(gridActive, 1)), ProfileNames())
     gridProfileDdl.OnEvent("Change", OnGridProfileChange)
     DarkControl(gridProfileDdl, "DarkMode_CFD")
-    y += 32
-    AddSeparator(g, y, 20, GRID_W - 40)
-    y += 8
+    y := GridRowGap(g, y)
     AddButton(g, 20, y, 124, 24, "New", NewGridProfile)
     AddButton(g, 152, y, 124, 24, "Duplicate", DuplicateGridProfile)
     AddButton(g, 284, y, 124, 24, "Rename", RenameGridProfile)
     AddButton(g, 416, y, 124, 24, "Delete", DeleteGridProfile)
-    y += 32
-    AddSeparator(g, y, 20, GRID_W - 40)
-    y += 8
+    y := GridRowGap(g, y)
     AddButton(g, 20, y, 256, 24, "Copy share code", CopyGridCode)
     AddButton(g, 284, y, 256, 24, "Paste share code", PasteGridCode)
     y += 24 + 10
     card.h := y - card.y
 
-    ; --- the selected profile: column labels, then the Grid and Breed box rows
+    ; --- where the grid and the Breed box are: column titles centred over their fields
     card := AddGridCard(g, &y, "Position")
     for i, head in ["X", "Y", "W", "H", "Color"]
-        AddHint(g, GRID_COLX[i] + 3, y, 60, head)
-    y += 30
+        AddGridColumnHead(g, GRID_COLX[i], y, (i = 5) ? 70 : 52, head)
+    y += 16 + 4
     AddGridFieldRow(g, "Grid", "Grid", y)
-    y += 32
-    AddSeparator(g, y, 20, GRID_W - 40)
-    y += 8
+    y := GridRowGap(g, y)
     AddGridFieldRow(g, "Breed box", "Breed", y)
+    y := GridRowGap(g, y)
+    AddHint(g, 20, y, 404, "Or drag both boxes into place on the screen")
+    AddButton(g, 432, y, 108, 24, "Fit on screen", StartGridSetup)   ; under the two Pick area buttons
     y += 24 + 10
     card.h := y - card.y
 
-    ; --- line style
+    ; --- line style: hints sit 8 px after their field, Reset lines up with Pick area
     card := AddGridCard(g, &y, "Style")
     AddLabel(g, 20, y, 80, "Line width")
-    gridEdits["LineWidth"] := AddEdit(g, GRID_COLX[1], y, 52, "")
-    AddHint(g, GRID_COLX[2] + 3, y, 52, "1–6 px")
+    gridEdits["LineWidth"] := AddEdit(g, GRID_COLX[1], y, 52, "", "Center")
+    AddHint(g, GRID_COLX[2], y, 52, "1–6 px")
     AddLabel(g, GRID_COLX[3], y, 56, "Opacity")
-    gridEdits["Opacity"] := AddEdit(g, GRID_COLX[4], y, 52, "")
-    AddHint(g, GRID_COLX[5] + 3, y, 80, "20–100 %")
-    AddButton(g, 432, y, 108, 24, "Reset", ResetGridStyle)   ; back to 3 px and 100 %; lines up with Pick area
+    gridEdits["Opacity"] := AddEdit(g, GRID_COLX[4], y, 52, "", "Center")
+    AddHint(g, GRID_COLX[5], y, 80, "20–100 %")
+    AddButton(g, 432, y, 108, 24, "Reset", ResetGridStyle)   ; back to 3 px and 100 %
     y += 24 + 10
     card.h := y - card.y
 
     ; --- toggle key
-    card := AddGridCard(g, &y, "Toggle")
+    card := AddGridCard(g, &y, "Hotkey")
     AddLabel(g, 20, y, 80, "Toggle key")
-    gridEdits["toggle"] := AddEdit(g, GRID_COLX[1], y, 90, gridToggleKey)
-    AddHint(g, 204, y, 336, "e.g. F9, ^t, #g.  ~F9 passes the key to the game.")
+    gridEdits["toggle"] := AddEdit(g, GRID_COLX[1], y, 90, gridToggleKey, "Center")
+    AddHint(g, 204, y, 336, "e.g. F9, ^t, #g · start with ~ if the game should still get it")
     y += 24 + 10
     card.h := y - card.y
 
-    ; --- bottom buttons and the note, on the ground
+    ; --- actions on the ground: Launch is the main one, so it is twice as wide
     y += 20
-    AddButton(g, 20, y, 124, 36, "Launch", LaunchGrid, "s10 w600", "primary")
-    AddButton(g, 152, y, 124, 36, "Fit on screen", StartGridSetup, "s10 w600")
+    AddButton(g, 20, y, 256, 36, "Launch", LaunchGrid, "s10 w600", "primary")
     AddButton(g, 284, y, 124, 36, "Save", (*) => ApplyGridEditor(true), "s10 w600")
     AddButton(g, 416, y, 124, 36, "Close", CloseGridGUI, "s10 w600")
     y += 36 + 8
-    note := AddHint(g, 20, y, GRID_W - 40, "Needs borderless or windowed mode. Exclusive fullscreen hides the overlay.")
-    note.Opt("Background" UI_GROUND)
-    y += 24 + 12
+    note := AddHint(g, 20, y, GRID_W - 40, "Needs windowed or borderless mode. Exclusive fullscreen hides the overlay.")
+    note.Opt("Center Background" UI_GROUND)       ; a quiet footer
+    y += 24 + 8
 
     LoadGridEditor()
     CanvasFinish(g, y)
@@ -787,6 +790,19 @@ AddGridCard(g, &y, title) {
     card := CanvasCard(g, y, , 8, GRID_W - 16)
     y += 10
     return card
+}
+
+; The space between two rows of a card (rows 40 apart, like the Honey Tree Timer):
+; a hairline 8 px under the row. Takes the row's top, returns the next one.
+GridRowGap(g, y) {
+    AddSeparator(g, y + 32, 20, GRID_W - 40)
+    return y + 40
+}
+
+; A small grey column title, centred over a field of the same x and width.
+AddGridColumnHead(g, x, y, w, text) {
+    g.SetFont("s8 norm", UI_FONT)
+    return g.Add("Text", Format("x{} y{} w{} h16 Center c{}", x, y, w, UI_MUTED), text)
 }
 
 ; Closing the window keeps a grid that is on screen (toggle key + tray icon)
@@ -819,8 +835,8 @@ ProfileNames() {
 AddGridFieldRow(g, label, prefix, y) {
     AddLabel(g, 20, y, 80, label)
     for i, axis in ["X", "Y", "W", "H"]
-        gridEdits[prefix axis] := AddEdit(g, GRID_COLX[i], y, 52, "")
-    gridEdits[prefix "Color"] := AddEdit(g, GRID_COLX[5], y, 70, "")
+        gridEdits[prefix axis] := AddEdit(g, GRID_COLX[i], y, 52, "", "Center")
+    gridEdits[prefix "Color"] := AddEdit(g, GRID_COLX[5], y, 70, "", "Center")
     AddButton(g, 432, y, 108, 24, "Pick area", CaptureGridArea.Bind(prefix))
 }
 

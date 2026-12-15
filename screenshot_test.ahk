@@ -6,7 +6,7 @@
 
 OUT_DIR := A_ScriptDir "\screenshots"
 DirCreate(OUT_DIR)
-LOG := OUT_DIR "\log.txt"
+TEST_LOG := OUT_DIR "\log.txt"
 
 Snap(name, target) {
     if IsObject(target)
@@ -15,10 +15,10 @@ Snap(name, target) {
         WinGetPos(&x, &y, &w, &h, target)
     RunWait(Format('powershell -NoProfile -ExecutionPolicy Bypass -File "{1}\tools\snap.ps1" {2} {3} {4} {5} "{6}\{7}.png"'
         , A_ScriptDir, x, y, w, h, OUT_DIR, name))
-    FileAppend(name " " w "x" h "`n", LOG)
+    FileAppend(name " " w "x" h "`n", TEST_LOG)
 }
 
-WriteLog(msg) => FileAppend(FormatTime(, "HH:mm:ss") " " msg "`\n", LOG)
+WriteLog(msg) => FileAppend(FormatTime(, "HH:mm:ss") " " msg "`\n", TEST_LOG)
 
 ; Always leave: a blocked step must not hang the runner
 SetTimer(HardStop, -100000)

@@ -135,56 +135,56 @@ OpenHoneyGUI(*) {
 
     g := NewWindow("Honey Tree Timer", CloseHoneyGUI)
     CanvasStart(g, HONEY_W)                ; first: the cards are drawn behind every control
+
+    ; --- toolbar, on the ground above the cards (same places as in the Egg Timer)
     honeyCompactTxt := AddCompactToggle(g, honeyCompact, ToggleHoneyCompact)
     AddPiPToggle(g, "honey", 340, 10)
 
-    ; --- the countdown card
+    ; --- the countdown card (the part that stays when compact)
     card := CanvasCard(g, 36)
     g.SetFont("s40 w300", UI_FONT)
     honeyTime := g.Add("Text", "x20 y44 w320 h64 Center c" UI_MUTED, "1:00:00")
     g.SetFont("s10 norm", UI_FONT)
     honeyStatus := g.Add("Text", "x20 y108 w320 h24 +0x200 Center c" UI_MUTED, "")
+    ; Start fills the card from its left edge, Clear ends on its right edge
     honeyBtnStart := AddButton(g, 20, 144, 208, 36, "Start", HoneyStart, "s10 w600", "primary")
     honeyBtnClear := AddButton(g, 236, 144, 104, 36, "Clear", HoneyClear, "s10 w600")
     y := 144 + 36
-    AddMediaStrip(g, y + 10)              ; music controls
+    AddMediaStrip(g, y + 10)              ; music controls, also in the compact view
     y += 10 + 28
     card.h := y + 12 - card.y
-    honeyCompactH := y + 12 + 10          ; compact: just the countdown card
+    honeyCompactH := y + 12 + 10          ; compact: the countdown card and the ground below it
 
-    ; --- alert settings
-    y += 12 + 20
+    ; --- alert settings (rows 36 apart with hairlines, like the Egg Timer)
+    y += 12 + 10
     AddSection(g, y, "Alert")
-    y += 20
+    y += 18
     card := CanvasCard(g, y)
-    y += 10
+    y += 8
     AddLabel(g, 20, y, 70, "Warn")
-    warn := AddEdit(g, 94, y, 56, honeyWarnMin, "Number Center Limit2 vWarn")
+    hint := AddHint(g, 98, y, 164, "minutes before · 0 = off")
+    hint.Opt("Right")                      ; sits right next to its field
+    warn := AddEdit(g, 270, y, 70, honeyWarnMin, "Number Center Limit2 vWarn")
     warn.OnEvent("Change", OnHoneyWarnEdit)
     warn.OnEvent("LoseFocus", OnHoneyWarnLeave)
     warn.Visible := !honeyCompact          ; cut off in compact view: Tab must not reach it there
-    AddHint(g, 158, y, 182, "minutes before · 0 = off")
-    y += 32
-    AddSeparator(g, y, 20, 320)
-    y += 8
+    y := HoneyRowGap(g, y)
     AddVolumeRow(g, y)
-    y += 32
-    AddSeparator(g, y, 20, 320)
-    y += 8
+    y := HoneyRowGap(g, y)
     AddSoundRow(g, "honey", "Alert", y)
-    y += 24 + 10
+    y += 24 + 8
     card.h := y - card.y
 
     ; --- atomic clock
-    y += 20
-    AddSection(g, y, "Atomic clock")
-    y += 20
-    card := CanvasCard(g, y)
     y += 10
+    AddSection(g, y, "Atomic clock")
+    y += 18
+    card := CanvasCard(g, y)
+    y += 8
     honeyFooter := AddClockFooter(g, y)
-    y += 24 + 10
+    y += 24 + 8
     card.h := y - card.y
-    y += 12
+    y += 10
 
     honeyGui := g                         ; only now can the 500 ms tick touch the window
     CanvasFinish(g, y)
@@ -192,6 +192,12 @@ OpenHoneyGUI(*) {
     ShowRemembered(g, "honey", "w" HONEY_W " h" (honeyCompact ? honeyCompactH : honeyFullH))
     CanvasPaint(g)
     HoneyRefresh()
+}
+
+; Next row of a card: a hairline 4 px below this 24 px row, the next row 36 px below this one.
+HoneyRowGap(g, y) {
+    AddSeparator(g, y + 28, 20, 320)
+    return y + 36
 }
 
 ; Compact: the window is cut off below the countdown card.
@@ -223,7 +229,7 @@ HoneyRefresh(nowA := 0) {
     if (honeyEnd <= 0) {
         state := "idle", col := UI_MUTED, text := "1:00:00", status := "Not running"
     } else if (honeyEnd <= nowA) {
-        state := "ready", col := COL_GOOD, text := "READY", status := "Respawned"
+        state := "ready", col := COL_GOOD, text := "READY", status := "Respawned at " LocalClockStr(honeyEnd)
     } else {
         secs := Ceil((honeyEnd - nowA) / 1000)
         state := "run", col := ACCENT

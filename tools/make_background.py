@@ -43,7 +43,7 @@ ROW_X, ROW_W, ROW_H = MARGIN, W - 2 * MARGIN, 144    # two lines of text per row
 ROW_TOPS = [568, 728, 888, 1048, 1208]                # Grid, Egg, Honey, Media, Subway (pitch 160, gap 16)
 ROW_RADIUS = 16
 ICON_BOX = 56
-ICON_X = ROW_X + 48                                   # left edge of the icon box
+ICON_X = ROW_X + 24                                   # left edge of the icon square (32 px clear of the text at 176)
 STROKE = 4.5
 
 

@@ -28,11 +28,17 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path screenshots | Out-Null
-          # /ErrorStdOut: a load-time error is printed to the log instead of waiting on a dialog nobody can close
-          $p = Start-Process -FilePath build-tools\AutoHotkey64.exe -ArgumentList "/ErrorStdOut", "screenshot_test.ahk" -PassThru -RedirectStandardOutput screenshots\stdout.txt -RedirectStandardError screenshots\stderr.txt
-          if (-not $p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force; Add-Content screenshots\log.txt "killed after 120 s" }
+          # AutoHotkey sometimes stalls before the script starts on this runner: try up to 3 times
+          for ($try = 1; $try -le 3; $try++) {
+            Remove-Item screenshots\log.txt, screenshots\load.txt -ErrorAction SilentlyContinue
+            # /ErrorStdOut: a load-time error is printed to the log instead of waiting on a dialog nobody can close
+            $p = Start-Process -FilePath build-tools\AutoHotkey64.exe -ArgumentList "/ErrorStdOut", "screenshot_test.ahk" -PassThru -RedirectStandardOutput screenshots\stdout.txt -RedirectStandardError screenshots\stderr.txt
+            if ($p.WaitForExit(100000)) { break }
+            Stop-Process -Id $p.Id -Force
+            Add-Content screenshots\log.txt "try $try killed after 100 s"
+          }
           Get-ChildItem screenshots | Select-Object Name, Length
-          Get-Content screenshots\log.txt, screenshots\stdout.txt, screenshots\stderr.txt -ErrorAction SilentlyContinue
+          Get-Content screenshots\load.txt, screenshots\log.txt, screenshots\stdout.txt, screenshots\stderr.txt -ErrorAction SilentlyContinue
       - name: Commit the pictures to this branch (test only)
         if: always()
         shell: bash

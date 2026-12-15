@@ -383,7 +383,7 @@ OpenEggGUI(*) {
     eggBtnStop := AddButton(g, 296, 158, 44, 36, "Stop", StopEggCycle, "s10 w600")
     ShowEggHotkeyLabels()
     SetButtonTip(eggBtnOneMin, "Missed an egg tick? The egg hatches on the next tick.")   ; hover tooltip
-    SetButtonTip(eggBtnReset, "Press once for the first egg of the session. After that, cycles restart by themselves.")
+    SetButtonTip(eggBtnReset, "Press once, after the first 8 eggs are in your incubator. After that, cycles restart by themselves.")
     SetButtonEnabled(eggBtnStop, false)
     y := 158 + 36
     AddMediaStrip(g, y + 10)                  ; music controls, also in the compact view

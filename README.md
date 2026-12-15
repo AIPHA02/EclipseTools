@@ -31,7 +31,7 @@ Every tool opens in its own window, which reopens where you left it. Each window
 ## Quick start
 
 1. Download `PokemmoTools.exe` from the [latest release](../../releases/latest) and run it from its own folder.
-2. **Egg Timer:** press **Hatched now** the moment an egg hatches (this sets your server's tick second), then **Restart cycle** once for the first egg of the session. After that, every cycle starts by itself.
+2. **Egg Timer:** press **Hatched now** the moment an egg hatches (this sets your server's tick second), then press **Restart cycle** once, after the first 8 eggs are in your incubator. After that, every cycle starts by itself.
 3. **Grid Overlay:** press **Fit on screen** and drag the grid onto the PC box once, then toggle it with `F9`.
 
 ## Download
@@ -68,7 +68,7 @@ See [SIGNING.md](SIGNING.md) and [SECURITY.md](SECURITY.md) for details. To avoi
 ### Egg Timer
 - **Tick second:** eggs hatch on a server tick, always at the same second of the minute, and it only changes when the server restarts. Type that second (0–59), or press **Hatched now** the moment an egg hatches. Until it is set, the timer says so and does not start.
 - **Method:** Flame Body = 5 ticks, Flame Body + donator = 4 ticks.
-- **Restart cycle** is for the first egg of the session: press it once when you start breeding. The egg hatches on the Nth upcoming tick, and from then on each new cycle starts by itself at the hatch, so you don't press it again. Use it only to start over, for example after a break.
+- **Restart cycle:** press it once, after the first 8 eggs are in your incubator. The eggs hatch on the Nth upcoming tick, and from then on each new cycle starts by itself at the hatch, so you don't press it again. Use it only to start over, for example after a break.
 - **Missed tick:** for when you missed an egg tick. The timer jumps to the next server tick, so the egg hatches on that tick instead of a full cycle later.
 - **Heads-up:** how many seconds before the hatch the heads-up sound plays. A different sound plays at the hatch. Heads-up and hatch sounds repeat and flash the taskbar button.
 - **Tick:** a softer tick (60 % of the volume) on every server tick; untick **Tick** to turn it off.

@@ -29,7 +29,7 @@ InitSubway() {
 }
 
 ; Drag with the left button, menu with the right one, while the mouse is over the video.
-; Only switched on while a video plays: otherwise every click anywhere (also in the game)
+; Only switched on while a video window exists: otherwise every click anywhere (also in the game)
 ; would wait for the script to check where the mouse is.
 SubwayMouseKeys(on) {
     HotIf(MouseOverSubway)
@@ -68,7 +68,6 @@ PlaySubway() {
         ShowTip("No video: put a file named subway.mp4 next to the program.", 4500)
         return
     }
-    SubwayMouseKeys(true)
     if !PlaySubwayInWindow()
         PlaySubwayInBrowser()
 }
@@ -88,9 +87,9 @@ StopSubway(*) {
         subwayPlayer := ""
         g.Destroy()
     }
-    if (subwayBrowser && WinExist("ahk_id " subwayBrowser)) {
-        trackedWindows.Delete(subwayBrowser)
-        try WinClose("ahk_id " subwayBrowser)
+    if subwayBrowser {
+        UntrackWindow({Hwnd: subwayBrowser})
+        try WinClose("ahk_id " subwayBrowser)     ; fails quietly if the browser window is gone already
     }
     subwayBrowser := 0
 }
@@ -109,17 +108,13 @@ UnpackSubwayVideo() {
 ; Returns false when the Windows Media Player control can't be created.
 PlaySubwayInWindow() {
     global subwayGui, subwayPlayer
-
-    k := A_ScreenDPI / 96
-    w := Round(SUBWAY_SIZE[1] * k)
-    h := Round(SUBWAY_SIZE[2] * k)
-
+    r := SubwayRect()
     g := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +0x2000000", "Subway Surfers")   ; 0x2000000: don't repaint under the video
     g.BackColor := "000000"
     g.OnEvent("Close", StopSubway)
     g.MarginX := 0, g.MarginY := 0
     try {
-        ax := g.Add("ActiveX", Format("x0 y0 w{} h{}", w, h), "WMPlayer.OCX")
+        ax := g.Add("ActiveX", Format("x0 y0 w{} h{}", r.w, r.h), "WMPlayer.OCX")
         player := ax.Value
         player.uiMode := "none"                   ; no buttons, no bars
         player.settings.volume := 0
@@ -133,23 +128,31 @@ PlaySubwayInWindow() {
         return false
     }
 
-    MonitorGetWorkArea(, , , &right, &bottom)
-    pos := SavedWindowPos("subway")               ; where you left it, else the bottom-right corner
-    x := IsObject(pos) ? pos[1] : right - w - SUBWAY_MARGIN
-    y := IsObject(pos) ? pos[2] : bottom - h - SUBWAY_MARGIN
     subwayGui := g
     subwayPlayer := player
-    g.Show(Format("x{} y{} w{} h{} NoActivate", x, y, w, h))
+    g.Show(Format("x{} y{} w{} h{} NoActivate", r.x, r.y, r.w, r.h))
     TrackWindow(g, "subway")
-
     BuildSubwayMenu()
-    SetTimer(CheckSubwayPlaying.Bind(1), -3000)   ; no picture (missing codec)? use the browser
+    SubwayMouseKeys(true)
+    SetTimer(CheckSubwayPlaying.Bind(g, 1), -3000)   ; no picture (missing codec)? use the browser
     return true
 }
 
-; Looks twice (a slow start is fine) before giving up on the player.
-CheckSubwayPlaying(attempt) {
-    if !IsObject(subwayGui)
+; Size and place of the video: where you left it, else the bottom-right corner of the main monitor.
+SubwayRect() {
+    k := A_ScreenDPI / 96
+    w := Round(SUBWAY_SIZE[1] * k), h := Round(SUBWAY_SIZE[2] * k)
+    MonitorGetWorkArea(, , , &right, &bottom)
+    pos := SavedWindowPos("subway")
+    x := IsObject(pos) ? pos[1] : right - w - SUBWAY_MARGIN
+    y := IsObject(pos) ? pos[2] : bottom - h - SUBWAY_MARGIN
+    return {x: x, y: y, w: w, h: h}
+}
+
+; Looks twice (a slow start is fine) before giving up on the player. g: the window it checks,
+; so a check left over from a closed video never touches a newer one.
+CheckSubwayPlaying(g, attempt) {
+    if (!IsObject(subwayGui) || subwayGui != g)
         return
     try state := subwayPlayer.playState
     catch
@@ -157,7 +160,7 @@ CheckSubwayPlaying(attempt) {
     if (state = WMP_PLAYING || state = WMP_BUFFERING || state = WMP_TRANSITIONING)
         return
     if (attempt < 2) {
-        SetTimer(CheckSubwayPlaying.Bind(attempt + 1), -3000)
+        SetTimer(CheckSubwayPlaying.Bind(g, attempt + 1), -3000)
         return
     }
     StopSubway()
@@ -190,10 +193,12 @@ SubwayHwnd() {
 ; ---- mouse: the player swallows clicks, so these hotkeys move and control the window
 MouseOverSubway(*) {
     hwnd := SubwayHwnd()
-    if !hwnd
+    if !hwnd {                                ; the browser window was closed: switch these hotkeys off
+        SetTimer(StopSubway, -1)              ; (not from inside this check)
         return false
-    MouseGetPos(, , &win)
-    return win = hwnd || DllCall("GetAncestor", "Ptr", win, "UInt", 2, "Ptr") = hwnd    ; 2 = the top-level window
+    }
+    MouseGetPos(, , &win)                     ; win is always a top-level window
+    return win = hwnd
 }
 
 ; Hold the left button on the video and drag. Windows runs its own move loop
@@ -259,8 +264,7 @@ BrowserPath() {
 }
 
 PlaySubwayInBrowser() {
-    SubwayMouseKeys(true)                 ; also when the window player gave up first (StopSubway switched them off)
-    global subwayBrowser, subwayStarting
+    global subwayStarting
     exe := BrowserPath()
     if (exe = "") {
         ShowTip("Couldn't play the video: needs Windows Media Player, Edge or Chrome.", 4000)
@@ -303,6 +307,7 @@ StartSubwayBrowser(exe) {
     PlaceSubwayBrowser()
     BuildSubwayMenu()
     TrackWindow({Hwnd: subwayBrowser}, "subway")
+    SubwayMouseKeys(true)
 }
 
 ; "C:\some dir\a#b.mp4" -> "file:///C:/some%20dir/a%23b.mp4"
@@ -316,17 +321,11 @@ FileUrl(path) {
 ; No title bar if the browser allows it, then the corner of the screen, always on top.
 PlaceSubwayBrowser() {
     id := "ahk_id " subwayBrowser
-    k := A_ScreenDPI / 96
-    w := Round(SUBWAY_SIZE[1] * k)
-    h := Round(SUBWAY_SIZE[2] * k)
     try {
         WinRestore(id)
         WinSetStyle("-0xC00000", id)
-        MonitorGetWorkArea(, , , &right, &bottom)
-        pos := SavedWindowPos("subway")
-        x := IsObject(pos) ? pos[1] : right - w - SUBWAY_MARGIN
-        y := IsObject(pos) ? pos[2] : bottom - h - SUBWAY_MARGIN
-        WinMove(x, y, w, h, id)
+        r := SubwayRect()
+        WinMove(r.x, r.y, r.w, r.h, id)
         WinSetAlwaysOnTop(true, id)
     }
 }

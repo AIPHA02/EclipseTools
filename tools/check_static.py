@@ -122,6 +122,12 @@ for f in files + sorted(glob.glob(os.path.join(root, "*.ahk"))):
         if code.count('"') % 2:
             new_flags.append(f"odd number of quotes: {os.path.basename(f)}:{n}")
 
+# Ahk2Exe reads a comma in a ;@Ahk2Exe- directive as a parameter separator: the compile then fails.
+for f in sorted(glob.glob(os.path.join(root, "*.ahk"))):
+    for n, line in enumerate(open(f, encoding="utf-8-sig").read().split("\n"), 1):
+        if line.startswith(";@Ahk2Exe-") and "," in line:
+            new_flags.append(f"comma in an Ahk2Exe directive: {os.path.basename(f)}:{n}")
+
 if new_flags:
     print("FAILED:")
     for flag in new_flags:

@@ -2,7 +2,9 @@
 ; Runs on GitHub's Windows runner. Nothing here touches the game.
 #Requires AutoHotkey v2.0
 #SingleInstance Force
+FileAppend("load: start`\n", A_ScriptDir "\screenshots\load.txt")
 #Include PokemmoTools.ahk              ; its startup code runs first, then the steps below
+FileAppend("load: app loaded`\n", A_ScriptDir "\screenshots\load.txt")
 
 OUT_DIR := A_ScriptDir "\screenshots"
 DirCreate(OUT_DIR)

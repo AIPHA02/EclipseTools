@@ -15,6 +15,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 - Music buttons: two groups (track, volume), a wider play/pause, shorter tips; the volume tip shows e.g. "Spotify 45 %".
 - Subway Surfers: round corners and a thin border on Windows 11.
 - Launcher: a double-click opens a tool once (it no longer starts and stops the clip).
+- Egg Timer: the session counter counts eggs (8 per hatch) and is shown at the top of the compact view, e.g. "580 eggs hatched".
 - README rewritten to be quicker to scan.
 
 ### Fixed

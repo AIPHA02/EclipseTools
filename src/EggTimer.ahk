@@ -30,6 +30,7 @@ eggAlerted    := false                ; heads-up already played this cycle
 eggLastTick   := 0                    ; index of the last tick we already announced (set when a cycle starts)
 eggFlashUntil := 0                    ; show "HATCH!" until then
 eggHatched    := 0                    ; hatches counted since the program started (not saved)
+EGGS_PER_HATCH := 8                   ; the incubator always hatches 8 eggs at once
 
 ; window
 eggGui := ""
@@ -37,7 +38,7 @@ eggFullH := 0, eggCompactH := 0
 eggState := ""
 eggTime := "", eggStatus := "", eggBar := "", eggBtnStop := "", eggCompactTxt := ""
 eggFooter := "", eggBtnReset := "", eggBtnOneMin := ""
-eggTickEdit := "", eggHatchTxt := ""
+eggTickEdit := "", eggHatchTxt := "", eggCountTop := ""
 
 ; ============================================================================
 ;  Settings
@@ -330,6 +331,9 @@ EggKeyHint(key) {
     return " [" (StrLen(key) > 7 ? SubStr(key, 1, 6) "…" : key) "]"
 }
 
+; "580 eggs": hatches since the program started, 8 eggs each.
+EggCountText() => (eggHatched * EGGS_PER_HATCH) " eggs"
+
 ; The space between two rows of a card: a hairline in the middle. Takes the row's top, returns the next one.
 EggRowGap(g, y) {
     AddSeparator(g, y + 28, 20, 320)
@@ -341,6 +345,7 @@ ToggleEggCompact(*) {
     global eggCompact
     eggCompact := !eggCompact
     eggCompactTxt.Text := CompactLabel(eggCompact)
+    eggCountTop.Visible := eggCompact          ; the full view has its own row for it
     eggGui.Show("NA h" (eggCompact ? eggCompactH : eggFullH))
     SetTimer(SaveEggSettings, -400)
 }
@@ -357,7 +362,7 @@ CloseEggGUI(*) {
 ; ============================================================================
 OpenEggGUI(*) {
     global eggGui, eggState, eggTime, eggStatus, eggBar, eggBtnStop, eggBtnReset, eggBtnOneMin, eggCompactTxt
-    global eggFooter, eggFullH, eggCompactH, eggTickEdit, eggHatchTxt
+    global eggFooter, eggFullH, eggCompactH, eggTickEdit, eggHatchTxt, eggCountTop
 
     if IsObject(eggGui)
         return ShowWindow(eggGui)
@@ -370,6 +375,10 @@ OpenEggGUI(*) {
     ; --- toolbar, on the ground above the cards
     eggCompactTxt := AddCompactToggle(g, eggCompact, ToggleEggCompact)
     AddPiPToggle(g, "egg", 340, 10)
+    ; eggs hatched, between the two toggles (x 124..252); only in the compact view, so it shows while breeding
+    g.SetFont("s9 w600", UI_FONT)
+    eggCountTop := g.Add("Text", Format("x124 y10 w128 h20 Center c{} Background{}", UI_TEXT, UI_GROUND), EggCountText() " hatched")
+    eggCountTop.Visible := eggCompact
 
     ; --- the countdown card (the part that stays when compact). Every block starts on the 8 px grid
     ; from the card's top (36): time +8, status +72, bar +104, buttons +120, music +168, 8 px padding below.
@@ -399,7 +408,7 @@ OpenEggGUI(*) {
     y += 18
     card := CanvasCard(g, y)
     y += 8
-    eggHatchTxt := AddLabel(g, 20, y, 240, "Hatched this session: " eggHatched)   ; a row like the others
+    eggHatchTxt := AddLabel(g, 20, y, 240, "Hatched this session: " EggCountText())   ; a row like the others
     resetTxt := AddHint(g, 270, y, 70, "Reset")   ; in the fields' column (x 270 w70)
     resetTxt.Opt("Right")                      ; lines up with the right edge of the fields below
     resetTxt.SetFont("s10 c" ACCENT)
@@ -496,7 +505,8 @@ UpdateEggUI(nowA) {
     }
     SetIfChanged(eggTime, timeText)
     SetIfChanged(eggStatus, text)
-    SetIfChanged(eggHatchTxt, "Hatched this session: " eggHatched)
+    SetIfChanged(eggHatchTxt, "Hatched this session: " EggCountText())
+    SetIfChanged(eggCountTop, EggCountText() " hatched")
     pos := eggRunning ? Max(0, Round(1000 * (1 - remain / eggCycleMs))) : 0
     if (eggBar.Value != pos)
         eggBar.Value := pos

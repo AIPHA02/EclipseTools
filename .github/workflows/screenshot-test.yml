@@ -1,0 +1,36 @@
+name: Screenshot test
+# TEST ONLY on the screenshot-test branch: takes pictures of the windows on a real Windows desktop.
+on:
+  push:
+    branches: [screenshot-test]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  shots:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      - name: Get AutoHotkey v2 (pinned, checksum verified)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path build-tools, downloads | Out-Null
+          $sha = "a7e5459aff855adb13a82243921c3d19ac773f2b531ce0bcb0eeacd82e20ee41"
+          Invoke-WebRequest -Uri "https://github.com/AutoHotkey/AutoHotkey/releases/download/v2.0.34/AutoHotkey_2.0.34.zip" -OutFile downloads\ahk.zip
+          $got = (Get-FileHash downloads\ahk.zip -Algorithm SHA256).Hash.ToLower()
+          if ($got -ne $sha) { throw "Checksum mismatch: $got" }
+          Expand-Archive downloads\ahk.zip -DestinationPath build-tools -Force
+      - name: Open each window and take its picture
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath build-tools\AutoHotkey64.exe -ArgumentList "screenshot_test.ahk" -PassThru
+          if (-not $p.WaitForExit(180000)) { Stop-Process -Id $p.Id -Force; throw "timed out" }
+          Get-Content screenshots\log.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
+        with:
+          name: screenshots
+          path: screenshots/
+          if-no-files-found: error

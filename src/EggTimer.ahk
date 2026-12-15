@@ -371,51 +371,51 @@ OpenEggGUI(*) {
     eggCompactTxt := AddCompactToggle(g, eggCompact, ToggleEggCompact)
     AddPiPToggle(g, "egg", 340, 10)
 
-    ; --- the countdown card (the part that stays when compact)
+    ; --- the countdown card (the part that stays when compact). Every block starts on the 8 px grid
+    ; from the card's top (36): time +8, status +72, bar +104, buttons +120, music +168, 8 px padding below.
     card := CanvasCard(g, 36)
     g.SetFont("s40 w300", UI_FONT)
     eggTime := g.Add("Text", "x20 y44 w320 h64 Center c" UI_MUTED, "-:--")
     g.SetFont("s10 norm", UI_FONT)
     eggStatus := g.Add("Text", "x20 y108 w320 h24 +0x200 Center c" UI_MUTED, "")
-    eggBar := g.Add("Progress", "x20 y140 w320 h6 -Theme -Smooth Background" UI_LINE " c" ACCENT " Range0-1000", 0)
-    ; s9: "Start hatching [F2]" and "Missed tick [F3]" fit their buttons
-    eggBtnReset := AddButton(g, 20, 158, 156, 36, "", RestartEggCycle, "s9 w600", "primary")
-    eggBtnOneMin := AddButton(g, 184, 158, 112, 36, "", EggOneMinuteLeft, "s9 w600")
-    eggBtnStop := AddButton(g, 300, 158, 40, 36, "Stop", StopEggCycle, "s9 w600")
+    eggBar := g.Add("Progress", "x20 y140 w320 h4 -Theme -Smooth Background" UI_LINE " c" ACCENT " Range0-1000", 0)
+    ; one row from edge to edge (x 20..340), 8 px apart; s9 so "Start hatching [F2]" and "Missed tick [F3]" fit
+    eggBtnReset := AddButton(g, 20, 156, 148, 36, "", RestartEggCycle, "s9 w600", "primary")
+    eggBtnOneMin := AddButton(g, 176, 156, 112, 36, "", EggOneMinuteLeft, "s9 w600")
+    eggBtnStop := AddButton(g, 296, 156, 44, 36, "Stop", StopEggCycle, "s9 w600")
     ShowEggHotkeyLabels()
     SetButtonTip(eggBtnOneMin, "Missed an egg tick? The egg hatches on the next tick.")   ; hover tooltip
-    SetButtonTip(eggBtnReset, "Press once, after the first 8 eggs are in your incubator. After that, cycles restart by themselves.")
+    SetButtonTip(eggBtnReset, "Press once, after the first 8 eggs are in your incubator. After that, every cycle starts by itself.")
     SetButtonEnabled(eggBtnStop, false)
-    y := 158 + 36
-    AddMediaStrip(g, y + 10)                  ; music controls, also in the compact view
-    y += 10 + 28
-    card.h := y + 12 - card.y
-    eggCompactH := y + 12 + 10
+    y := 156 + 36
+    AddMediaStrip(g, y + 12)                  ; music controls, also in the compact view
+    y += 12 + 28
+    card.h := y + 8 - card.y
+    eggCompactH := y + 8 + 10                 ; the card and the ground below it, nothing of the next section
 
     ; --- the cycle and its hotkeys (one card, rows 36 apart, so the window fits a 1080p screen at 125 %)
-    y += 12 + 10
+    y += 8 + 10
     AddSection(g, y, "Cycle")
     y += 18
     card := CanvasCard(g, y)
     y += 8
-    eggHatchTxt := AddHint(g, 20, y, 240, "Hatched this session: " eggHatched)
-    eggHatchTxt.SetFont("s10")
-    resetTxt := AddHint(g, 288, y, 52, "Reset")
+    eggHatchTxt := AddLabel(g, 20, y, 240, "Hatched this session: " eggHatched)   ; a row like the others
+    resetTxt := AddHint(g, 270, y, 70, "Reset")   ; in the fields' column (x 270 w70)
     resetTxt.Opt("Right")                      ; lines up with the right edge of the fields below
     resetTxt.SetFont("s10 c" ACCENT)
     resetTxt.OnEvent("Click", OnEggHatchReset)
     y := EggRowGap(g, y)
     AddLabel(g, 20, y, 100, "Tick second")
-    AddButton(g, 124, y, 132, 24, "Hatched now", OnEggHatchedNow, "s9 w600")
+    AddButton(g, 124, y, 138, 24, "Hatched now", OnEggHatchedNow, "s9 w600")   ; same column as Method, 8 px before the field
     eggTickEdit := AddEdit(g, 270, y, 70, eggTickSet ? eggTickSec : "", "Center Number Limit2")
     eggTickEdit.OnEvent("Change", OnEggTickSecond)
     eggTickEdit.OnEvent("LoseFocus", OnEggFieldLeave.Bind("tick"))
     y += 28
-    g.SetFont("s8 norm", UI_FONT)
-    g.Add("Text", Format("x20 y{} w320 h32 c{}", y, UI_MUTED)
+    g.SetFont("s9 norm", UI_FONT)              ; two lines of s9 are 32 px: h36 leaves room for rounding
+    g.Add("Text", Format("x20 y{} w320 h36 c{}", y, UI_MUTED)
         , "Second of the minute when the server ticks. Press Hatched now the moment an egg hatches.")
-    y := EggRowGap(g, y + 8)
-    AddLabel(g, 20, y, 200, "Heads-up (seconds)")
+    y := EggRowGap(g, y + 12)                  ; the hairline 4 px below the text, like after a row
+    AddLabel(g, 20, y, 240, "Heads-up (seconds)")
     ed := AddEdit(g, 270, y, 70, eggAlertSecs, "Center Number Limit3")
     ed.OnEvent("Change", OnEggAlertSeconds)
     ed.OnEvent("LoseFocus", OnEggFieldLeave.Bind("alert"))
@@ -430,7 +430,7 @@ OpenEggGUI(*) {
     AddLabel(g, 20, y, 240, "Start hatching hotkey")
     AddEdit(g, 270, y, 70, eggResetKey, "Center").OnEvent("LoseFocus", OnEggHotkeyEdit.Bind("eggReset"))
     y := EggRowGap(g, y)
-    AddLabel(g, 20, y, 200, "Missed tick hotkey")
+    AddLabel(g, 20, y, 240, "Missed tick hotkey")
     AddEdit(g, 270, y, 70, eggOneMinKey, "Center").OnEvent("LoseFocus", OnEggHotkeyEdit.Bind("eggOneMin"))
     y += 24 + 8
     card.h := y - card.y

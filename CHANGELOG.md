@@ -3,6 +3,8 @@
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+
+## [1.4.0] - 2026-12-15
 ### Changed
 - The heads-up, hatch and honey sounds play once instead of twice.
 - Egg Timer: **Restart cycle** is now called **Start hatching**: press it once after the first 8 eggs are in your incubator; after that each cycle starts by itself. Your hotkey (F2) stays the same.
@@ -14,6 +16,10 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 - Subway Surfers: round corners and a thin border on Windows 11.
 - Launcher: a double-click opens a tool once (it no longer starts and stops the clip).
 - README rewritten to be quicker to scan.
+
+### Fixed
+- A window no longer opens with the text of its first field selected.
+- Egg Timer: long hotkey names no longer get cut off on the buttons.
 
 ## [1.3.0] - 2026-12-15
 ### Fixed
@@ -92,7 +98,8 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 - Several timing edge cases in the egg timer after sleep or clock corrections.
 - Hand-edited or invalid settings can no longer break the grid.
 
-[Unreleased]: https://github.com/AIPHA02/ScraggyTools/compare/1.3.0...HEAD
+[Unreleased]: https://github.com/AIPHA02/ScraggyTools/compare/1.4.0...HEAD
+[1.4.0]: https://github.com/AIPHA02/ScraggyTools/compare/1.3.0...1.4.0
 [1.3.0]: https://github.com/AIPHA02/ScraggyTools/compare/1.2.0...1.3.0
 [1.2.0]: https://github.com/AIPHA02/ScraggyTools/compare/1.1.0...1.2.0
 [1.1.0]: https://github.com/AIPHA02/ScraggyTools/compare/1.0.1...1.1.0

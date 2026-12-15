@@ -21,13 +21,23 @@ LAUNCHER_W := 340, LAUNCHER_H := Round(LAUNCHER_W / LAUNCHER_ASPECT), LAUNCHER_M
 LAUNCHER_LABEL_H := 22                 ; the label (s11) and the description (s8) are stacked, centred in the row
 LAUNCHER_DESC_H  := 18                 ; (window units, like the other control sizes)
 SUBWAY_DESC_IDLE := "Gameplay clip in a small window"
-SUBWAY_DESC_ON   := "Playing - click to stop"
+SUBWAY_DESC_ON   := Chr(0x25CF) " Playing " Chr(0x00B7) " click to stop"     ; a dot, like a "live" badge
+; Row text colours. Hover brightens a row a little, a click dims it for a moment (iOS-like feedback
+; without repainting the picture). The title rests just below white so that hover can lift it.
+LAUNCHER_TITLE_REST  := "E5E5EA"
+LAUNCHER_TITLE_PRESS := "AEAEB2"
+LAUNCHER_DESC_HOVER  := "AEAEB2"
+LAUNCHER_DESC_PRESS  := "636366"
+LAUNCHER_ON_HOVER    := "409CFF"           ; the "Playing" accent, a little lighter under the mouse
 ; one row per tool: control name, top (568, 728, 888, 1048 of 1280), label, description, what a click does
 LAUNCHER_LAYOUT := [{name: "Grid", top: 0.44375, text: "Grid Overlay", desc: "Click-through grid for the PC box", open: OpenGridGUI}
                   , {name: "Egg", top: 0.56875, text: "Egg Timer", desc: "Hatch alert synced to the server tick", open: OpenEggGUI}
                   , {name: "Honey", top: 0.69375, text: "Honey Tree Timer", desc: "One-hour respawn timer", open: OpenHoneyGUI}
-                  , {name: "Subway", top: 0.81875, text: "Subway Surfers", desc: SUBWAY_DESC_IDLE, open: ToggleSubway}]
+                  , {name: "Subway", top: 0.81875, text: "Subway Surfers", desc: SUBWAY_DESC_IDLE, open: LauncherSubwayClick}]
 subwayRowOn := false                   ; what the Subway row currently shows
+launcherRows := Map()                  ; control handle -> name of its row (all three controls of a row)
+launcherHover := ""                    ; row under the mouse ("" = none)
+launcherPressed := ""                  ; row shown pressed for a moment after a click
 
 launcher := ""
 bgImage := 0            ; the full-size picture as a GDI+ bitmap (0 = not available)
@@ -54,9 +64,10 @@ BuildLauncher() {
     for row in LAUNCHER_LAYOUT
         AddLauncherRow(launcher, row)
 
-    ; footer: the version on the left, the pin toggle on the right
-    launcher.SetFont("s8 norm", UI_FONT)
-    launcher.Add("Text", "x0 y0 w140 h20 Left +0x200 BackgroundTrans c" UI_MUTED " vTxtVer", VersionText())
+    ; footer: the version on the left, the pin toggle on the right; same size and alignment as the
+    ; toggle (s9, top of a 20-high box), so both sit on one baseline
+    launcher.SetFont("s9 norm", UI_FONT)
+    launcher.Add("Text", "x0 y0 w140 h20 Left BackgroundTrans c" UI_MUTED " vTxtVer", VersionText())
     AddPiPToggle(launcher, "launcher", LAUNCHER_W, LAUNCHER_H - 24, true)
 
     launcher.OnEvent("Size", ResizeLauncher)
@@ -66,17 +77,109 @@ BuildLauncher() {
     SetTimer(RefreshSubwayRow, 1000)          ; the clip can also be closed from its own right-click menu
 
     OnMessage(0x0214, OnLauncherSizing)       ; keep the launcher at the picture's shape
+    OnMessage(0x200, LauncherMouseMove)       ; WM_MOUSEMOVE: hover
+    OnMessage(0x201, LauncherMouseDown)       ; WM_LBUTTONDOWN: pressed
+    OnMessage(0x203, LauncherDoubleClick)     ; WM_LBUTTONDBLCLK
 }
 
 ; One row: an empty click area over the whole row (the picture draws the icon and chevron),
 ; the label and a muted one-line description on top of it. All three open the tool, so a click
 ; anywhere in the row counts.
 AddLauncherRow(g, row) {
-    g.Add("Text", "x0 y0 w10 h10 BackgroundTrans v" row.name "Hit").OnEvent("Click", row.open)
+    hit := g.Add("Text", "x0 y0 w10 h10 BackgroundTrans v" row.name "Hit")
     g.SetFont("s11 norm", UI_FONT)
-    g.Add("Text", "x0 y0 w10 h10 Left +0x200 BackgroundTrans c" UI_TEXT " v" row.name, row.text).OnEvent("Click", row.open)
+    title := g.Add("Text", "x0 y0 w10 h10 Left +0x200 BackgroundTrans c" LAUNCHER_TITLE_REST " v" row.name, row.text)
     g.SetFont("s8 norm", UI_FONT)
-    g.Add("Text", "x0 y0 w10 h10 Left +0x200 BackgroundTrans c" UI_MUTED " v" row.name "Desc", row.desc).OnEvent("Click", row.open)
+    desc := g.Add("Text", "x0 y0 w10 h10 Left +0x200 BackgroundTrans c" UI_MUTED " v" row.name "Desc", row.desc)
+    for ctl in [hit, title, desc] {
+        ctl.OnEvent("Click", row.open)
+        launcherRows[ctl.Hwnd] := row.name
+    }
+}
+
+; --- Row feedback -----------------------------------------------------------
+; Only the text colours change; the picture under them is redrawn for that one row.
+
+; The colours of one row for its state: pressed wins over hover, hover over resting.
+PaintLauncherRow(name) {
+    state := (name = launcherPressed) ? "press" : (name = launcherHover) ? "hover" : "rest"
+    title := (state = "press") ? LAUNCHER_TITLE_PRESS : (state = "hover") ? UI_TEXT : LAUNCHER_TITLE_REST
+    if (name = "Subway" && subwayRowOn)
+        desc := (state = "hover") ? LAUNCHER_ON_HOVER : ACCENT
+    else
+        desc := (state = "press") ? LAUNCHER_DESC_PRESS : (state = "hover") ? LAUNCHER_DESC_HOVER : UI_MUTED
+    launcher[name].SetFont("s11 norm c" title, UI_FONT)
+    launcher[name "Desc"].SetFont("s8 norm c" desc, UI_FONT)
+    RedrawLauncherRow(name)
+}
+
+; The text sits on the picture: redraw the row's part of the picture and its text, so the old text
+; doesn't stay behind. Cheaper and calmer than redrawing the whole window on every hover.
+RedrawLauncherRow(name) {
+    rc := Buffer(16, 0)
+    if !DllCall("GetWindowRect", "Ptr", launcher[name "Hit"].Hwnd, "Ptr", rc)
+        return
+    DllCall("MapWindowPoints", "Ptr", 0, "Ptr", launcher.Hwnd, "Ptr", rc, "UInt", 2)   ; screen -> client pixels
+    DllCall("InflateRect", "Ptr", rc, "Int", 0, "Int", 4)       ; the text may reach just past a very small row
+    DllCall("RedrawWindow", "Ptr", launcher.Hwnd, "Ptr", rc, "Ptr", 0, "UInt", 0x185)   ; INVALIDATE ERASE ALLCHILDREN UPDATENOW
+}
+
+SetLauncherHover(name) {
+    global launcherHover
+    if (name = launcherHover)
+        return
+    old := launcherHover
+    launcherHover := name
+    if (old != "")
+        PaintLauncherRow(old)
+    if (name != "")
+        PaintLauncherRow(name)
+}
+
+LauncherMouseMove(wParam, lParam, msg, hwnd) {
+    if !launcherRows.Has(hwnd)
+        return                                ; (no return value: the tooltip handler still runs)
+    SetLauncherHover(launcherRows[hwnd])
+    SetTimer(LauncherHoverCheck, 50)
+}
+
+; Windows sends no "mouse left" for these controls: check where the mouse is until it leaves the rows.
+LauncherHoverCheck() {
+    ctl := 0
+    try MouseGetPos(, , , &ctl, 2)
+    name := (ctl && launcherRows.Has(ctl)) ? launcherRows[ctl] : ""
+    if (name = "")
+        SetTimer(LauncherHoverCheck, 0)
+    SetLauncherHover(name)
+}
+
+; Runs before the click opens the tool, so the row looks pressed while the tool's window comes up.
+LauncherMouseDown(wParam, lParam, msg, hwnd) {
+    global launcherPressed
+    if !launcherRows.Has(hwnd)
+        return
+    old := launcherPressed
+    launcherPressed := launcherRows[hwnd]
+    if (old != "" && old != launcherPressed)
+        PaintLauncherRow(old)
+    PaintLauncherRow(launcherPressed)
+    SetTimer(LauncherRelease, -150)
+}
+
+LauncherRelease() {
+    global launcherPressed
+    name := launcherPressed
+    launcherPressed := ""
+    if (name != "")
+        PaintLauncherRow(name)
+}
+
+; A double-click on a row opens the tool once: the second click is dropped, so it can't stop the clip
+; it just started, and Windows doesn't copy the row's text to the clipboard.
+LauncherDoubleClick(wParam, lParam, msg, hwnd) {
+    if !launcherRows.Has(hwnd)
+        return
+    return 0
 }
 
 ; The launcher exists, is shown and isn't minimized (a message box it owns would otherwise be hidden).
@@ -88,6 +191,12 @@ LauncherOnScreen() {
 ; "v1.2.3" for a release, "dev" or "dev-abc1234" for a test build.
 VersionText() => RegExMatch(APP_VERSION, "^\d") ? "v" APP_VERSION : APP_VERSION
 
+; The Subway row: show the new state right away instead of on the next one-second check.
+LauncherSubwayClick(*) {
+    ToggleSubway()
+    RefreshSubwayRow()
+}
+
 ; The Subway row says when the clip is playing.
 RefreshSubwayRow() {
     global subwayRowOn
@@ -97,10 +206,8 @@ RefreshSubwayRow() {
     if (on = subwayRowOn)
         return
     subwayRowOn := on
-    ctl := launcher["SubwayDesc"]
-    ctl.SetFont("s8 norm c" (on ? ACCENT : UI_MUTED), UI_FONT)
-    ctl.Text := on ? SUBWAY_DESC_ON : SUBWAY_DESC_IDLE
-    WinRedraw(launcher.Hwnd)                  ; the text sits on the picture: draw the old text away
+    launcher["SubwayDesc"].Text := on ? SUBWAY_DESC_ON : SUBWAY_DESC_IDLE
+    PaintLauncherRow("Subway")                ; its colour, and the old text drawn away
 }
 
 ; Closing the launcher quits the whole program, so ask first while a timer is counting.
@@ -117,7 +224,7 @@ LauncherClose(*) {
 ResizeLauncher(g, minMax, w, h) {
     if (minMax = -1)
         return
-    footerY := Round(h * LAUNCHER_PIP_Y) - 10
+    footerY := Round(h * LAUNCHER_PIP_Y) - 8   ; the s9 line (about 16 high, at the top of its box) centred on 1240
     g["TxtPiP"].Move(w - Round(w * LAUNCHER_PIP_RIGHT) - 84, footerY, 84, 20)
     g["TxtVer"].Move(Round(w * LAUNCHER_ROW_X), footerY, 140, 20)
     blockH := LAUNCHER_LABEL_H + LAUNCHER_DESC_H

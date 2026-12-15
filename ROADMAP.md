@@ -11,19 +11,20 @@ Size: **S** = an evening, **M** = a few evenings, **L** = a project.
 
 - [x] Publish release **1.0.1** from branch `release-1.0` (the "Missed tick" rename).
 - [x] Test the nightly (tested by Yugi, released as 1.3.0).
+- [ ] Test the current nightly (alerts play once; **Start hatching** button name) and release it.
 - [ ] Ask PokeMMO staff whether the tool is OK to share (support ticket or forum help section).
 - [x] Delete the old tags `v1.0.0` and `v1.0.2` (their commits contain old metadata).
 - [ ] GitHub settings: "Keep my email addresses private" and "Block command line pushes that expose my email".
 - [ ] Forum post: download link to `releases/latest`, add the breeding screenshot.
 
-## Phase 1: Safety net (release 1.1.0)
+## Phase 1: Safety net
 
 The program can't be run where it's written, so every check that catches mistakes earlier is worth a lot.
 
 - [x] **P1 S: Syntax check in the build.** *(done, tested with a deliberately broken script)* CI runs `AutoHotkey64.exe /Validate dist\PokemmoTools.ahk`
       (or the source) before compiling, so a typo fails the build instead of the user's start.
 - [x] **P1 S: Static checks in CI.** Run `tools/check_static.py` on every push. *(done)*
-- [x] **P1 S: Release Media Controls** as 1.1.0. *(1.1.0 and 1.2.0 published)*
+- [x] **P1 S: Release Media Controls** as 1.1.0. *(1.1.0 and 1.2.0 published; since 1.3.0 they are music buttons inside the two timers)*
 - [ ] **P2 S: Error log.** Unexpected errors go to `%LocalAppData%\PokeMMO Tools\error.log`
       (time, version, message, line) instead of only a dialog, so bug reports can include it.
 - [ ] **P2 S: About window.** Version, links to GitHub, the README and "Report a bug"
@@ -61,7 +62,9 @@ The program can't be run where it's written, so every check that catches mistake
 ## Phase 6: Project
 
 - [ ] **P1 S: Fresh screenshots** after each release with visible changes (`docs/images/`).
-      TODO: `launcher.png` and `egg-timer.png` are outdated.
+      The README still uses the old ones until then. Outdated: `launcher.png` (old look, v1.0.0) and
+      `egg-timer.png` (old button names "Restart cycle" / "1 min left", no music buttons).
+      Missing: the Honey Tree Timer and the **Fit on screen** setup.
 - [ ] **P3 M: Code signing**, so Windows SmartScreen stops warning (see `SIGNING.md`; costs money).
 - [ ] **P3 S: German translation** of the windows and the README.
 

@@ -103,24 +103,17 @@ LoadGridSettings() {
 
 ; The numbers of every "[GridProfile <n>]" section, in order.
 GridProfileIds() {
-    ids := []
+    ids := [], found := ""
     try sections := IniRead(CONFIG_FILE)
     catch
         return ids
     Loop Parse, sections, "`n", "`r" {
         if RegExMatch(A_LoopField, "^GridProfile (\d{1,6})$", &m)
-            ids.Push(Integer(m[1]))
+            found .= (found = "" ? "" : "`n") Integer(m[1])
     }
-    Loop ids.Length - 1 {                     ; a few numbers: insertion sort
-        i := A_Index + 1
-        v := ids[i]
-        j := i - 1
-        while (j >= 1 && ids[j] > v) {
-            ids[j + 1] := ids[j]
-            j -= 1
-        }
-        ids[j + 1] := v
-    }
+    if (found != "")
+        Loop Parse, Sort(found, "N U"), "`n"
+            ids.Push(Integer(A_LoopField))
     return ids
 }
 
@@ -278,9 +271,8 @@ ParseGridShareCode(text, &profile) {
 ; ============================================================================
 ;  The overlay
 ; ============================================================================
-; show = false builds the grid hidden (it was hidden with the toggle key before a cancelled setup).
-; As a button's event callback, `show` gets the button: that counts as true.
-StartGridOverlay(show := true, *) {
+; show = false builds the grid hidden (it was hidden with the toggle key).
+StartGridOverlay(show := true) {
     global gridOverlay, gridVisible, gridToggleKey
 
     if (gridActive < 1 || gridActive > gridProfiles.Length || IsObject(gridSetup))
@@ -317,7 +309,7 @@ StartGridOverlay(show := true, *) {
     ov.Show(Format("x{} y{} w{} h{} {}", left, top, Max(right - left, 1), Max(bottom - top, 1), show ? "NoActivate" : "Hide"))
 
     gridOverlay := ov
-    gridVisible := show ? true : false
+    gridVisible := show
     if IsObject(prev)
         prev.Destroy()
 
@@ -328,8 +320,8 @@ StartGridOverlay(show := true, *) {
         bound := SetGridHotkey(gridToggleKey)
     }
     note := cfg["Name"] "`n" (bound ? "[" gridToggleKey "] shows / hides the grid" : "No toggle key: set one in Grid Overlay")
-    if (!GridMonitorAt(cfg["GridX"] + cfg["GridW"] // 2, cfg["GridY"] + cfg["GridH"] // 2)
-     && !GridMonitorAt(cfg["BreedX"] + cfg["BreedW"] // 2, cfg["BreedY"] + cfg["BreedH"] // 2))
+    if (!MonitorOf(cfg["GridX"] + cfg["GridW"] // 2, cfg["GridY"] + cfg["GridH"] // 2, false)
+     && !MonitorOf(cfg["BreedX"] + cfg["BreedW"] // 2, cfg["BreedY"] + cfg["BreedH"] // 2, false))
         note .= "`nIt is outside every screen: press Fit on screen to bring it back."
     if show
         ShowTip(note, 4000)
@@ -390,7 +382,7 @@ StartGridSetup(*) {
     global gridSetup
     if (IsObject(gridSetup) || gridPicking)
         return
-    if !ApplyGridEditor(false, false)             ; start from what the fields show (checked and saved)
+    if !ApplyGridEditor()                         ; start from what the fields show (checked and saved)
         return
     p := gridProfiles[gridActive]
     ; grab: how near an edge (in screen pixels) counts as on it
@@ -485,7 +477,7 @@ FitSetupRect(s, which, p) {
     h := GridClamp(p[which "H"], GRID_SETUP_MIN[which][2], s.vb - s.vy)
     x := p[which "X"]
     y := p[which "Y"]
-    if !GridMonitorAt(x + w // 2, y + h // 2) {
+    if !MonitorOf(x + w // 2, y + h // 2, false) {
         MonitorGet(MonitorGetPrimary(), &ml, &mt, &mr, &mb)
         w := Min(w, mr - ml)
         h := Min(h, mb - mt)
@@ -527,6 +519,7 @@ BuildSetupWindows(s, p) {
 LayoutSetupLines(s) {
     t := s.t
     hs := Max(GridDpi(10), 3 * t)                 ; corner handle size
+    DllCall("SendMessage", "Ptr", s.lines.Hwnd, "UInt", 0xB, "Ptr", 0, "Ptr", 0)   ; WM_SETREDRAW off: all lines move in one frame
     for which, q in s.rects {
         x := q["X"] - s.vx
         y := q["Y"] - s.vy
@@ -538,12 +531,10 @@ LayoutSetupLines(s) {
             for cy in [y, y + q["H"]]
                 rects.Push([cx - hs // 2, cy - hs // 2, hs, hs])
         ctrls := s.ctrls[which]
-        ; WM_SETREDRAW off: all lines move in one frame
-        DllCall("SendMessage", "Ptr", s.lines.Hwnd, "UInt", 0xB, "Ptr", 0, "Ptr", 0)
         for i, r in rects
             ctrls[i].Move(r[1], r[2], r[3], r[4])
-        DllCall("SendMessage", "Ptr", s.lines.Hwnd, "UInt", 0xB, "Ptr", 1, "Ptr", 0)
     }
+    DllCall("SendMessage", "Ptr", s.lines.Hwnd, "UInt", 0xB, "Ptr", 1, "Ptr", 0)
     DllCall("RedrawWindow", "Ptr", s.lines.Hwnd, "Ptr", 0, "Ptr", 0, "UInt", 0x185)   ; invalidate, erase, all children, now
 }
 
@@ -553,9 +544,9 @@ BuildSetupBar(s) {
     b.BackColor := UI_BG
     b.OnEvent("Escape", (*) => EndGridSetup(false))
     b.OnEvent("Close", (*) => EndGridSetup(false))
-    b.SetFont("s9 bold", "Segoe UI")
+    b.SetFont("s9 bold", UI_FONT)
     b.Add("Text", Format("x{} y{} w{} h{} +0x200 c{}", GridDpi(16), GridDpi(8), GridDpi(440), GridDpi(22), ACCENT), GRID_SETUP_HINT)
-    b.SetFont("s8 norm", "Segoe UI")
+    b.SetFont("s8 norm", UI_FONT)
     b.Add("Text", Format("x{} y{} w{} h{} +0x200 c{}", GridDpi(16), GridDpi(30), GridDpi(440), GridDpi(20), UI_LABEL)
         , "Drag a box to move it, or its edges and corners to resize it.")
     s.info := b.Add("Text", Format("x{} y{} w{} h{} +0x200 c{}", GridDpi(16), GridDpi(50), GridDpi(440), GridDpi(20), UI_MUTED), "")
@@ -568,7 +559,7 @@ BuildSetupBar(s) {
 
     bw := GridDpi(644), bh := GridDpi(78), gap := GridDpi(12)
     g := s.rects["Grid"]
-    mon := GridMonitorAt(g["X"] + g["W"] // 2, g["Y"] + g["H"] // 2)
+    mon := MonitorOf(g["X"] + g["W"] // 2, g["Y"] + g["H"] // 2, false)
     MonitorGetWorkArea(mon ? mon : MonitorGetPrimary(), &ml, &mt, &mr, &mb)
     x := ml + (mr - ml - bw) // 2
     y := mt + gap
@@ -577,16 +568,6 @@ BuildSetupBar(s) {
     b.Show(Format("x{} y{} w{} h{}", x, y, bw, bh))
     done.Focus()
     return b
-}
-
-; The number of the monitor that contains the point, or 0 if it is on none.
-GridMonitorAt(x, y) {
-    Loop MonitorGetCount() {
-        MonitorGet(A_Index, &l, &t, &r, &b)
-        if (x >= l && x < r && y >= t && y < b)
-            return A_Index
-    }
-    return 0
 }
 
 ; Live numbers in the hint bar and in the Grid window's fields.
@@ -722,11 +703,10 @@ OpenGridGUI(*) {
     CanvasStart(g, GRID_W)                        ; first: the cards are drawn behind every control
     gridGui := g
     AddPiPToggle(g, "grid", GRID_W - 20, 10)
-    cx := 8, cw := GRID_W - 16                    ; cards: x 8, w 544; content x 20..540
 
     ; --- profiles: dropdown, actions, sharing
     y := 36
-    card := CanvasCard(g, y, , cx, cw)
+    card := CanvasCard(g, y, , 8, GRID_W - 16)   ; cards: x 8, w 544; content x 20..540
     y += 10
     AddLabel(g, 20, y, 80, "Profile")
     g.SetFont("s10 norm", UI_FONT)
@@ -749,11 +729,7 @@ OpenGridGUI(*) {
     card.h := y - card.y
 
     ; --- the selected profile: column labels, then the Grid and Breed box rows
-    y += 20
-    AddSection(g, y, "Position")
-    y += 20
-    card := CanvasCard(g, y, , cx, cw)
-    y += 10
+    card := AddGridCard(g, &y, "Position")
     for i, head in ["X", "Y", "W", "H", "Color"]
         AddHint(g, GRID_COLX[i] + 3, y, 60, head)
     y += 30
@@ -766,11 +742,7 @@ OpenGridGUI(*) {
     card.h := y - card.y
 
     ; --- line style
-    y += 20
-    AddSection(g, y, "Style")
-    y += 20
-    card := CanvasCard(g, y, , cx, cw)
-    y += 10
+    card := AddGridCard(g, &y, "Style")
     AddLabel(g, 20, y, 80, "Line width")
     gridEdits["LineWidth"] := AddEdit(g, GRID_COLX[1], y, 52, "")
     AddHint(g, GRID_COLX[2] + 3, y, 52, "1–6 px")
@@ -782,11 +754,7 @@ OpenGridGUI(*) {
     card.h := y - card.y
 
     ; --- toggle key
-    y += 20
-    AddSection(g, y, "Toggle")
-    y += 20
-    card := CanvasCard(g, y, , cx, cw)
-    y += 10
+    card := AddGridCard(g, &y, "Toggle")
     AddLabel(g, 20, y, 80, "Toggle key")
     gridEdits["toggle"] := AddEdit(g, GRID_COLX[1], y, 90, gridToggleKey)
     AddHint(g, 204, y, 336, "e.g. F9, ^t, #g.  ~F9 passes the key to the game.")
@@ -797,7 +765,7 @@ OpenGridGUI(*) {
     y += 20
     AddButton(g, 20, y, 124, 36, "Launch", LaunchGrid, "s10 w600", "primary")
     AddButton(g, 152, y, 124, 36, "Fit on screen", StartGridSetup, "s10 w600")
-    AddButton(g, 284, y, 124, 36, "Save", SaveGridFromGui, "s10 w600")
+    AddButton(g, 284, y, 124, 36, "Save", (*) => ApplyGridEditor(true), "s10 w600")
     AddButton(g, 416, y, 124, 36, "Close", CloseGridGUI, "s10 w600")
     y += 36 + 8
     note := AddHint(g, 20, y, GRID_W - 40, "Needs borderless or windowed mode. Exclusive fullscreen hides the overlay.")
@@ -808,6 +776,17 @@ OpenGridGUI(*) {
     CanvasFinish(g, y)
     ShowRemembered(g, "grid", "w" GRID_W " h" y)
     CanvasPaint(g)
+}
+
+; A section title and the card under it, like the first card (x 8, w 544).
+; `y` ends on the card's first row.
+AddGridCard(g, &y, title) {
+    y += 20
+    AddSection(g, y, title)
+    y += 20
+    card := CanvasCard(g, y, , 8, GRID_W - 16)
+    y += 10
+    return card
 }
 
 ; Closing the window keeps a grid that is on screen (toggle key + tray icon)
@@ -878,38 +857,34 @@ OnGridProfileChange(ctrl, *) {
     SelectGridProfile(idx)                    ; typed but unsaved numbers of the old profile are dropped
 }
 
-NewGridProfile(*) {
-    if !ApplyGridEditor(false, false)             ; keep what is typed before the editor reloads
-        return
-    def := GRID_DEFAULT_PROFILES[1]
-    p := Map("Id", NextGridId(), "Name", UniqueGridName("New profile", gridProfiles))
-    for field in GRID_FIELDS
-        p[field] := def[field]
+; Adds `p` as a new profile called `name` ("name (2)" if that is taken), saves it and selects it.
+AddGridProfile(p, name) {
+    p["Id"] := NextGridId()
+    p["Name"] := UniqueGridName(name, gridProfiles)
     gridProfiles.Push(p)
     SaveGridProfile(p)
     SelectGridProfile(gridProfiles.Length)
+}
+
+NewGridProfile(*) {
+    if !ApplyGridEditor()                         ; keep what is typed before the editor reloads
+        return
+    p := Map()
+    for field in GRID_FIELDS
+        p[field] := GRID_DEFAULT_PROFILES[1][field]
+    AddGridProfile(p, "New profile")
     ShowTip("New profile: set the numbers (Pick area) and press Save.", 3500)
 }
 
 DuplicateGridProfile(*) {
-    if !ApplyGridEditor(false, false)             ; keep what is typed before the editor reloads
+    if !ApplyGridEditor()                         ; keep what is typed before the editor reloads
         return
-    if (gridActive < 1)
-        return
-    src := gridProfiles[gridActive]
-    p := src.Clone()
-    p["Id"] := NextGridId()
-    p["Name"] := UniqueGridName(src["Name"], gridProfiles)      ; the name is taken by the original: "name (2)"
-    gridProfiles.Push(p)
-    SaveGridProfile(p)
-    SelectGridProfile(gridProfiles.Length)
+    p := gridProfiles[gridActive].Clone()
+    AddGridProfile(p, p["Name"])                  ; the name is taken by the original: "name (2)"
 }
 
 RenameGridProfile(*) {
-    try gridGui.Opt("+OwnDialogs")                ; keep dialogs in front of a pinned window
-    if !ApplyGridEditor(false, false)             ; keep what is typed before the editor reloads
-        return
-    if (gridActive < 1)
+    if !ApplyGridEditor()                         ; keep what is typed before the editor reloads (it also sets +OwnDialogs)
         return
     p := gridProfiles[gridActive]
     ib := InputBox("New name for this profile:", GRID_TITLE, "w340 h130", p["Name"])
@@ -940,7 +915,7 @@ DeleteGridProfile(*) {
 }
 
 CopyGridCode(*) {
-    if !ApplyGridEditor(false, false)             ; share what the fields show, not older saved numbers
+    if !ApplyGridEditor()                         ; share what the fields show, not older saved numbers
         return
     if IsObject(gridOverlay)                      ; those numbers are saved now: the grid shows them too
         StartGridOverlay(gridVisible)
@@ -954,8 +929,7 @@ CopyGridCode(*) {
 }
 
 PasteGridCode(*) {
-    try gridGui.Opt("+OwnDialogs")                ; keep dialogs in front of a pinned window
-    if !ApplyGridEditor(false, false)             ; keep what is typed before the editor reloads
+    if !ApplyGridEditor()                         ; keep what is typed before the editor reloads (it also sets +OwnDialogs)
         return
     try clip := A_Clipboard
     catch {
@@ -972,11 +946,7 @@ PasteGridCode(*) {
         , p["BreedX"], p["BreedY"], p["BreedW"], p["BreedH"], p["LineWidth"], p["Opacity"])
     if (MsgBox(question, GRID_TITLE, "YesNo Icon?") != "Yes")
         return
-    p["Id"] := NextGridId()
-    p["Name"] := UniqueGridName(p["Name"], gridProfiles)
-    gridProfiles.Push(p)
-    SaveGridProfile(p)
-    SelectGridProfile(gridProfiles.Length)
+    AddGridProfile(p, p["Name"])
     ShowTip("Profile added: " p["Name"], 3000)
 }
 
@@ -1041,29 +1011,26 @@ LockPoint(state, *) {
     KeyWait("Space")                  ; holding the key must not lock the second corner too
 }
 
-SaveGridFromGui(*) {
-    ApplyGridEditor(true, true)
-}
-
 ; Reset: line width and opacity back to their defaults, then saved right away like Save
 ; (with whatever the other fields show).
 ResetGridStyle(*) {
     gridEdits["LineWidth"].Value := GRID_LINE_PX
     gridEdits["Opacity"].Value := 100
-    ApplyGridEditor(true, true)
+    ApplyGridEditor(true)
 }
 
 ; Launch = save what the fields show, then show the grid.
 LaunchGrid(*) {
-    if ApplyGridEditor(false, false)
+    if ApplyGridEditor()
         StartGridOverlay()
 }
 
 ; Checks everything in the window first, so a typo can't leave half-saved settings, then
 ; saves the toggle key and the active profile. Returns true when it was saved.
-ApplyGridEditor(announce, refresh) {
-    try gridGui.Opt("+OwnDialogs")                ; keep dialogs in front of a pinned window
+; fromSave (Save, Reset): also rebuild a grid that exists and say "Saved".
+ApplyGridEditor(fromSave := false) {
     global gridToggleKey
+    try gridGui.Opt("+OwnDialogs")                ; keep dialogs in front of a pinned window (for the caller's too)
     if (gridActive < 1 || gridActive > gridProfiles.Length)
         return false
 
@@ -1125,18 +1092,16 @@ ApplyGridEditor(announce, refresh) {
         IniWrite(cfg["Name"], CONFIG_FILE, "Grid", "ActiveProfile")
     }
 
-    if (refresh && IsObject(gridOverlay)) {       ; apply right away
-        SetGridHotkey(gridToggleKey)
-        StartGridOverlay(gridVisible)             ; a grid hidden with the toggle key stays hidden
-    }
-    if announce
-        ShowTip("Saved", 1500)
+    if !fromSave
+        return true
+    if IsObject(gridOverlay)                      ; apply right away; a grid hidden with the toggle key stays hidden
+        StartGridOverlay(gridVisible)
+    ShowTip("Saved", 1500)
     return true
 }
 
 ; "Name / Breed box X needs a whole number" - and the offending field gets the focus.
 GridBadInput(cfg, field, msg) {
-    try gridGui.Opt("+OwnDialogs")                ; keep dialogs in front of a pinned window
     label := RegExReplace(field, "^Breed", "Breed box ")
     label := RegExReplace(label, "^Grid", "Grid ")
     label := StrReplace(label, "LineWidth", "Line width")

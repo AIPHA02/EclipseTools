@@ -31,6 +31,9 @@ eggLastTick   := 0                    ; index of the last tick we already announ
 eggFlashUntil := 0                    ; show "HATCH!" until then
 eggHatched    := 0                    ; hatches counted since the program started (not saved)
 EGGS_PER_HATCH := 8                   ; the incubator always hatches 8 eggs at once
+eggGoal       := 600                  ; your goal in eggs (0 = off), set in the Cycle card
+eggGoalAlerted := false               ; the warning for this goal already played
+eggGoalEdit   := ""
 
 ; window
 eggGui := ""
@@ -44,7 +47,7 @@ eggTickEdit := "", eggHatchTxt := "", eggCountTop := ""
 ;  Settings
 ; ============================================================================
 LoadEggSettings() {
-    global eggTickSec, eggTickSet, eggAlertSecs, eggMethod, eggCompact, eggTickOn, eggResetKey, eggOneMinKey
+    global eggTickSec, eggTickSet, eggAlertSecs, eggMethod, eggCompact, eggTickOn, eggResetKey, eggOneMinKey, eggGoal
 
     eggMethod := (IniRead(CONFIG_FILE, "General", "CycleMode", 2) = 1) ? 1 : 2
     sec := IniRead(CONFIG_FILE, "General", "HatchSecond", "")      ; missing = the user hasn't set it yet
@@ -56,6 +59,8 @@ LoadEggSettings() {
     eggTickOn := (IniRead(CONFIG_FILE, "Audio", "TickSoundOn", 1) != 0)
     eggResetKey := Trim(IniRead(CONFIG_FILE, "General", "ResetHotkey", "F2"))
     eggOneMinKey := Trim(IniRead(CONFIG_FILE, "General", "OneMinuteHotkey", "F3"))
+    goal := IniRead(CONFIG_FILE, "General", "GoalEggs", 600)
+    eggGoal := IsInteger(goal) ? Min(9999, Max(0, Integer(goal))) : 600
 }
 
 SaveEggSettings() {
@@ -67,6 +72,7 @@ SaveEggSettings() {
         IniWrite(eggCompact ? 1 : 0, CONFIG_FILE, "General", "Compact")
         IniWrite(eggResetKey, CONFIG_FILE, "General", "ResetHotkey")
         IniWrite(eggOneMinKey, CONFIG_FILE, "General", "OneMinuteHotkey")
+        IniWrite(eggGoal, CONFIG_FILE, "General", "GoalEggs")
         IniWrite(eggTickOn ? 1 : 0, CONFIG_FILE, "Audio", "TickSoundOn")
     } catch {
         ShowTip("Couldn't write " CONFIG_FILE, 4000)
@@ -114,8 +120,10 @@ EggOneMinuteLeft(*) {
     if !eggRunning
         return
     nowA := AtomicNowMs()
-    if (nowA < eggFlashUntil)                  ; "HATCH!" was showing but the egg didn't hatch: don't count it
+    if (nowA < eggFlashUntil) {                ; "HATCH!" was showing but the egg didn't hatch: don't count it
         eggHatched := Max(0, eggHatched - 1)
+        EggGoalRearm()
+    }
     eggEndMs := Round(nowA + MsToNextTick(nowA))
     eggCycleMs := eggEndMs - nowA
     ; a cycle start that puts the hatch on this next tick, for any later re-alignment
@@ -125,7 +133,7 @@ EggOneMinuteLeft(*) {
 }
 
 EggTick() {
-    global eggEndMs, eggCycleMs, eggStartTick, eggAlerted, eggFlashUntil, eggLastTick, eggHatched
+    global eggEndMs, eggCycleMs, eggStartTick, eggAlerted, eggFlashUntil, eggLastTick, eggHatched, eggGoalAlerted
     if (eggRunning && eggUnsynced && !ClockNeverSynced())
         RealignEggCycle()                         ; the first sync landed: re-align to the real clock
     nowA := AtomicNowMs()
@@ -136,6 +144,10 @@ EggTick() {
                 eggHatched += 1
                 PlayAlertSound("hatch")
                 try FlashTaskbar(eggGui)
+                if (eggGoal > 0 && !eggGoalAlerted && EggCount() >= EggGoalWarnAt()) {
+                    eggGoalAlerted := true
+                    SetTimer(PlayGoalWarning, -2000)   ; after the hatch sound, so the two don't overlap
+                }
             }
             while (eggEndMs - nowA <= 0)
                 eggEndMs += EggTicksTotal() * MS_PER_MIN
@@ -253,6 +265,35 @@ OnEggHatchedNow(*) {
 OnEggHatchReset(*) {
     global eggHatched
     eggHatched := 0
+    EggGoalRearm()
+}
+
+EggCount() => eggHatched * EGGS_PER_HATCH
+EggGoalWarnAt() => eggGoal - 2 * EGGS_PER_HATCH       ; two hatches (16 eggs) before the goal
+
+; The warning is armed again when the count is below its point (after a reset, a changed goal or an undone hatch).
+EggGoalRearm() {
+    global eggGoalAlerted
+    eggGoalAlerted := (eggGoal > 0 && EggCount() >= EggGoalWarnAt())
+}
+
+PlayGoalWarning() => PlayAlertSound("headsUp")
+
+; The goal field was edited (applied when you leave the field). 0 = off.
+OnEggGoalEdit(ctrl, *) {
+    global eggGoal
+    v := Trim(ctrl.Value)
+    if (!IsInteger(v) || Integer(v) > 9999) {
+        ctrl.Value := eggGoal                  ; empty or too big: keep the old goal
+        return
+    }
+    if (Integer(v) = eggGoal)
+        return
+    eggGoal := Integer(v)
+    EggGoalRearm()
+    SetIfChanged(eggHatchTxt, "Hatched this session: " EggCountText())
+    SetIfChanged(eggCountTop, EggTopText())
+    SetTimer(SaveEggSettings, -400)
 }
 
 ; Start (or restart) the cycle, once the tick second is known.
@@ -332,7 +373,8 @@ EggKeyHint(key) {
 }
 
 ; "580 eggs": hatches since the program started, 8 eggs each.
-EggCountText() => (eggHatched * EGGS_PER_HATCH) " eggs"
+EggCountText() => (eggGoal > 0 ? EggCount() " / " eggGoal : EggCount()) " eggs"
+EggTopText() => eggGoal > 0 ? EggCountText() : EggCountText() " hatched"
 
 ; The space between two rows of a card: a hairline in the middle. Takes the row's top, returns the next one.
 EggRowGap(g, y) {
@@ -362,7 +404,7 @@ CloseEggGUI(*) {
 ; ============================================================================
 OpenEggGUI(*) {
     global eggGui, eggState, eggTime, eggStatus, eggBar, eggBtnStop, eggBtnReset, eggBtnOneMin, eggCompactTxt
-    global eggFooter, eggFullH, eggCompactH, eggTickEdit, eggHatchTxt, eggCountTop
+    global eggFooter, eggFullH, eggCompactH, eggTickEdit, eggHatchTxt, eggCountTop, eggGoalEdit
 
     if IsObject(eggGui)
         return ShowWindow(eggGui)
@@ -377,7 +419,7 @@ OpenEggGUI(*) {
     AddPiPToggle(g, "egg", 340, 10)
     ; eggs hatched, between the two toggles (x 124..252); only in the compact view, so it shows while breeding
     g.SetFont("s9 w600", UI_FONT)
-    eggCountTop := g.Add("Text", Format("x124 y10 w128 h20 Center c{} Background{}", UI_TEXT, UI_GROUND), EggCountText() " hatched")
+    eggCountTop := g.Add("Text", Format("x124 y10 w128 h20 Center c{} Background{}", UI_TEXT, UI_GROUND), EggTopText())
     eggCountTop.Visible := eggCompact
 
     ; --- the countdown card (the part that stays when compact). Every block starts on the 8 px grid
@@ -413,6 +455,10 @@ OpenEggGUI(*) {
     resetTxt.Opt("Right")                      ; lines up with the right edge of the fields below
     resetTxt.SetFont("s10 c" ACCENT)
     resetTxt.OnEvent("Click", OnEggHatchReset)
+    y := EggRowGap(g, y)
+    AddLabel(g, 20, y, 240, "Goal (eggs, 0 = off)")
+    eggGoalEdit := AddEdit(g, 270, y, 70, eggGoal, "Center Number Limit4")
+    eggGoalEdit.OnEvent("LoseFocus", OnEggGoalEdit)
     y := EggRowGap(g, y)
     AddLabel(g, 20, y, 100, "Tick second")
     AddButton(g, 124, y, 138, 24, "Hatched now", OnEggHatchedNow, "s9 w600")   ; same column as Method, 8 px before the field
@@ -506,7 +552,7 @@ UpdateEggUI(nowA) {
     SetIfChanged(eggTime, timeText)
     SetIfChanged(eggStatus, text)
     SetIfChanged(eggHatchTxt, "Hatched this session: " EggCountText())
-    SetIfChanged(eggCountTop, EggCountText() " hatched")
+    SetIfChanged(eggCountTop, EggTopText())
     pos := eggRunning ? Max(0, Round(1000 * (1 - remain / eggCycleMs))) : 0
     if (eggBar.Value != pos)
         eggBar.Value := pos

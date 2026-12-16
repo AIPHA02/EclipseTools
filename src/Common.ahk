@@ -328,6 +328,20 @@ ShowWindow(g) {
 
 ; True while the window can be seen (shown and not minimized). The timers skip redrawing a window
 ; nobody can see; they keep counting and alerting either way.
+; A bare typing key (a letter, digit, symbol, Space, Enter, Tab, Backspace, Esc) as a global hotkey stops working
+; in chat and in every other program. It is fine with ~ in front (the key still types) or with a modifier or
+; combination. Any key is allowed: this only decides whether to recommend a safer one.
+; Mouse buttons, F-keys, numpad keys and the like are never "bare typing keys".
+HotkeyIsBareTypingKey(key) {
+    RegExMatch(key, "^([#!^+<>*~$]*)(.*)$", &m)
+    if (RegExMatch(m[1], "[#!^+~]") || InStr(m[2], " & "))
+        return false
+    return StrLen(m[2]) = 1 || RegExMatch(m[2], "i)^(Space|Enter|Tab|Backspace|Escape|Esc)(\s+up)?$") ? true : false
+}
+
+; The tip that recommends a safer key. Shown after a bare typing key was accepted.
+HotkeyAdvice(key) => "'" key "' stops typing that key everywhere. Better: ~" key " (it still types), Ctrl/Alt + key, or an F-key."
+
 WindowDrawn(g) {
     try return DllCall("IsWindowVisible", "Ptr", g.Hwnd) && !DllCall("IsIconic", "Ptr", g.Hwnd)
     return false

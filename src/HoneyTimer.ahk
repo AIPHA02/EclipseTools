@@ -52,14 +52,11 @@ ApplyHoneyHotkey() {
     return true
 }
 
-; The key must be free, valid, and safe to grab everywhere: it needs a modifier (^ ! + #) or is F1..F24,
-; so a plain letter never stops working in chat or in other programs. "" (no hotkey) is fine.
+; The key must be free and valid. Any key is allowed; a bare typing key only gets a recommendation
+; for a safer one (see HotkeyAdvice). "" (no hotkey) is fine.
 HoneyKeyUsable(key) {
     if (key = "")
         return true
-    RegExMatch(key, "^([#!^+<>*~$]*)(.*)$", &m)
-    if !(RegExMatch(m[1], "[#!^+]") || RegExMatch(m[2], "i)^F([1-9]|1\d|2[0-4])$"))
-        return false
     return !MediaKeyClash(key) && IsHotkeyAvailable("honeyStart", key, HoneyHotkeyStart)
 }
 
@@ -77,11 +74,13 @@ OnHoneyKeyEdit(ctrl, *) {
     if (key = honeyStartKey)
         return
     if (!HoneyKeyUsable(key) || !BindHotkey("honeyStart", key, HoneyHotkeyStart)) {
-        ShowTip("'" key "' can't be used: not a valid hotkey, already taken, or without Ctrl/Alt/Shift/Win or an F-key.", 4500)
+        ShowTip("'" key "' can't be used: not a valid hotkey, already taken, or already used by the media keys.", 4500)
         ctrl.Value := honeyStartKey
         return
     }
     honeyStartKey := key
+    if HotkeyIsBareTypingKey(key)
+        ShowTip(HotkeyAdvice(key), 6000)
     try {
         IniWrite(key, CONFIG_FILE, "Honey", "StartKey")
     } catch {
@@ -219,7 +218,7 @@ OpenHoneyGUI(*) {
     card := CanvasCard(g, y)
     y += 8
     AddLabel(g, 20, y, 70, "Start key")
-    AddHint(g, 98, y, 164, "F-key, or Ctrl/Alt + key").Opt("Right")
+    AddHint(g, 98, y, 164, "e.g. F8, ^h, ~h").Opt("Right")
     key := AddEdit(g, 270, y, 70, honeyStartKey, "Center vStartKey")
     key.OnEvent("LoseFocus", OnHoneyKeyEdit)
     key.Visible := !honeyCompact           ; cut off in compact view: Tab must not reach it there

@@ -376,8 +376,6 @@ GridHotkeyActive(*) {
 }
 
 SetGridHotkey(key) {
-    if (gridToggleGlobal && GridKeyTypes(key))   ; e.g. "a" from an edited Settings.ini: it would stop "a" typing everywhere
-        return false
     HotIf(GridHotkeyActive)
     ok := BindHotkey("grid", key, ToggleGridOverlay)
     HotIf("")
@@ -457,13 +455,11 @@ CaptureToggleKey(ih, vk, sc) {
     mods := (GetKeyState("Ctrl") ? "^" : "") (GetKeyState("Alt") ? "!" : "")
         . (GetKeyState("Shift") ? "+" : "") (GetKeyState("LWin") || GetKeyState("RWin") ? "#" : "")
     key := mods name
-    if (gridEdits["global"].Value = 1 && GridKeyTypes(key)) {
-        EndToggleKeyCapture()                 ; the box shows what it showed before
-        SetTimer(() => GridTypingKeyError(key), -1)   ; the message box after the key hook has finished
-        return
-    }
     EndToggleKeyCapture(key)
-    ShowTip("Set to " key " · press Save", 2500)
+    if (gridEdits["global"].Value = 1 && GridKeyTypes(key))   ; allowed, but recommend a safer key
+        ShowTip(HotkeyAdvice(key), 6000)
+    else
+        ShowTip("Set to " key " · press Save", 2500)
 }
 
 ; The time ran out. (A capture that was stopped is no longer gridKeyCapture: nothing to do.)
@@ -522,12 +518,6 @@ GridKeyTypes(key) {
             name := full
     }
     return StrLen(name) = 1 || name = "Space" || RegExMatch(name, "i)^Numpad\d$")
-}
-
-GridTypingKeyError(key) {
-    try gridGui.Opt("+OwnDialogs")
-    MsgBox("'" key "' can't be used while 'Works everywhere' is ticked: it would fire every time you type it, in every program."
-        . "`nUse a key like F9, add Ctrl or Alt (^t, !g), or untick 'Works everywhere'.", GRID_TITLE, "Icon!")
 }
 
 ; ============================================================================
@@ -1330,11 +1320,8 @@ ApplyGridEditor(fromSave := false) {
         gridEdits["toggle"].Value := gridToggleKey
         return false
     }
-    if (gridEdits["global"].Value = 1 && GridKeyTypes(newKey)) {
-        GridTypingKeyError(newKey)
-        try gridEdits["toggle"].Focus()
-        return false
-    }
+    if (gridEdits["global"].Value = 1 && GridKeyTypes(newKey))
+        ShowTip(HotkeyAdvice(newKey) " Or untick 'Works everywhere'.", 7000)
 
     gridToggleKey := newKey
     gridToggleGlobal := gridEdits["global"].Value = 1

@@ -347,10 +347,8 @@ FrameRects(x, y, w, h, t) => [[x, y, w, t], [x, y + h - t, w, t], [x, y, t, h], 
 
 ToggleGridOverlay(*) {
     global gridVisible
-    if IsObject(gridSetup) {                  ; the toggle key during setup cancels it, like Esc
-        EndGridSetup(false)
+    if IsObject(gridSetup)                    ; during "Fit on screen" the key does nothing (Esc or Cancel ends it)
         return
-    }
     if !IsObject(gridOverlay) {
         ShowTip("No grid yet: press Launch in the Grid Overlay window.")
         return
@@ -363,6 +361,56 @@ ToggleGridOverlay(*) {
 }
 
 SetGridHotkey(key) => BindHotkey("grid", key, ToggleGridOverlay)
+
+; ----------------------------------------------------------------------------
+;  Press the key to set it. While the toggle box has focus, the grid's own hotkey is off
+;  (so pressing it does not toggle the grid) and the next key pressed becomes the new value.
+;  Keys are swallowed while capturing, so they do not reach the game or the box.
+;  Esc puts the old value back; clicking elsewhere stops capturing. Save applies it.
+; ----------------------------------------------------------------------------
+gridKeyCapture := ""                  ; the running InputHook, or ""
+
+BeginToggleKeyCapture(*) {
+    global gridKeyCapture
+    if IsObject(gridKeyCapture)
+        return
+    if slotKeys.Has("grid") && slotKeys["grid"] != ""
+        try Hotkey(slotKeys["grid"], "Off")
+    ih := InputHook()
+    ih.KeyOpt("{All}", "NS")                  ; notify about every key and swallow it
+    ih.KeyOpt("{Tab}", "-S")                  ; Tab still moves to the next box
+    ih.OnKeyDown := CaptureToggleKey
+    gridKeyCapture := ih
+    ih.Start()
+}
+
+CaptureToggleKey(ih, vk, sc) {
+    global gridEdits, gridToggleKey
+    if (vk = 27) {                            ; Esc: keep the saved key
+        gridEdits["toggle"].Value := gridToggleKey
+        EndToggleKeyCapture()
+        return
+    }
+    if (vk = 16 || vk = 17 || vk = 18 || vk = 91 || vk = 92 || (vk >= 160 && vk <= 165))
+        return                                ; a modifier alone is not a key: wait for the next one
+    name := GetKeyName(Format("vk{:x}sc{:x}", vk, sc))
+    if (name = "")
+        return
+    mods := (GetKeyState("Ctrl") ? "^" : "") (GetKeyState("Alt") ? "!" : "")
+        . (GetKeyState("Shift") ? "+" : "") (GetKeyState("LWin") || GetKeyState("RWin") ? "#" : "")
+    gridEdits["toggle"].Value := mods name
+}
+
+EndToggleKeyCapture(*) {
+    global gridKeyCapture
+    if !IsObject(gridKeyCapture)
+        return
+    ih := gridKeyCapture
+    gridKeyCapture := ""
+    try ih.Stop()
+    if slotKeys.Has("grid") && slotKeys["grid"] != ""
+        try Hotkey(slotKeys["grid"], "On")    ; the grid keeps its saved key until Save
+}
 
 ; ============================================================================
 ;  Fit on screen: drag the grid and the Breed frame into place
@@ -762,7 +810,9 @@ OpenGridGUI(*) {
     card := AddGridCard(g, &y, "Hotkey")
     AddLabel(g, 20, y, 80, "Toggle key")
     gridEdits["toggle"] := AddEdit(g, GRID_COLX[1], y, 90, gridToggleKey, "Center")
-    AddHint(g, 204, y, 336, "e.g. F9, ^t, #g · start with ~ if the game should still get it")
+    gridEdits["toggle"].OnEvent("Focus", BeginToggleKeyCapture)
+    gridEdits["toggle"].OnEvent("LoseFocus", EndToggleKeyCapture)
+    AddHint(g, 204, y, 336, "click the box, then press the key · Esc keeps the old one")
     y += 24 + 10
     card.h := y - card.y
 
@@ -810,6 +860,7 @@ AddGridColumnHead(g, x, y, w, text) {
 ; and cancels a running setup.
 CloseGridGUI(*) {
     global gridGui, gridProfileDdl
+    EndToggleKeyCapture()                         ; the window goes away: hand the key back to the grid
     EndGridSetup(false)                           ; closing the window cancels a running setup
     g := gridGui
     gridGui := ""

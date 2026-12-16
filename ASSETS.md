@@ -6,7 +6,7 @@ The source code is under the [MIT licence](LICENSE). Not everything in `assets/`
 |---|---|---|
 | `assets/sounds/*.wav` | The heads-up, tick, hatch and honey sounds, synthesised for this project. | MIT |
 | `assets/drawing.png`, `assets/hero.png`, `assets/background.jpg` | The author's pencil fan drawing, the part of it used in the top card, and the launcher picture built from it by `tools/make_background.py` (the rows are drawn there). The drawing shows a character from *Yu-Gi-Oh!*, which belongs to its rights holders. | **Not MIT.** The drawing is supplied by the project author; the character belongs to its rights holders. Forks should replace it with their own picture. |
-| `assets/icon.ico` | The program icon (a white disc with a flat black 3x3 grid and a small ring in the middle, on a red square), drawn by `tools/make_icon.py`. | MIT |
+| `assets/icon.ico` | The program icon (a white disc with a flat 4x4 grid and a small ring in the middle, on a blue square), drawn by `tools/make_icon.py`. | MIT |
 | `docs/images/*.png` | Screenshots for the README. Some show PokeMMO's interface. | The program's own windows: MIT. Game graphics belong to their owners. |
 
 PokeMMO and the names of Pokémon belong to their owners. This project is not affiliated with or endorsed by PokeMMO, Nintendo, Game Freak or Konami.

@@ -2,20 +2,26 @@
 
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased]
+## [2.0.4] - 2026-12-16
+### Changed
+- **Subway Surfers is gone:** the launcher row, the tray entry and the video window. The launcher has three rows now (and is a little shorter). The program no longer starts a browser or watches the mouse for it.
+- New icon (an original grid symbol on a blue square). The launcher keeps the author's drawing in its top card; the launcher picture is rebuilt with three rows.
+
+### Fixed
+- Egg Timer: the hover tips on the Goal and Warnings labels now show.
+
+## [2.0.3] - 2026-12-16
+Also covers 2.0.0 to 2.0.2.
 ### Added
 - Starting the program a second time no longer closes the copy that is running (a running egg cycle would be lost): it shows that copy's launcher instead.
 - Tray icon: a click opens the launcher; its tooltip shows running timers, e.g. "PokeMMO Tools · Egg 3:12 · Honey 41:05".
 - Tray menu: **Show grid**, **Start / Clear honey timer**, **Start with Windows** (off by default; adds or removes a shortcut in the Startup folder) and **Reload settings**.
 - Launcher: keyboard use. `Tab` / arrow keys move between rows (an accent bar marks the row), `Enter` or `Space` opens it.
-
 - Egg Timer: **Hatch warnings** (0-5, default 2): one warning per hatch before the goal. The hatched count is saved across restarts; **Reset** is a button and asks "Sure?" from 16 eggs on. The Egg hotkeys work from program start, also while the window is hidden.
 - Honey Tree Timer: an optional **Start key** hotkey. Media hotkeys can be reloaded from the tray without a restart.
 - Grid Overlay: the toggle key is set by clicking the box and pressing the key; it is global (works in every window and also reaches the program in focus).
 
 ### Changed
-- **Subway Surfers is gone:** the launcher row, the tray entry and the video window. The launcher has three rows now (and is a little shorter). The program no longer starts a browser or watches the mouse for it.
-- New icon (an original grid symbol on a blue square). The launcher keeps the author's drawing in its top card; the launcher picture is rebuilt with three rows.
 - Grid Overlay: the **Works everywhere** option is gone; the toggle key is always global. Start with Windows starts the program in the tray (shortcut argument `/tray`).
 - Hotkeys: any key can be used. The egg, honey and grid keys are global and also reach the program in focus, so no `~` is needed and a plain letter still types.
 - Sound rows have roomier buttons and show the full file name on hover.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw assets/icon.ico: a white disc with a flat 3x3 grid on a red rounded square.
+"""Draw assets/icon.ico: a white disc with a flat 3x3 grid and a small ring in the middle on a red rounded square.
 Drawn from scratch here, so it is MIT like the code.
 
 Needs:  pip install cairocffi numpy pillow
@@ -60,6 +60,13 @@ def draw():
         c.line_to(cx + r, cy + off)
     c.stroke()
     c.restore()
+    # centre mark: a red circle with a smaller white circle inside
+    c.arc(cx, cy, 25, 0, 2 * math.pi)
+    c.set_source_rgb(*RED_BOTTOM)
+    c.fill()
+    c.arc(cx, cy, 12, 0, 2 * math.pi)
+    c.set_source_rgb(1, 1, 1)
+    c.fill()
     # thin ring so the disc has an edge
     c.arc(cx, cy, r, 0, 2 * math.pi)
     c.set_source_rgb(*RED_BOTTOM)

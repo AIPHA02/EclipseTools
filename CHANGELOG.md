@@ -4,7 +4,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 ## [Unreleased]
 ### Changed
-- New program icon: a white disc with a flat grid on a red square.
+- New program icon: a white disc with a flat grid and a small ring in the middle, on a red square.
 
 ## [2.0.4] - 2026-12-16
 ### Changed

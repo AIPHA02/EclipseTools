@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw assets/icon.ico: a white disc with a flat 3x3 grid and a small ring in the middle on a red rounded square.
+"""Draw assets/icon.ico: a white disc with a flat black 3x3 grid and a small ring in the middle on a red rounded square.
 Drawn from scratch here, so it is MIT like the code.
 
 Needs:  pip install cairocffi numpy pillow
@@ -15,6 +15,7 @@ from PIL import Image
 OUT = Path(__file__).resolve().parent.parent / "assets" / "icon.ico"
 SIZE = 256
 RED_TOP, RED_BOTTOM = (0.92, 0.25, 0.27), (0.69, 0.12, 0.17)
+BLACK = (0.07, 0.07, 0.08)
 
 
 def rounded(c, x, y, w, h, r):
@@ -47,11 +48,11 @@ def draw():
     c.arc(cx, cy, r, 0, 2 * math.pi)
     c.set_source_rgb(1, 1, 1)
     c.fill()
-    # flat grid in the red of the background, clipped to the disc
+    # flat black grid, clipped to the disc
     c.save()
     c.arc(cx, cy, r, 0, 2 * math.pi)
     c.clip()
-    c.set_source_rgb(*RED_BOTTOM)
+    c.set_source_rgb(*BLACK)
     c.set_line_width(13)
     for off in (-r / 3, r / 3):
         c.move_to(cx + off, cy - r)
@@ -60,9 +61,9 @@ def draw():
         c.line_to(cx + r, cy + off)
     c.stroke()
     c.restore()
-    # centre mark: a red circle with a smaller white circle inside
+    # centre mark: a black circle with a smaller white circle inside
     c.arc(cx, cy, 25, 0, 2 * math.pi)
-    c.set_source_rgb(*RED_BOTTOM)
+    c.set_source_rgb(*BLACK)
     c.fill()
     c.arc(cx, cy, 12, 0, 2 * math.pi)
     c.set_source_rgb(1, 1, 1)

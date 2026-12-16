@@ -34,6 +34,7 @@
 ; ============================================================================
 GRID_TITLE       := "Grid Overlay"
 GRID_W           := 560
+GRID_GAME_WINDOW := "PokeMMO"          ; the window that the toggle key works in when "works everywhere" is off
 GRID_DEFAULT_KEY := "F9"              ; for new installs; a key you saved yourself stays
 GRID_CODE_PREFIX := "PMTGRID"          ; then the version and ":"
 GRID_NAME_MAX    := 32
@@ -66,6 +67,7 @@ gridProfiles := []                    ; array of Maps: "Id", "Name" and every GR
 gridActive := 0                       ; index in gridProfiles of the profile that is in use
 gridEdits := Map()                    ; settings window edit controls: "toggle" and the GRID_FIELDS
 gridToggleKey := GRID_DEFAULT_KEY
+gridToggleGlobal := true              ; false: the toggle key works only while the game is the active window
 gridGui := ""                         ; settings window
 gridProfileDdl := ""                  ; its profile dropdown
 gridOverlay := ""                     ; the overlay window, while one exists
@@ -77,8 +79,9 @@ gridSetup := ""                       ; the running "Fit on screen" setup (see S
 ;  Settings
 ; ============================================================================
 LoadGridSettings() {
-    global gridToggleKey, gridProfiles, gridActive
+    global gridToggleKey, gridToggleGlobal, gridProfiles, gridActive
     gridToggleKey := Trim(IniRead(CONFIG_FILE, "General", "ToggleKey", GRID_DEFAULT_KEY))
+    gridToggleGlobal := IniRead(CONFIG_FILE, "General", "GlobalToggle", "1") != "0"
     if (gridToggleKey = "")
         gridToggleKey := GRID_DEFAULT_KEY
 
@@ -360,7 +363,29 @@ ToggleGridOverlay(*) {
         gridOverlay.Hide()
 }
 
-SetGridHotkey(key) => BindHotkey("grid", key, ToggleGridOverlay)
+; The toggle key is one hotkey, created with a condition that is checked on every press:
+; "works everywhere" ticked = always; unticked = only while the game window is active.
+; Outside the game the key is not grabbed at all, so it reaches whatever window has focus.
+GridHotkeyActive(*) {
+    global gridToggleGlobal
+    return gridToggleGlobal || WinActive(GRID_GAME_WINDOW)
+}
+
+SetGridHotkey(key) {
+    HotIf(GridHotkeyActive)
+    ok := BindHotkey("grid", key, ToggleGridOverlay)
+    HotIf("")
+    return ok
+}
+
+; Switches the saved toggle key on or off (press-to-set uses this).
+GridHotkeyState(on) {
+    if !(slotKeys.Has("grid") && slotKeys["grid"] != "")
+        return
+    HotIf(GridHotkeyActive)
+    try Hotkey(slotKeys["grid"], on ? "On" : "Off")
+    HotIf("")
+}
 
 ; ----------------------------------------------------------------------------
 ;  Press the key to set it. While the toggle box has focus, the grid's own hotkey is off
@@ -374,8 +399,7 @@ BeginToggleKeyCapture(*) {
     global gridKeyCapture
     if IsObject(gridKeyCapture)
         return
-    if slotKeys.Has("grid") && slotKeys["grid"] != ""
-        try Hotkey(slotKeys["grid"], "Off")
+    GridHotkeyState(false)
     ih := InputHook()
     ih.KeyOpt("{All}", "NS")                  ; notify about every key and swallow it
     ih.KeyOpt("{Tab}", "-S")                  ; Tab still moves to the next box
@@ -408,8 +432,7 @@ EndToggleKeyCapture(*) {
     ih := gridKeyCapture
     gridKeyCapture := ""
     try ih.Stop()
-    if slotKeys.Has("grid") && slotKeys["grid"] != ""
-        try Hotkey(slotKeys["grid"], "On")    ; the grid keeps its saved key until Save
+    GridHotkeyState(true)                     ; the grid keeps its saved key until Save
 }
 
 ; ============================================================================
@@ -814,6 +837,10 @@ OpenGridGUI(*) {
     gridEdits["toggle"].OnEvent("LoseFocus", EndToggleKeyCapture)
     AddHint(g, 204, y, 336, "click the box, then press the key · Esc keeps the old one")
     y += 24 + 10
+    g.SetFont(UI_BODY, UI_FONT)
+    gridEdits["global"] := g.Add("Checkbox", Format("x20 y{} w{} h24 -Theme c{}", y, GRID_W - 40, UI_TEXT),
+        "Works everywhere (off: only while PokeMMO is the active window)")
+    y += 24 + 10
     card.h := y - card.y
 
     ; --- actions on the ground: Launch is the main one, so it is twice as wide
@@ -894,6 +921,7 @@ AddGridFieldRow(g, label, prefix, y) {
 
 ; Shows the active profile in the X / Y / W / H / Color fields.
 LoadGridEditor() {
+    gridEdits["global"].Value := gridToggleGlobal ? 1 : 0
     if (gridActive < 1 || gridActive > gridProfiles.Length)
         return
     p := gridProfiles[gridActive]
@@ -1106,7 +1134,7 @@ LaunchGrid(*) {
 ; saves the toggle key and the active profile. Returns true when it was saved.
 ; fromSave (Save, Reset): also rebuild a grid that exists and say "Saved".
 ApplyGridEditor(fromSave := false) {
-    global gridToggleKey
+    global gridToggleKey, gridToggleGlobal
     try gridGui.Opt("+OwnDialogs")                ; keep dialogs in front of a pinned window (for the caller's too)
     if (gridActive < 1 || gridActive > gridProfiles.Length)
         return false
@@ -1160,12 +1188,14 @@ ApplyGridEditor(fromSave := false) {
     }
 
     gridToggleKey := newKey
+    gridToggleGlobal := gridEdits["global"].Value = 1
     if IsObject(gridOverlay)                      ; a grid is on screen: the new key works at once
         SetGridHotkey(gridToggleKey)
     gridProfiles[gridActive] := cfg
     SaveGridProfile(cfg)
     try {
         IniWrite(gridToggleKey, CONFIG_FILE, "General", "ToggleKey")
+        IniWrite(gridToggleGlobal ? "1" : "0", CONFIG_FILE, "General", "GlobalToggle")
         IniWrite(cfg["Name"], CONFIG_FILE, "Grid", "ActiveProfile")
     }
 

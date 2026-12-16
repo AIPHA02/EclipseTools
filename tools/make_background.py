@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Redraw the rows of the launcher picture (assets/background.jpg, 960x1120, three rows).
 
-Layout, top to bottom: a card with the program's own mark (the three tool icons, drawn here), three
-rows (Grid, Egg, Honey) with a coloured icon and a chevron, and a quiet footer for the version
-and the pin toggle. Everything is drawn by this script, so the picture is MIT like the code.
+Layout, top to bottom: a card with the author's pencil drawing (assets/hero.png, copied unchanged and
+never redrawn), three rows (Grid, Egg, Honey) with a coloured icon and a chevron, and a quiet footer for
+the version and the pin toggle. The drawing is the author's own and not MIT (see ASSETS.md).
 The labels and their descriptions are NOT in the picture: src/Launcher.ahk
 puts real Text controls on the rows, so they use the same font as the other windows.
 
@@ -59,6 +59,20 @@ def rounded(c, x, y, w, h, r):
     c.close_path()
 
 
+# ---------------------------------------------------------------- hero mask
+def rounded_mask(w, h, r):
+    s = cairo.ImageSurface(cairo.FORMAT_A8, w, h)
+    c = cairo.Context(s)
+    c.set_antialias(cairo.ANTIALIAS_BEST)
+    rounded(c, 0, 0, w, h, r)
+    c.set_source_rgba(0, 0, 0, 1)
+    c.fill()
+    s.flush()
+    stride = s.get_stride()
+    a = np.frombuffer(s.get_data(), np.uint8).reshape(h, stride)[:, :w].copy()
+    return Image.fromarray(a, "L")
+
+
 # ----------------------------------------------------------------------- icons
 # Solid glyphs in the spirit of iOS SF Symbols, drawn in a 56x56 box (white on the coloured square).
 def solid_grid(c):
@@ -104,35 +118,11 @@ ICON_SQUIRCLE = 80                                    # the coloured rounded squ
 GROUP_PAD = 8                                         # the card reaches 8 px above the first and below the last row
 
 
-def draw_hero(c):
-    """The top card: the three tool icons (grid, egg, honey) side by side, big and quiet."""
-    hx, hy, hw, hh = HERO
-    rounded(c, hx, hy, hw, hh, HERO_RADIUS)
-    c.set_source_rgba(*rgb(ROW_FILL))
-    c.fill()
-    size, gap = 200, 56                                # three squircles, centred in the card
-    x0 = hx + (hw - (3 * size + 2 * gap)) / 2
-    y0 = hy + (hh - size) / 2
-    k = size / ICON_BOX * 0.62
-    for i in range(3):
-        sx = x0 + i * (size + gap)
-        rounded(c, sx, y0, size, size, 48)
-        c.set_source_rgba(*rgb(ICON_COLORS[i]))
-        c.fill()
-        c.save()
-        c.translate(sx + (size - ICON_BOX * k) / 2, y0 + (size - ICON_BOX * k) / 2)
-        c.scale(k, k)
-        c.set_source_rgba(*rgb(GLYPH))
-        ICONS[i](c)
-        c.restore()
-
-
 def ui_layer():
     """The grouped card with one row per tool: coloured icon, hairline, chevron (labels are real text)."""
     s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     c = cairo.Context(s)
     c.set_antialias(cairo.ANTIALIAS_BEST)
-    draw_hero(c)
     top = ROW_TOPS[0] - GROUP_PAD
     bottom = ROW_TOPS[-1] + ROW_H + GROUP_PAD
     rounded(c, ROW_X, top, ROW_W, bottom - top, 28)
@@ -175,9 +165,14 @@ def ui_layer():
 
 
 def build(out):
-    """The launcher picture: the black ground, the hero card and the rows."""
-    ui = ui_layer()
+    """The launcher picture: the black ground, the author's drawing in the top card, and the rows."""
+    hx, hy, hw, hh = HERO
+    hero = Image.open(ROOT / "assets" / "hero.png").convert("RGB")
+    if hero.size != (hw, hh):
+        raise SystemExit(f"assets/hero.png must be {hw}x{hh}, it is {hero.size}")
     base = Image.new("RGB", (W, H), "#" + BG)
+    base.paste(hero, (hx, hy), rounded_mask(hw, hh, HERO_RADIUS))
+    ui = ui_layer()
     arr = np.asarray(base, np.float32)
     u = np.asarray(ui, np.float32)
     a = u[:, :, 3:4] / 255

@@ -15,7 +15,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 ### Changed
 - **Subway Surfers is gone:** the launcher row, the tray entry and the video window. The launcher has three rows now (and is a little shorter). The program no longer starts a browser or watches the mouse for it.
-- Everything in `assets/` is now original and MIT: a new launcher picture and a new icon replace the fan drawing and the old icon. This makes the project eligible for free code signing.
+- New icon (an original grid symbol on a blue square). The launcher keeps the author's drawing in its top card; the launcher picture is rebuilt with three rows.
 - Grid Overlay: the **Works everywhere** option is gone; the toggle key is always global. Start with Windows starts the program in the tray (shortcut argument `/tray`).
 - Hotkeys: any key can be used. The egg, honey and grid keys are global and also reach the program in focus, so no `~` is needed and a plain letter still types.
 - Sound rows have roomier buttons and show the full file name on hover.

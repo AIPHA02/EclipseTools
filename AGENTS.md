@@ -16,10 +16,11 @@ One exe, built from `PokemmoTools.ahk`. Owner: Yugi
    any of this is not built. The media volume code must keep skipping the game's audio.
 2. **Commits** are authored as `Yugi <AIPHA02@users.noreply.github.com>`. No `Co-Authored-By`,
    no AI or session trailers, and no personal email address anywhere in the repo or history.
-3. **Assets:** only add pictures, sounds or video the owner made or has the rights to. Everything in
-   `assets/` is original and MIT (listed in `ASSETS.md`); there is no exception. No drawings or icons of
-   known copyrighted characters, mascots or logos, and no third-party video or game graphics in the
-   repo. The launcher picture and the icon are drawn by `tools/make_background.py` and
+3. **Assets:** only add pictures, sounds or video the owner made or has the rights to. No new drawings
+   or icons of known copyrighted characters, mascots or logos, and no third-party video or game graphics
+   in the repo. One exception, chosen by the owner and listed honestly in `ASSETS.md`: his own fan
+   drawing in the launcher picture (`assets/drawing.png`, `assets/hero.png`). It is copied unchanged
+   into the picture and never redrawn or re-rendered. The launcher picture and the icon are drawn by `tools/make_background.py` and
    `tools/make_icon.py` (run `tools/embed_assets.py` after).
 4. **Releases** are made by Yugi in the GitHub web interface. Agents never create or move tags.
 5. **Never publish untested changes as a release.** Everything goes to `main` first, which builds

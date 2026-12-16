@@ -2,6 +2,10 @@
 
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+### Changed
+- New program icon: a white disc with a flat grid on a red square.
+
 ## [2.0.4] - 2026-12-16
 ### Changed
 - **Subway Surfers is gone:** the launcher row, the tray entry and the video window. The launcher has three rows now (and is a little shorter). The program no longer starts a browser or watches the mouse for it.

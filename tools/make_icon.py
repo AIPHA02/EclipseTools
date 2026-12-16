@@ -1,36 +1,70 @@
 #!/usr/bin/env python3
-"""Draw assets/icon.ico: the grid glyph (the same 3x3 squares as the launcher row) on a blue rounded square.
+"""Draw assets/icon.ico: a white disc with a flat 3x3 grid on a red rounded square.
 Drawn from scratch here, so it is MIT like the code.
 
 Needs:  pip install cairocffi numpy pillow
 Usage:  python tools/make_icon.py
 """
-import sys
+import math
 from pathlib import Path
 
 import cairocffi as cairo
 import numpy as np
 from PIL import Image
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import make_background as mb                    # rounded(), solid_grid(), the palette
-
-OUT = mb.ROOT / "assets" / "icon.ico"
+OUT = Path(__file__).resolve().parent.parent / "assets" / "icon.ico"
 SIZE = 256
+RED_TOP, RED_BOTTOM = (0.92, 0.25, 0.27), (0.69, 0.12, 0.17)
+
+
+def rounded(c, x, y, w, h, r):
+    c.new_sub_path()
+    c.arc(x + w - r, y + r, r, -math.pi / 2, 0)
+    c.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
+    c.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
+    c.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
+    c.close_path()
 
 
 def draw():
     s = cairo.ImageSurface(cairo.FORMAT_ARGB32, SIZE, SIZE)
     c = cairo.Context(s)
     c.set_antialias(cairo.ANTIALIAS_BEST)
-    mb.rounded(c, 8, 8, SIZE - 16, SIZE - 16, 56)
-    c.set_source_rgba(*mb.rgb(mb.ICON_COLORS[0]))
+    # red rounded square with a soft vertical gradient
+    g = cairo.LinearGradient(0, 8, 0, SIZE - 8)
+    g.add_color_stop_rgb(0, *RED_TOP)
+    g.add_color_stop_rgb(1, *RED_BOTTOM)
+    rounded(c, 8, 8, SIZE - 16, SIZE - 16, 56)
+    c.set_source(g)
     c.fill()
-    k = (SIZE - 16) / mb.ICON_BOX * 0.62
-    c.translate(8 + (SIZE - 16 - mb.ICON_BOX * k) / 2, 8 + (SIZE - 16 - mb.ICON_BOX * k) / 2)
-    c.scale(k, k)
-    c.set_source_rgba(*mb.rgb(mb.GLYPH))
-    mb.solid_grid(c)
+    cx = cy = SIZE / 2
+    r = 90
+    # soft shadow under the disc
+    c.arc(cx, cy + 6, r, 0, 2 * math.pi)
+    c.set_source_rgba(0, 0, 0, 0.22)
+    c.fill()
+    # white disc
+    c.arc(cx, cy, r, 0, 2 * math.pi)
+    c.set_source_rgb(1, 1, 1)
+    c.fill()
+    # flat grid in the red of the background, clipped to the disc
+    c.save()
+    c.arc(cx, cy, r, 0, 2 * math.pi)
+    c.clip()
+    c.set_source_rgb(*RED_BOTTOM)
+    c.set_line_width(13)
+    for off in (-r / 3, r / 3):
+        c.move_to(cx + off, cy - r)
+        c.line_to(cx + off, cy + r)
+        c.move_to(cx - r, cy + off)
+        c.line_to(cx + r, cy + off)
+    c.stroke()
+    c.restore()
+    # thin ring so the disc has an edge
+    c.arc(cx, cy, r, 0, 2 * math.pi)
+    c.set_source_rgb(*RED_BOTTOM)
+    c.set_line_width(10)
+    c.stroke()
     s.flush()
     buf = np.frombuffer(s.get_data(), np.uint8).reshape(SIZE, s.get_stride() // 4, 4)[:, :SIZE].copy()
     return Image.fromarray(buf[:, :, [2, 1, 0, 3]], "RGBA")      # cairo is BGRA, premultiplied

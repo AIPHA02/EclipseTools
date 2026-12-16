@@ -10,7 +10,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 - Egg Timer: **Hatch warnings** (0-5, default 2): one warning per hatch before the goal. The hatched count is saved across restarts; **Reset** is a button and asks "Sure?" from 16 eggs on. The Egg hotkeys work from program start, also while the window is hidden.
 - Honey Tree Timer: an optional **Start key** hotkey. Media hotkeys can be reloaded from the tray without a restart.
-- Grid Overlay: the toggle key is set by clicking the box and pressing the key; **Works everywhere** limits it to PokeMMO.exe when unticked.
+- Grid Overlay: the toggle key is set by clicking the box and pressing the key; it is global (works in every window and also reaches the program in focus).
 
 ### Changed
 - Hotkeys: any key can be used. The egg, honey and grid keys are global and also reach the program in focus, so no `~` is needed and a plain letter still types.

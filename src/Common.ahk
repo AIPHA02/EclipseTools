@@ -88,7 +88,14 @@ DataDir() {
     return A_Temp "\"
 }
 
-ShowTip(text, ms := 2500) {
+tipText := "", tipUntil := 0
+; stack: add the text below a tip that is still showing, so two messages at start don't overwrite each other.
+ShowTip(text, ms := 2500, stack := false) {
+    global tipText, tipUntil
+    if (stack && tipText != "" && A_TickCount < tipUntil)
+        text := tipText "`n" text
+    tipText := text
+    tipUntil := A_TickCount + ms
     ToolTip(text)
     SetTimer(HideTip, -ms)            ; same function every time = re-arms the timer
 }
@@ -619,7 +626,7 @@ HoverLeave() {
     SetTimer(ShowButtonTip, 0)
     SetTimer(ButtonTipCheck, 0)
     ToolTip(, , , 2)
-    SetButtonLook(old, "normal")
+    SetButtonLook(old, (IsSet(eggResetFocused) && eggResetFocused && IsObject(eggResetBtn) && old = eggResetBtn.Hwnd) ? "hover" : "normal")
 }
 
 ShowButtonTip() {

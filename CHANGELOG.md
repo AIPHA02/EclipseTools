@@ -20,6 +20,8 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 - The launcher's X hides it to the tray instead of quitting. **Exit** in the tray menu quits (and asks first while a timer runs).
 
 ### Fixed
+- "Hatched now" pressed offline is corrected by the clock's error as soon as the first sync lands.
+- Egg Timer: goal and warnings share one row, so the window fits a 1080p screen at 125 % again.
 - Offline, the clock retries no longer freeze the program on a network lookup; a PC clock change during a sync no longer applies a stale offset.
 - Egg goal warnings with small goals, and an undone hatch no longer leaves its warning behind. "Hatched now" works offline.
 - Grid toggle-key box: Tab is never recorded and the keyboard is never trapped.

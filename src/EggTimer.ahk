@@ -39,6 +39,7 @@ eggNoteUntil  := 0                    ; the "2 egg hatches left" note in the com
 eggNoteText   := ""
 eggHotkeysBound := false              ; the two hotkeys are bound once (at start or when the window opens)
 eggResetArmed := false                ; Reset was clicked once at 16+ eggs: the next click resets
+eggTickFromPc := false                ; the tick second was taken from the PC clock before the first sync (see EggTick)
 eggResetFocused := false              ; the Reset button has the keyboard focus (drawn like hover)
 
 ; window
@@ -154,6 +155,8 @@ EggTick() {
     global eggEndMs, eggCycleMs, eggStartTick, eggAlerted, eggFlashUntil, eggLastTick, eggHatched, eggGoalWarned, eggGoalWarnings, eggGoal, eggNoteText, eggNoteUntil
     if (eggRunning && eggUnsynced && !ClockNeverSynced())
         RealignEggCycle()                         ; the first sync landed: re-align to the real clock
+    if (eggTickFromPc && !ClockNeverSynced())  ; the first sync landed: the PC clock's error is known now
+        EggFixTickFromPc()
     nowA := AtomicNowMs()
     if eggRunning {
         if (eggEndMs - nowA <= 0) {              ; the egg hatched: the next cycle starts at once
@@ -201,16 +204,33 @@ EggTick() {
         try UpdateEggUI(nowA)
 }
 
+; "Hatched now" pressed before the first sync took the tick second from the PC clock. The sync says how far
+; the PC clock is off: move the second by that, so it is right without pressing the button again.
+EggFixTickFromPc() {
+    global eggTickSec, eggTickFromPc, eggLastTick
+    eggTickFromPc := false
+    shift := Round(clockOffsetMs / 1000)
+    if (shift = 0)
+        return
+    eggTickSec := Mod(Mod(eggTickSec + shift, 60) + 60, 60)
+    try eggTickEdit.Value := eggTickSec
+    eggLastTick := TickIndex(AtomicNowMs())    ; the tick grid moved: no stray tick sound
+    SaveEggSettings()
+    SetTimer(RealignEggCycle, -800)
+    ShowTip(Format("Clock synced: tick second corrected to :{:02d}", eggTickSec), 4000)
+}
+
 ; ============================================================================
 ;  Setting handlers
 ; ============================================================================
 OnEggTickSecond(ctrl, *) {
-    global eggTickSec, eggTickSet, eggLastTick
+    global eggTickSec, eggTickSet, eggLastTick, eggTickFromPc
     v := Trim(ctrl.Value)
     if !IsInteger(v)
         return
     eggTickSec := Min(59, Max(0, Integer(v)))
     eggTickSet := true
+    eggTickFromPc := false                     ; typed by hand: not to be corrected
     eggLastTick := TickIndex(AtomicNowMs())    ; the tick grid moved: no stray tick sound
     if (Integer(v) != eggTickSec)
         ctrl.Value := eggTickSec               ; show the clamped value
@@ -269,7 +289,7 @@ RealignEggCycle() {
 
 ; The player presses this the moment an egg hatches: that second of the minute is the tick second.
 OnEggHatchedNow(*) {
-    global eggTickSec, eggTickSet
+    global eggTickSec, eggTickSet, eggTickFromPc
     ; wait only for the first sync attempt; after a failed one (offline) every retry is "syncing" again,
     ; so waiting for that would refuse forever: the PC clock is used then
     attempted := ""
@@ -286,7 +306,8 @@ OnEggHatchedNow(*) {
     SaveEggSettings()
     if eggRunning
         StartEggCycle()
-    note := ClockNeverSynced() ? " (PC clock, offline)" : ""
+    eggTickFromPc := ClockNeverSynced()        ; corrected when the first sync lands (EggTick)
+    note := eggTickFromPc ? " (PC clock, offline)" : ""
     ShowTip(Format("Tick second set to :{:02d}", eggTickSec) note, note = "" ? 2000 : 3500)
 }
 
@@ -438,7 +459,7 @@ BindEggHotkeys() {
     }
     eggHotkeysBound := (bad = "")             ; a failed binding is tried again when the window opens
     if (bad != "")
-        ShowTip("Hotkey " bad " can't be used (invalid or taken). Change it in the Egg Timer window.", 4500)
+        ShowTip("Hotkey " bad " can't be used (invalid or taken). Change it in the Egg Timer window.", 4500, true)
 }
 
 ; The hotkey field was edited (applied when you leave the field).
@@ -564,11 +585,13 @@ OpenEggGUI(*) {
     OnMessage(0x100, EggResetKeyDown)          ; WM_KEYDOWN
     SetButtonTip(eggResetBtn, "Sets the count to 0. From 16 eggs on, click twice.")
     y := EggRowGap(g, y)
-    AddLabel(g, 20, y, 240, "Goal (eggs, 0 = off)")
-    eggGoalEdit := AddEdit(g, 270, y, 70, eggGoal, "Center Number Limit4")
+    ; goal and warnings share a row (the window must fit a 1080p screen at 125 %): the warnings field sits in the fields' column
+    lbl := AddLabel(g, 20, y, 92, "Goal (eggs)")
+    SetTextTip(lbl, "Your egg goal. 0 = no goal.")
+    eggGoalEdit := AddEdit(g, 112, y, 58, eggGoal, "Center Number Limit4")
     eggGoalEdit.OnEvent("LoseFocus", OnEggGoalEdit)
-    y := EggRowGap(g, y)
-    AddLabel(g, 20, y, 240, "Warnings, 8 eggs apart (0-5)")
+    lbl := AddLabel(g, 182, y, 80, "Warnings")
+    SetTextTip(lbl, "How many warnings before the goal: one per hatch (8 eggs) apart. 0-5.")
     eggWarnEdit := AddEdit(g, 270, y, 70, eggGoalWarnings, "Center Number Limit1")
     eggWarnEdit.OnEvent("LoseFocus", OnEggWarningsEdit)
     y := EggRowGap(g, y)

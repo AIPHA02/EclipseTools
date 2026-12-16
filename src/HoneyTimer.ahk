@@ -44,7 +44,7 @@ ApplyHoneyHotkey() {
     if !HoneyKeyUsable(key) || !BindHotkey("honeyStart", key, HoneyHotkeyStart) {
         UnbindHotkey("honeyStart")
         honeyStartKey := ""
-        ShowTip("Honey hotkey '" key "' can't be used (invalid, or taken) and was cleared. Set a new one in the Honey Tree Timer window.", 5000)
+        ShowTip("Honey hotkey '" key "' can't be used (invalid, or taken) and was cleared. Set a new one in the Honey Tree Timer window.", 5000, true)
         try IniWrite("", CONFIG_FILE, "Honey", "StartKey")
         return false
     }

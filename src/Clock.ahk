@@ -426,6 +426,7 @@ HttpTimeSyncPoll() {
     if (!done && A_TickCount < j.deadline)
         return
     t4 := SysUtcMs()
+    Critical                                  ; a PC clock change (WM_TIMECHANGE) must not land between the checks below
     if j.dead                                 ; stopped by a PC clock change: ClockStopJobs cleaned up
         return
     try {

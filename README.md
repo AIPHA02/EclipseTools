@@ -32,6 +32,8 @@ Download `PokemmoTools.exe` from the [latest release](../../releases/latest), pu
 
 <img src="docs/images/breeding.png" alt="The pink frame on the Breed button in the Breeding window" width="620">
 
+<img src="docs/images/grid-settings.png" alt="The Grid Overlay settings window" width="420">
+
 - **Fit on screen:** drag the grid and the Breed frame into place. Drag inside a box to move it, drag an edge or corner to resize it. `Enter` or **Done** saves and shows the grid; `Esc` or **Cancel** puts everything back. While you drag, clicks don't reach the game.
 - **Pick area** (next to *Grid* or *Breed box*): hover the top-left corner and press `Space`, then the bottom-right corner and press `Space` again. `Esc` cancels. Then press **Save** or **Launch**.
 - **Launch** saves the numbers and shows the grid. **Save** only saves.
@@ -44,7 +46,7 @@ Download `PokemmoTools.exe` from the [latest release](../../releases/latest), pu
 
 ## Egg Timer
 
-<img src="docs/images/egg-timer.png" alt="The egg timer in its full and compact views" width="560">
+<p align="center"><img src="docs/images/egg-timer-full.png" alt="The Egg Timer, full view" width="300"> <img src="docs/images/egg-timer-compact.png" alt="The Egg Timer, compact view" width="260"></p>
 
 - **Tick second:** eggs hatch on a server tick, always at the same second of the minute (it only changes when the server restarts). Type it (0–59), or press **Hatched now** the moment an egg hatches. The timer doesn't start until it is set.
 - **Start hatching:** press it once, after the first 8 eggs are in your incubator. The eggs hatch on the 4th or 5th tick from now, and from then on each new cycle starts by itself at the hatch. Press it again only to start over, for example after a break.
@@ -59,7 +61,7 @@ Download `PokemmoTools.exe` from the [latest release](../../releases/latest), pu
 
 ## Honey Tree Timer
 
-<img src="docs/images/honey-timer.png" alt="The Honey Tree Timer in its full and compact views" width="560">
+<p align="center"><img src="docs/images/honey-timer-full.png" alt="The Honey Tree Timer, full view" width="260"> <img src="docs/images/honey-timer-compact.png" alt="The Honey Tree Timer, compact view" width="260"></p>
 
 - Press **Start** when you put honey on the first tree of your route. The timer runs for exactly one hour, then plays a sound and flashes the taskbar button.
 - **Restart** (while running) starts the hour again; **Clear** stops it.

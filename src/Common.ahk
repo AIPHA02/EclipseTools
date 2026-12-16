@@ -328,16 +328,6 @@ ShowWindow(g) {
 
 ; True while the window can be seen (shown and not minimized). The timers skip redrawing a window
 ; nobody can see; they keep counting and alerting either way.
-; A bare typing key (a letter, digit, symbol, Space, Enter, Tab, Backspace, Esc) as a global hotkey would stop
-; working in chat and in every other program. It is fine with ~ in front (the key still types) or with a
-; modifier or combination. Mouse buttons, F-keys, numpad keys and the like are never "bare typing keys".
-HotkeyIsBareTypingKey(key) {
-    RegExMatch(key, "^([#!^+<>*~$]*)(.*)$", &m)
-    if (RegExMatch(m[1], "[#!^+~]") || InStr(m[2], " & "))
-        return false
-    return StrLen(m[2]) = 1 || RegExMatch(m[2], "i)^(Space|Enter|Tab|Backspace|Escape|Esc)(\s+up)?$") ? true : false
-}
-
 WindowDrawn(g) {
     try return DllCall("IsWindowVisible", "Ptr", g.Hwnd) && !DllCall("IsIconic", "Ptr", g.Hwnd)
     return false

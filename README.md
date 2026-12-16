@@ -133,4 +133,4 @@ To build the exe yourself, compile `PokemmoTools.ahk` with Ahk2Exe, AutoHotkey's
 
 ## Licence and assets
 
-The code and everything in `assets/` is MIT, see [LICENSE](LICENSE) and [ASSETS.md](ASSETS.md).  Changes are listed in [CHANGELOG.md](CHANGELOG.md). Issues and pull requests are welcome.
+The code and everything in `assets/` is MIT, see [LICENSE](LICENSE) and [ASSETS.md](ASSETS.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md). Issues and pull requests are welcome.

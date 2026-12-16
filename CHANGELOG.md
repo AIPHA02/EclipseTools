@@ -90,7 +90,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 ### Changed
 - New look: calmer palette, custom icons, a plain "Pin on top" toggle, one launcher picture.
-- Closing the egg or honey window minimizes it and the timer keeps running.
+- Closing the egg or honey window (X) hides it from the taskbar; the timer keeps running. Minimize keeps it in the taskbar.
 - The grid toggle key defaults to F9 for new installs (saved keys are kept).
 - Files the program unpacks now live in `%LocalAppData%\PokeMMO Tools` and are rewritten at every start.
 - The build pins its tools to exact versions and verifies their checksums.

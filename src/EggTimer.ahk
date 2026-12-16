@@ -401,10 +401,10 @@ ToggleEggCompact(*) {
     SetTimer(SaveEggSettings, -400)
 }
 
-; The X button only minimizes: the cycle, the sounds and the hotkeys keep running
-; (and the minimized window keeps its taskbar button, which flashes at the alerts).
+; The X button hides the window: it leaves the taskbar, but the cycle, the sounds and the hotkeys keep
+; running. The launcher button brings it back. (The minimize button is the one to keep it in the taskbar.)
 CloseEggGUI(*) {
-    try WinMinimize("ahk_id " eggGui.Hwnd)
+    try eggGui.Hide()
     return 1
 }
 

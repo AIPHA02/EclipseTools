@@ -51,7 +51,7 @@ Download `PokemmoTools.exe` from the [latest release](../../releases/latest), pu
 - **Tick second:** eggs hatch on a server tick, always at the same second of the minute (it only changes when the server restarts). Type it (0–59), or press **Hatched now** the moment an egg hatches. The timer doesn't start until it is set.
 - **Start hatching:** press it once, after the first 8 eggs are in your incubator. The eggs hatch on the 4th or 5th tick from now, and from then on each new cycle starts by itself at the hatch. Press it again only to start over, for example after a break.
 - **Missed tick:** you missed a tick? The timer jumps to the next server tick, so the egg hatches there instead of a full cycle later.
-- **Stop** ends the cycle. Closing or minimizing the window keeps the timer and its hotkeys running.
+- **Stop** ends the cycle. Closing the window (X) hides it and the timer and its hotkeys keep running; open the window again from the launcher. Minimize keeps it in the taskbar.
 - **Method:** *Flame Body* = 5 ticks, *Flame Body + donator* = 4 ticks.
 - **Heads-up (seconds):** how early the warning sound plays (1–120, default 10). A different sound plays at the hatch. Both flash the taskbar button.
 - **Tick:** a softer sound (60 % volume) on every server tick. Untick it to turn it off.

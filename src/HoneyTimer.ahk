@@ -210,10 +210,10 @@ ToggleHoneyCompact(*) {
     try IniWrite(honeyCompact ? 1 : 0, CONFIG_FILE, "Honey", "Compact")
 }
 
-; The X only minimizes the window (the timer, its alert and the taskbar flash keep working);
-; the launcher button brings it back. Returning 1 stops AutoHotkey from destroying the window.
+; The X hides the window: it leaves the taskbar, but the timer and its alert keep working; the launcher
+; button brings it back. Returning 1 stops AutoHotkey from destroying the window.
 CloseHoneyGUI(g, *) {
-    try WinMinimize("ahk_id " g.Hwnd)
+    try g.Hide()
     if (honeyEnd > 0 && !honeyAlerted)
         ShowTip("Honey timer keeps running.", 3000)
     return 1

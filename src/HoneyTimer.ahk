@@ -36,7 +36,7 @@ InitHoney() {
 }
 
 ; Reads [Honey] StartKey and binds it (at start, or again after Settings.ini was edited by hand).
-; A key that can't be used is left unbound and named in a tooltip; the file is not changed.
+; A key that can't be used is left unbound, named in a tooltip, and cleared in the file.
 ApplyHoneyHotkey() {
     global honeyStartKey
     key := ""

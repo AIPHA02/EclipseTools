@@ -587,10 +587,12 @@ OpenEggGUI(*) {
     y := EggRowGap(g, y)
     ; goal and warnings share a row (the window must fit a 1080p screen at 125 %): the warnings field sits in the fields' column
     lbl := AddLabel(g, 20, y, 92, "Goal (eggs)")
+    lbl.Opt("+0x100")                          ; SS_NOTIFY: the label gets the mouse, so its tip shows
     SetTextTip(lbl, "Your egg goal. 0 = no goal.")
     eggGoalEdit := AddEdit(g, 112, y, 58, eggGoal, "Center Number Limit4")
     eggGoalEdit.OnEvent("LoseFocus", OnEggGoalEdit)
     lbl := AddLabel(g, 182, y, 80, "Warnings")
+    lbl.Opt("+0x100")
     SetTextTip(lbl, "How many warnings before the goal: one per hatch (8 eggs) apart. 0-5.")
     eggWarnEdit := AddEdit(g, 270, y, 70, eggGoalWarnings, "Center Number Limit1")
     eggWarnEdit.OnEvent("LoseFocus", OnEggWarningsEdit)

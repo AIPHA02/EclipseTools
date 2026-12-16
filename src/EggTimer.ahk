@@ -447,8 +447,8 @@ OnEggHotkeyEdit(slot, ctrl, *) {
     old := (slot = "eggReset") ? eggResetKey : eggOneMinKey
     if (key = old)
         return
-    if (key != "" && HotkeyIsBareTypingKey(key)) {   ; a bare letter or digit would stop typing in chat
-        ShowTip("'" key "' would stop working everywhere else: write ~" key " so it still types, or add Ctrl/Alt.", 4500)
+    if (key != "" && !EggKeyHasModifier(key)) {   ; a bare letter or digit would fire while you type in chat
+        ShowTip("'" key "' can't be used: add Ctrl, Alt, Shift or Win (e.g. ^r), or use an F-key.", 3500)
         ctrl.Value := old
         return
     }
@@ -465,6 +465,13 @@ OnEggHotkeyEdit(slot, ctrl, *) {
     SaveEggSettings()
     ShowEggHotkeyLabels()
     ShowTip(((slot = "eggReset") ? "Start hatching: " : "Missed tick: ") (key = "" ? "none" : key), 1500)
+}
+
+; An egg hotkey needs a modifier (^ ! + #), an F-key (F1-F24) or a combination ("a & b").
+EggKeyHasModifier(key) {
+    RegExMatch(key, "^([#!^+<>*~$]*)(.*)$", &m)
+    return RegExMatch(m[1], "[#!^+]") || InStr(m[2], " & ")
+        || RegExMatch(m[2], "i)^F([1-9]|1[0-9]|2[0-4])(\s+up)?$")
 }
 
 ; The buttons show their hotkey.

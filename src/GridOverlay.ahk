@@ -34,7 +34,7 @@
 ; ============================================================================
 GRID_TITLE       := "Grid Overlay"
 GRID_W           := 560
-GRID_GAME_WINDOW := "PokeMMO"          ; the window that the toggle key works in when "works everywhere" is off
+GRID_GAME_WINDOW := "ahk_exe PokeMMO.exe"   ; the game's process; the toggle key works in it when "works everywhere" is off (Settings.ini [General] GameWindow overrides)
 GRID_DEFAULT_KEY := "F9"              ; for new installs; a key you saved yourself stays
 GRID_CODE_PREFIX := "PMTGRID"          ; then the version and ":"
 GRID_NAME_MAX    := 32
@@ -68,6 +68,7 @@ gridActive := 0                       ; index in gridProfiles of the profile tha
 gridEdits := Map()                    ; settings window edit controls: "toggle" and the GRID_FIELDS
 gridToggleKey := GRID_DEFAULT_KEY
 gridToggleGlobal := true              ; false: the toggle key works only while the game is the active window
+gridGameWindow := GRID_GAME_WINDOW    ; the WinActive match for the game (see GridHotkeyActive)
 gridGui := ""                         ; settings window
 gridProfileDdl := ""                  ; its profile dropdown
 gridOverlay := ""                     ; the overlay window, while one exists
@@ -79,9 +80,12 @@ gridSetup := ""                       ; the running "Fit on screen" setup (see S
 ;  Settings
 ; ============================================================================
 LoadGridSettings() {
-    global gridToggleKey, gridToggleGlobal, gridProfiles, gridActive
+    global gridToggleKey, gridToggleGlobal, gridGameWindow, gridProfiles, gridActive
     gridToggleKey := Trim(IniRead(CONFIG_FILE, "General", "ToggleKey", GRID_DEFAULT_KEY))
     gridToggleGlobal := IniRead(CONFIG_FILE, "General", "GlobalToggle", "1") != "0"
+    gridGameWindow := Trim(IniRead(CONFIG_FILE, "General", "GameWindow", GRID_GAME_WINDOW))
+    if (gridGameWindow = "")
+        gridGameWindow := GRID_GAME_WINDOW
     if (gridToggleKey = "")
         gridToggleKey := GRID_DEFAULT_KEY
 
@@ -367,8 +371,8 @@ ToggleGridOverlay(*) {
 ; "works everywhere" ticked = always; unticked = only while the game window is active.
 ; Outside the game the key is not grabbed at all, so it reaches whatever window has focus.
 GridHotkeyActive(*) {
-    global gridToggleGlobal
-    return gridToggleGlobal || WinActive(GRID_GAME_WINDOW)
+    global gridToggleGlobal, gridGameWindow
+    return gridToggleGlobal || WinActive(gridGameWindow)
 }
 
 SetGridHotkey(key) {

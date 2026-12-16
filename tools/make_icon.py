@@ -70,7 +70,7 @@ def draw():
     c.fill()
     # thin ring so the disc has an edge
     c.arc(cx, cy, r, 0, 2 * math.pi)
-    c.set_source_rgb(*RED_BOTTOM)
+    c.set_source_rgb(*BLACK)
     c.set_line_width(10)
     c.stroke()
     s.flush()

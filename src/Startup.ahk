@@ -8,21 +8,31 @@ Persistent                            ; the launcher's X only hides it: the prog
 ; longer stretch them either, so windows moved to a monitor with another scaling would lay out wrongly.
 ; The -DPIScale windows (grid, Subway) also size themselves from A_ScreenDPI. System DPI awareness stays.
 
-; Only one copy runs: #SingleInstance covers the same file, this mutex also covers a second copy of the
-; exe in another folder (or the exe next to the script): they would share Settings.ini and hotkeys.
-Loop 30 {                             ; a copy that #SingleInstance Force just closed may need up to 3 s
+; Only one copy runs (also a second copy of the exe in another folder: they would share Settings.ini and
+; hotkeys). The copy that is already running is never closed: a second start asks it to show its launcher
+; (the launcher's X only hides it to the tray) and ends silently. A reload of this program starts a new copy
+; while the old one is still ending: that one is waited for, up to 3 s.
+SHOW_LAUNCHER_MSG := DllCall("RegisterWindowMessage", "Str", "PokeMMOTools_ShowLauncher", "UInt")
+asked := false
+Loop 30 {
     otherCopy := false
     oneCopyMutex := DllCall("CreateMutex", "Ptr", 0, "Int", 0, "Str", "PokeMMOTools_OneCopy", "Ptr")   ; held until exit
     if (A_LastError != 183)           ; ERROR_ALREADY_EXISTS
         break
     otherCopy := true
     DllCall("CloseHandle", "Ptr", oneCopyMutex)
+    if !asked {                       ; HWND_BROADCAST: only the running copy has a handler for this message
+        asked := true
+        DllCall("PostMessage", "Ptr", 0xFFFF, "UInt", SHOW_LAUNCHER_MSG, "Ptr", 0, "Ptr", 0)
+    }
     Sleep(100)
 }
-if otherCopy {
-    MsgBox("PokeMMO Tools is already running (maybe the other version). Close it first.", "PokeMMO Tools", "Icon!")
+if otherCopy
     ExitApp()
-}
+startHidden := false                  ; started by Start with Windows (/tray): no launcher window at boot
+for arg in A_Args
+    if (arg = "/tray")
+        startHidden := true
 ; Settings.ini is normally created by PickConfigFile() already; this covers it having been deleted since.
 try CreateConfigFile(CONFIG_FILE)
 
@@ -80,6 +90,7 @@ RefreshTrayMenu()
 OnMessage(0x404, OnTrayIcon)                    ; AHK_NOTIFYICON: mouse over or on the tray icon
 
 BuildLauncher()
+OnMessage(SHOW_LAUNCHER_MSG, (*) => SetTimer(ShowLauncher, -1))   ; a second start of the program asks for this
 
 ; --- Tray --------------------------------------------------------------------
 ; Native tray menus can't take the app's colours, so the menu stays plain; it is kept short and
@@ -104,10 +115,14 @@ RefreshTrayMenu() {
     gridOn := false
     try gridOn := IsObject(gridOverlay) && gridVisible
     try gridOn ? A_TrayMenu.Check(TRAY_GRID) : A_TrayMenu.Uncheck(TRAY_GRID)
-    try FileExist(STARTUP_LINK) ? A_TrayMenu.Check(TRAY_STARTUP) : A_TrayMenu.Uncheck(TRAY_STARTUP)
+    try StartupLinkIsOurs() ? A_TrayMenu.Check(TRAY_STARTUP) : A_TrayMenu.Uncheck(TRAY_STARTUP)
 }
 
 TrayToggleGrid(*) {
+    if (IsSet(gridSetup) && IsObject(gridSetup)) {
+        ShowTip("Finish or cancel “Fit on screen” first.", 3000)
+        return
+    }
     try ToggleGridOverlay()
     RefreshTrayMenu()
 }
@@ -121,12 +136,22 @@ TrayHoneyStartClear(*) {
 }
 
 ; Adds or removes the shortcut in the user's Startup folder. Only this menu item ever touches it.
+; True when the shortcut exists and starts THIS exe (a moved or renamed exe leaves it pointing elsewhere).
+StartupLinkIsOurs() {
+    if !FileExist(STARTUP_LINK)
+        return false
+    try FileGetShortcut(STARTUP_LINK, &target)
+    catch
+        return false
+    return target = A_ScriptFullPath
+}
+
 ToggleStartWithWindows(*) {
     try {
-        if FileExist(STARTUP_LINK)
+        if StartupLinkIsOurs()
             FileDelete(STARTUP_LINK)
-        else
-            FileCreateShortcut A_ScriptFullPath, STARTUP_LINK, A_ScriptDir, , "Start " APP_TITLE
+        else        ; also re-points a shortcut that a moved exe left behind
+            FileCreateShortcut A_ScriptFullPath, STARTUP_LINK, A_ScriptDir, "/tray", "Start " APP_TITLE
     } catch {
         ShowTip("Couldn't change the shortcut in the Startup folder.", 4000)
     }
@@ -134,9 +159,10 @@ ToggleStartWithWindows(*) {
 }
 
 TrayReloadSettings(*) {
+    try ApplyHoneyHotkey()
     try {
-        ApplyMediaHotkeys()
-        ShowTip("Settings reloaded.")
+        if ApplyMediaHotkeys()            ; a bad key keeps its own tip on screen
+            ShowTip("Settings reloaded.")
     }
 }
 

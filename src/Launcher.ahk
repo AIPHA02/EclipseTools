@@ -43,13 +43,14 @@ launcherTrayTipShown := false          ; "Still running in the tray" is said onc
 LAUNCHER_FOCUS_X := 0.04375            ; the focus bar: just inside the rows' left edge (42 of 960), before the icon
 
 launcher := ""
+startHidden := false                  ; set by Startup.ahk: started by Start with Windows (/tray)
 bgImage := 0            ; the full-size picture as a GDI+ bitmap (0 = not available)
 bgDrawn := ""           ; size and quality of the picture currently shown
 
 ShowLauncher(*) => ShowWindow(launcher)
 
 BuildLauncher() {
-    global launcher
+    global launcher, startHidden
 
     launcher := Gui("+Resize -MaximizeBox +MinSize255x" LAUNCHER_MIN_H, APP_TITLE)
     launcher.BackColor := UI_GROUND            ; the picture's ground; shown alone if it can't be unpacked
@@ -78,7 +79,7 @@ BuildLauncher() {
 
     launcher.OnEvent("Size", ResizeLauncher)
     launcher.OnEvent("Close", LauncherClose)
-    ShowRemembered(launcher, "launcher", "w" LAUNCHER_W " h" LAUNCHER_H)
+    ShowRemembered(launcher, "launcher", "w" LAUNCHER_W " h" LAUNCHER_H (startHidden ? " Hide" : ""))
     RefineBackground()
     SetTimer(RefreshSubwayRow, 1000)          ; the clip can also be closed from its own right-click menu
 

@@ -138,30 +138,45 @@ WriteBase64File(b64, path) {
 ; ============================================================================
 ;  Hotkeys: each "slot" (one job, e.g. "grid" or "eggReset") owns one key
 ; ============================================================================
-slotKeys := Map()                     ; slot -> key currently registered
+slotKeys := Map()                     ; slot -> key currently registered (as the user wrote it)
+slotNames := Map()                    ; slot -> the name it was registered under (with the ~)
 
 ; Registers `key` for the slot and frees the slot's old key. A blank key means "no hotkey".
 ; Returns false (and changes nothing) if the key is invalid or another slot holds it.
-; pass: the key also reaches the program that has the focus (the game), as if "~" were typed in
-; front, so nobody needs to write "~". Media keys pass false: a real media key would act twice.
-BindHotkey(slot, key, callback, pass := true) {
+; The key also reaches the program that has the focus (the game), as if "~" were typed in front,
+; so nobody needs to write "~". The name it was registered under is remembered (slotNames): later
+; On/Off calls must use that exact name, or AutoHotkey would change the pass-through again.
+BindHotkey(slot, key, callback) {
+    reg := ""
     if (key != "") {
         if IsHotkeyTaken(slot, key)
             return false
+        reg := InStr(key, "~") ? key : "~" key
         try {
-            Hotkey((pass && !InStr(key, "~")) ? "~" key : key, callback, "On")
+            Hotkey(reg, callback, "On")
         } catch {
             return false
         }
     }
-    old := slotKeys.Has(slot) ? slotKeys[slot] : ""
+    old := slotNames.Has(slot) ? slotNames[slot] : ""
     if (old != "" && HotkeyId(old) != HotkeyId(key))   ; F9 -> ~F9 is the same hotkey: don't switch it off
         try Hotkey(old, "Off")
-    if (key != "")
+    if (key != "") {
         slotKeys[slot] := key
-    else if slotKeys.Has(slot)
-        slotKeys.Delete(slot)
+        slotNames[slot] := reg
+    } else {
+        if slotKeys.Has(slot)
+            slotKeys.Delete(slot)
+        if slotNames.Has(slot)
+            slotNames.Delete(slot)
+    }
     return true
+}
+
+; Switches a slot's registered hotkey on or off without changing its key.
+HotkeyState(slot, on) {
+    if slotNames.Has(slot)
+        try Hotkey(slotNames[slot], on ? "On" : "Off")
 }
 
 UnbindHotkey(slot) => BindHotkey(slot, "", "")

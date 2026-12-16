@@ -320,7 +320,8 @@ EggResetDisarm() {
 EggResetKeyDown(wParam, lParam, msg, hwnd) {
     if (!IsObject(eggResetBtn) || hwnd != eggResetBtn.Hwnd || (wParam != 0x20 && wParam != 0x0D))
         return
-    OnEggHatchReset()
+    if (!(lParam & 0x40000000) && !eggCompact)   ; not the auto-repeat of a held key, and not in the compact view
+        OnEggHatchReset()                       ;   (the button is cut off there: Tab can still reach it)
     return 0
 }
 
@@ -429,13 +430,13 @@ BindEggHotkeys() {
     global eggHotkeysBound
     if eggHotkeysBound
         return
-    eggHotkeysBound := true
     bad := ""
     for slot, key in Map("eggReset", eggResetKey, "eggOneMin", eggOneMinKey) {
         cb := (slot = "eggReset") ? EggHotkeyReset : EggHotkeyOneMin
         if !BindHotkey(slot, key, cb)
             bad .= (bad = "" ? "" : ", ") "'" key "'"
     }
+    eggHotkeysBound := (bad = "")             ; a failed binding is tried again when the window opens
     if (bad != "")
         ShowTip("Hotkey " bad " can't be used (invalid or taken). Change it in the Egg Timer window.", 4500)
 }
@@ -567,12 +568,10 @@ OpenEggGUI(*) {
     eggGoalEdit := AddEdit(g, 270, y, 70, eggGoal, "Center Number Limit4")
     eggGoalEdit.OnEvent("LoseFocus", OnEggGoalEdit)
     y := EggRowGap(g, y)
-    AddLabel(g, 20, y, 240, "Hatch warnings (0-5)")
+    AddLabel(g, 20, y, 240, "Warnings, 8 eggs apart (0-5)")
     eggWarnEdit := AddEdit(g, 270, y, 70, eggGoalWarnings, "Center Number Limit1")
     eggWarnEdit.OnEvent("LoseFocus", OnEggWarningsEdit)
-    g.SetFont("s9 norm", UI_FONT)              ; one line of s9 is 16 px: h18 leaves room for rounding
-    g.Add("Text", Format("x20 y{} w320 h18 c{}", y + 24, UI_MUTED), "Each warning is one hatch (8 eggs) apart.")
-    y := EggRowGap(g, y + 18)                  ; the hairline 4 px below the hint; the window grows 18 px
+    y := EggRowGap(g, y)
     AddLabel(g, 20, y, 100, "Tick second")
     AddButton(g, 124, y, 138, 24, "Hatched now", OnEggHatchedNow, "s9 w600")   ; same column as Method, 8 px before the field
     eggTickEdit := AddEdit(g, 270, y, 70, eggTickSet ? eggTickSec : "", "Center Number Limit2")

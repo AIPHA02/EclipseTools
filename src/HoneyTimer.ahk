@@ -44,7 +44,8 @@ ApplyHoneyHotkey() {
     if !HoneyKeyUsable(key) || !BindHotkey("honeyStart", key, HoneyHotkeyStart) {
         UnbindHotkey("honeyStart")
         honeyStartKey := ""
-        ShowTip("Honey hotkey '" key "' can't be used (invalid, taken, or without Ctrl/Alt/Shift/Win or an F-key). Change it in the Honey Tree Timer window.", 5000)
+        ShowTip("Honey hotkey '" key "' can't be used (invalid, or taken) and was cleared. Set a new one in the Honey Tree Timer window.", 5000)
+        try IniWrite("", CONFIG_FILE, "Honey", "StartKey")
         return false
     }
     honeyStartKey := key
@@ -183,8 +184,11 @@ OpenHoneyGUI(*) {
     global honeyGui, honeyShown, honeyTime, honeyStatus, honeyBtnStart, honeyBtnClear, honeyFooter
     global honeyCompactTxt, honeyFullH, honeyCompactH
 
-    if IsObject(honeyGui)
-        return ShowWindow(honeyGui)
+    if IsObject(honeyGui) {
+        ShowWindow(honeyGui)
+        HoneyRefresh()                         ; catch up at once: nothing was redrawn while it was hidden
+        return
+    }
     honeyShown := ""
 
     g := NewWindow("Honey Tree Timer", CloseHoneyGUI)

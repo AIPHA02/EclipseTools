@@ -10,7 +10,7 @@
 ;@Ahk2Exe-SetVersion 0.0.0.0
 ;@Ahk2Exe-SetProductVersion dev
 #Requires AutoHotkey v2.0
-#SingleInstance Force
+#SingleInstance Off              ; Startup.ahk allows one copy itself: a second start shows the first copy's launcher
 
 #Include src\Version.ahk            ; first: the build rewrites the version in it
 #Include src\Common.ahk

@@ -41,7 +41,7 @@ ApplyMediaHotkeys() {
         key := ""
         try key := Trim(IniRead(CONFIG_FILE, "Media", action "Hotkey", ""))
         if (key != "" && (MediaIsMediaKey(key) || MediaKeyClash(key)
-                          || !IsHotkeyAvailable(slot, key, handler) || !BindHotkey(slot, key, handler, false)))
+                          || !IsHotkeyAvailable(slot, key, handler) || !BindHotkey(slot, key, handler)))
             bad .= (bad = "" ? "" : ", ") "'" key "'"
     }
     if (bad != "")

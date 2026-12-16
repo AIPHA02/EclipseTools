@@ -4,6 +4,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 ## [Unreleased]
 ### Added
+- Starting the program a second time no longer closes the copy that is running (a running egg cycle would be lost): it shows that copy's launcher instead.
 - Tray icon: a click opens the launcher; its tooltip shows running timers, e.g. "PokeMMO Tools · Egg 3:12 · Honey 41:05".
 - Tray menu: **Show grid**, **Start / Clear honey timer**, **Start with Windows** (off by default; adds or removes a shortcut in the Startup folder) and **Reload settings**.
 - Launcher: keyboard use. `Tab` / arrow keys move between rows (an accent bar marks the row), `Enter` or `Space` opens it.
@@ -13,6 +14,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 - Grid Overlay: the toggle key is set by clicking the box and pressing the key; it is global (works in every window and also reaches the program in focus).
 
 ### Changed
+- Grid Overlay: the **Works everywhere** option is gone; the toggle key is always global. Start with Windows starts the program in the tray (shortcut argument `/tray`).
 - Hotkeys: any key can be used. The egg, honey and grid keys are global and also reach the program in focus, so no `~` is needed and a plain letter still types.
 - Sound rows have roomier buttons and show the full file name on hover.
 - The launcher's X hides it to the tray instead of quitting. **Exit** in the tray menu quits (and asks first while a timer runs).

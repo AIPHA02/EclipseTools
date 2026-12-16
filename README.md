@@ -56,7 +56,7 @@ Download `PokemmoTools.exe` from the [latest release](../../releases/latest), pu
 - **Heads-up (seconds):** how early the warning sound plays (1–120, default 10). A different sound plays at the hatch. Both flash the taskbar button.
 - **Tick:** a softer sound (60 % volume) on every server tick. Untick it to turn it off.
 - **Hotkeys:** **Start hatching** `F2` and **Missed tick** `F3` work while the game has focus, from the moment the program starts, also while the Egg Timer window is hidden. Change them in the window (a field applies when you click elsewhere, and a tip confirms it), or leave a field empty for none. Any key can be used (examples: `F2`, `^r` for Ctrl+R, `XButton1`). The keys are global and also reach the program you are in, including the game, so a plain letter still types; there is no need to write `~`.
-- **Hatched** counts the eggs you hatched (8 per hatch). The count is kept when you close the program (`[Egg] HatchedEggs` in `Settings.ini`). The compact view shows it at the top, e.g. "580 eggs hatched". **Goal (eggs)** is your own target (0–9999, default 600, 0 = off). The compact view then shows e.g. "580 / 600 eggs", and you get a warning before the goal, one hatch at a time: **Hatch warnings** (0–5, default 2) sets how many; each warning is one hatch (8 eggs) apart. With 2, you hear a warning sound two hatches (16 eggs) before the goal and again one hatch before it, and "2 egg hatches left" or "1 egg hatch left" shows in the compact view for 8 seconds, so you can get your boxes ready. Warnings that would fall at 0 eggs or below are skipped. **Reset** sets the count to 0 and arms the warnings again; from 16 eggs on it asks "Sure?" and resets on the second click within 3 seconds.
+- **Hatched** counts the eggs you hatched (8 per hatch). The count is kept when you close the program (`[Egg] HatchedEggs` in `Settings.ini`). The compact view shows it at the top, e.g. "580 eggs hatched". **Goal (eggs)** is your own target (0–9999, default 600, 0 = off). The compact view then shows e.g. "580 / 600 eggs", and you get a warning before the goal, one hatch at a time: **Warnings, 8 eggs apart** (0–5, default 2) sets how many; each warning is one hatch apart. With 2, you hear a warning sound two hatches (16 eggs) before the goal and again one hatch before it, and "2 egg hatches left" or "1 egg hatch left" shows in the compact view for 8 seconds, so you can get your boxes ready. Warnings that would fall at 0 eggs or below are skipped. **Reset** sets the count to 0 and arms the warnings again; from 16 eggs on it asks "Sure?" and resets on the second click within 3 seconds.
 - **▲ Compact** (top left) shrinks the window to the countdown and the music buttons. **Pin on top** (top right) keeps it above the game.
 
 ## Honey Tree Timer
@@ -88,7 +88,7 @@ Click its row in the launcher: a small muted clip loops in the bottom-right corn
 - The **Volume** slider sets only this program's volume. Other apps and the Windows volume stay as they are.
 - Every window reopens where you left it and can be minimized.
 - **Launcher:** `Tab` or the arrow keys pick a row, `Enter` or `Space` opens it. Its X hides it to the tray; the program keeps running.
-- **Tray icon:** a click opens the launcher. Hover it to see running timers, e.g. "Egg 3:12 · Honey 41:05". Right-click for the tools, **Show grid**, **Start / Clear honey timer**, **Start with Windows**, **Reload settings** and **Exit** (asks first while a timer runs).
+- **Tray icon:** a click opens the launcher. Hover it to see running timers, e.g. "Egg 3:12 · Honey 41:05". Right-click for the tools, **Show grid**, **Start / Clear honey timer**, **Start with Windows**, **Reload settings** and **Exit** (asks first while a timer runs). The launcher's X only hides it to the tray; starting the program a second time shows the launcher of the copy that is already running (it never closes it).
 
 ## Settings
 
@@ -96,7 +96,8 @@ Everything is saved in `Settings.ini` next to the exe (or in `%AppData%\PokeMMO 
 
 | Section | Keys |
 | --- | --- |
-| `[General]` | `ToggleKey` (grid), `HatchSecond` 0–59, `AlertSeconds` 1–120, `CycleMode` (1 = Flame Body, 2 = + donator), `ResetHotkey`, `OneMinuteHotkey`, `Compact` |
+| `[General]` | `ToggleKey` (grid), `HatchSecond` 0–59, `AlertSeconds` 1–120, `CycleMode` (1 = Flame Body, 2 = + donator), `ResetHotkey`, `OneMinuteHotkey`, `GoalEggs` 0–9999, `GoalWarnings` 0–5, `Compact` |
+| `[Egg]` | `HatchedEggs` (the saved egg count) |
 | `[Grid]` | `ActiveProfile` |
 | `[GridProfile n]` | `Name`, `GridX/Y/W/H`, `GridColor`, `BreedX/Y/W/H`, `BreedColor`, `LineWidth` 1–6, `Opacity` 20–100 |
 | `[Audio]` | `Volume` 0–100, `HeadsUpSound`, `TickSound`, `HatchSound`, `HoneySound`, `TickSoundOn` |
@@ -115,7 +116,7 @@ The tools never interact with the game:
 - **No reading:** nothing reads the game's memory, screen pixels or network traffic, and nothing changes its files.
 - The grid is a separate, transparent, click-through window drawn on top of your screen. The timers only count time.
 - The music volume buttons skip the game's own audio.
-- **Start with Windows** is off unless you tick it in the tray menu. It only adds or removes a shortcut in your Startup folder.
+- **Start with Windows** is off unless you tick it in the tray menu. It only adds or removes a shortcut in your Startup folder, which starts the program in the tray without opening the launcher.
 
 **Network:** the timers ask internet time servers (`time.cloudflare.com`, `time.google.com`, `pool.ntp.org`) for the exact time at start-up and every 10 minutes, with an HTTPS fallback to `www.cloudflare.com`. The status line shows the result, e.g. `synced ±20 ms`. Nothing else is sent: no telemetry, no account, no update check. (If the Subway clip falls back to Edge or Chrome, that browser may make its own connections.) Details in [SECURITY.md](SECURITY.md).
 

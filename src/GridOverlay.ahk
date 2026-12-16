@@ -365,11 +365,7 @@ ToggleGridOverlay(*) {
 SetGridHotkey(key) => BindHotkey("grid", key, ToggleGridOverlay)
 
 ; Switches the saved toggle key on or off (press-to-set uses this).
-GridHotkeyState(on) {
-    if !(slotKeys.Has("grid") && slotKeys["grid"] != "")
-        return
-    try Hotkey(slotKeys["grid"], on ? "On" : "Off")
-}
+GridHotkeyState(on) => HotkeyState("grid", on)
 
 ; ----------------------------------------------------------------------------
 ;  Press the key to set it. Capturing starts only when the user clicks the toggle box (never from

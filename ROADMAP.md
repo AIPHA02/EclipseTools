@@ -63,7 +63,7 @@ The program can't be run where it's written, so every check that catches mistake
 
 - [ ] **P1 S: Fresh screenshots** after each release with visible changes (`docs/images/`).
       `egg-timer.png` and `honey-timer.png` are from 2026-12-15 (before the polish round, so a few
-      pixels differ). Outdated: `launcher.png` (old look, v1.0.0). Missing: the **Fit on screen** setup.
+      pixels differ). Missing: a launcher screenshot (the old one was removed with the old picture), and the **Fit on screen** setup.
 - [ ] **P3 M: Code signing**, so Windows SmartScreen stops warning (see `SIGNING.md`; costs money).
 - [ ] **P3 S: German translation** of the windows and the README.
 

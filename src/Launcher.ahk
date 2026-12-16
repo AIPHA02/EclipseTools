@@ -20,7 +20,7 @@ LAUNCHER_ROW_H := 0.1125               ; height of every row (144 of 1280)
 LAUNCHER_W := 340, LAUNCHER_H := Round(LAUNCHER_W / LAUNCHER_ASPECT), LAUNCHER_MIN_H := 340
 LAUNCHER_LABEL_H := 22                 ; the label (s11) and the description (s8) are stacked, centred in the row
 LAUNCHER_DESC_H  := 18                 ; (window units, like the other control sizes)
-SUBWAY_DESC_IDLE := "Gameplay clip in a small window"
+SUBWAY_DESC_IDLE := "Your clip in a small window"
 SUBWAY_DESC_ON   := Chr(0x25CF) " Playing " Chr(0x00B7) " click to stop"     ; a dot, like a "live" badge
 ; Row text colours. Hover brightens a row a little, a click dims it for a moment (iOS-like feedback
 ; without repainting the picture). The title rests just below white so that hover can lift it.
@@ -33,8 +33,9 @@ LAUNCHER_ON_HOVER    := "409CFF"           ; the "Playing" accent, a little ligh
 LAUNCHER_LAYOUT := [{name: "Grid", top: 0.44375, text: "Grid Overlay", desc: "Click-through grid for the PC box", open: OpenGridGUI}
                   , {name: "Egg", top: 0.56875, text: "Egg Timer", desc: "Hatch alert synced to the server tick", open: OpenEggGUI}
                   , {name: "Honey", top: 0.69375, text: "Honey Tree Timer", desc: "One-hour respawn timer", open: OpenHoneyGUI}
-                  , {name: "Subway", top: 0.81875, text: "Subway Surfers", desc: SUBWAY_DESC_IDLE, open: LauncherSubwayClick}]
+                  , {name: "Subway", top: 0.81875, text: "Subway Surfers", desc: SUBWAY_DESC_NONE, open: LauncherSubwayClick}]
 subwayRowOn := false                   ; what the Subway row currently shows
+subwayRowText := ""
 launcherRows := Map()                  ; control handle -> name of its row (all three controls of a row)
 launcherHover := ""                    ; row under the mouse ("" = none)
 launcherPressed := ""                  ; row shown pressed for a moment after a click
@@ -81,6 +82,7 @@ BuildLauncher() {
     launcher.OnEvent("Close", LauncherClose)
     ShowRemembered(launcher, "launcher", "w" LAUNCHER_W " h" LAUNCHER_H (startHidden ? " Hide" : ""))
     RefineBackground()
+    RefreshSubwayRow()                        ; "Pick your own clip" or "Your clip", right from the start
     SetTimer(RefreshSubwayRow, 1000)          ; the clip can also be closed from its own right-click menu
 
     OnMessage(0x0214, OnLauncherSizing)       ; keep the launcher at the picture's shape
@@ -288,14 +290,16 @@ LauncherSubwayClick(*) {
 
 ; The Subway row says when the clip is playing.
 RefreshSubwayRow() {
-    global subwayRowOn
+    global subwayRowOn, subwayRowText
     if !IsObject(launcher)
         return
     on := IsSubwayOpen() ? true : false
-    if (on = subwayRowOn)
+    text := on ? SUBWAY_DESC_ON : SubwayIdleDesc()
+    if (on = subwayRowOn && text = subwayRowText)
         return
     subwayRowOn := on
-    launcher["SubwayDesc"].Text := on ? SUBWAY_DESC_ON : SUBWAY_DESC_IDLE
+    subwayRowText := text
+    launcher["SubwayDesc"].Text := text
     PaintLauncherRow("Subway")                ; its colour, and the old text drawn away
 }
 

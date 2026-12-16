@@ -16,13 +16,12 @@ One exe, built from `PokemmoTools.ahk`. Owner: Yugi
    any of this is not built. The media volume code must keep skipping the game's audio.
 2. **Commits** are authored as `Yugi <AIPHA02@users.noreply.github.com>`. No `Co-Authored-By`,
    no AI or session trailers, and no personal email address anywhere in the repo or history.
-3. **Assets:** only add pictures, sounds or video the owner made or has the rights to.
-   No new drawings or icons of known copyrighted characters, mascots or logos, and never redraw or
-   re-render the existing ones. Current exceptions chosen by the owner, listed honestly in `ASSETS.md`:
-   the fan drawing in the launcher pictures, the icon (official artwork; to be replaced with an original)
-   and the Subway Surfers clip. `tools/make_background.py` only redraws the rows of the launcher pictures;
-   it copies the drawing's pixels unchanged from the current picture and never redraws it. Run it only
-   when the rows change (each run saves the JPEG once more).
+3. **Assets:** only add pictures, sounds or video the owner made or has the rights to. Everything in
+   `assets/` is original and MIT (listed in `ASSETS.md`); there is no exception. No drawings or icons of
+   known copyrighted characters, mascots or logos, and no third-party video or game graphics in the
+   repo. The launcher picture and the icon are drawn by `tools/make_background.py` and
+   `tools/make_icon.py` (run `tools/embed_assets.py` after). The Subway Surfers clip is never shipped:
+   the user picks a video file in the program.
 4. **Releases** are made by Yugi in the GitHub web interface. Agents never create or move tags.
 5. **Never publish untested changes as a release.** Everything goes to `main` first, which builds
    the `nightly` test release, and Yugi tests it.

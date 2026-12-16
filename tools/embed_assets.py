@@ -22,7 +22,6 @@ TARGETS = [
                     ("TickWavB64", "sounds/tick.wav"),
                     ("HatchWavB64", "sounds/hatch.wav"),
                     ("HoneyWavB64", "sounds/honey.wav")]),
-    ("SubwayVideo.ahk", [("SubwayVideoB64", "subway.mp4")]),
 ]
 
 

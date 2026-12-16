@@ -17,7 +17,6 @@
 #Include src\Clock.ahk
 #Include src\embedded\Sounds.ahk
 #Include src\embedded\Background.ahk
-#Include src\embedded\SubwayVideo.ahk
 #Include src\GridOverlay.ahk
 #Include src\EggTimer.ahk
 #Include src\HoneyTimer.ahk

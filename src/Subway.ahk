@@ -1,17 +1,16 @@
 ﻿; ============================================================================
-;  Subway Surfers (just a meme)
-;  Click it in the launcher and a small muted gameplay loop plays in the corner
-;  of the screen: always on top, no title bar. Drag it anywhere, right-click for
-;  options, click the launcher button again to close it.
-;  The clip is built into the program (assets/subway.mp4). To play your own video
-;  instead, put a file named subway.mp4 next to the program. It plays in a bare
-;  Windows Media Player control; if that isn't available, in an Edge / Chrome
-;  app window instead. Everything it writes goes under TEMP_PREFIX (a per-user folder).
+; Subway Surfers (just a meme)
+;  No video comes with the program: the first click on its launcher row asks you to pick a video
+;  file of your own (a file dialog), and the choice is remembered ([Subway] Clip in Settings.ini).
+;  Then a small muted loop plays in the corner of the screen: always on top, no title bar. Drag it
+;  anywhere, right-click for options (also "Choose another clip"), click the launcher row again to
+;  close it. It plays in a bare Windows Media Player control; if that isn't available, in an
+;  Edge / Chrome app window instead. Everything it writes goes under TEMP_PREFIX (a per-user folder).
 ; ============================================================================
-SUBWAY_VIDEO_FILE := TEMP_PREFIX "subway_v2.mp4"      ; bump the number when assets/subway.mp4 changes
 SUBWAY_PAGE_FILE  := TEMP_PREFIX "subway_v2.html"
-SUBWAY_USER_FILE  := A_ScriptDir "\subway.mp4"          ; your own video, next to the exe, wins over the built-in clip
-SUBWAY_SIZE       := [240, 520]       ; at 100% display scaling; the clip is 480x1040, exactly twice that
+SUBWAY_SIZE       := [240, 520]       ; at 100% display scaling: a tall (phone-shaped) window, so a vertical clip fits best
+SUBWAY_FILTER     := "Video (*.mp4; *.m4v; *.mov; *.wmv; *.avi; *.webm)"
+SUBWAY_DESC_NONE  := "Pick your own clip to loop"
 SUBWAY_MARGIN     := 12               ; distance from the screen corner
 
 WMP_PLAYING := 3, WMP_BUFFERING := 6, WMP_TRANSITIONING := 9
@@ -22,8 +21,11 @@ subwayMenu := ""
 subwayBrowser := 0                    ; window id of the Edge / Chrome fallback
 subwayStarting := false               ; the browser fallback is being started
 subwayDrag := ""                      ; a drag in progress: {hwnd, mx, my, wx, wy, t, manual}
+subwayClip := ""                      ; the video file the user picked ("" = none yet)
 
 InitSubway() {
+    global subwayClip
+    try subwayClip := Trim(IniRead(CONFIG_FILE, "Subway", "Clip", ""))
     SubwayMouseKeys(false)
     OnExit(CloseSubwayOnExit)
 }
@@ -54,26 +56,51 @@ ToggleSubway(*) {
 }
 
 PlaySubway() {
-    if !FileExist(SUBWAY_USER_FILE) {
-        try {
-            UnpackSubwayVideo()
-        } catch as err {
-            if LauncherOnScreen()
-                launcher.Opt("+OwnDialogs")       ; in front of a pinned launcher
-            MsgBox("Couldn't unpack the video:`n" err.Message, "Subway Surfers", "Icon!")
+    if !SubwayHasClip() {
+        if (subwayClip != "")
+            ShowTip("The clip " subwayClip " is gone. Pick another one.", 3500)
+        if !ChooseSubwayClip()                    ; nothing picked: nothing to play
             return
-        }
-    }
-    if !FileExist(SubwayVideoPath()) {
-        ShowTip("No video: put a file named subway.mp4 next to the program.", 4500)
-        return
     }
     if !PlaySubwayInWindow()
         PlaySubwayInBrowser()
 }
 
-; The video to play: your own subway.mp4 next to the program, else the built-in clip.
-SubwayVideoPath() => FileExist(SUBWAY_USER_FILE) ? SUBWAY_USER_FILE : SUBWAY_VIDEO_FILE
+; The video to play: the one the user picked.
+SubwayVideoPath() => subwayClip
+
+SubwayHasClip() => subwayClip != "" && FileExist(subwayClip)
+
+; What the launcher row says while nothing plays.
+SubwayIdleDesc() => SubwayHasClip() ? SUBWAY_DESC_IDLE : SUBWAY_DESC_NONE
+
+; A file dialog for the video. Returns true when one was picked (and remembered).
+ChooseSubwayClip() {
+    global subwayClip
+    if LauncherOnScreen()
+        launcher.Opt("+OwnDialogs")               ; in front of a pinned launcher
+    start := SubwayHasClip() ? subwayClip : A_MyDocuments
+    file := FileSelect(3, start, "Choose a video to loop in the Subway Surfers window", SUBWAY_FILTER)
+    if (file = "")
+        return false
+    subwayClip := file
+    try IniWrite(subwayClip, CONFIG_FILE, "Subway", "Clip")
+    catch
+        ShowTip("Couldn't write " CONFIG_FILE ": the clip is used until you quit.", 4000)
+    try RefreshSubwayRow()
+    return true
+}
+
+; From the video window's menu: pick another clip and play it right away.
+ChangeSubwayClip(*) {
+    old := subwayClip
+    StopSubway()
+    if ChooseSubwayClip()
+        SetTimer(PlaySubway, -1)                  ; (after this menu call has ended)
+    else if (old != "")
+        SetTimer(PlaySubway, -1)                  ; cancelled: the old clip keeps playing
+    try RefreshSubwayRow()
+}
 
 StopSubway(*) {
     global subwayGui, subwayPlayer, subwayBrowser, subwayDrag
@@ -92,14 +119,6 @@ StopSubway(*) {
         try WinClose("ahk_id " subwayBrowser)     ; fails quietly if the browser window is gone already
     }
     subwayBrowser := 0
-}
-
-UnpackSubwayVideo() {
-    if (FileExist(SUBWAY_VIDEO_FILE) && FileGetSize(SUBWAY_VIDEO_FILE) > 1000)
-        return
-    b64 := SubwayVideoB64()
-    if (b64 != "")
-        WriteBase64File(b64, SUBWAY_VIDEO_FILE)
 }
 
 ; ============================================================================
@@ -181,6 +200,7 @@ BuildSubwayMenu() {
     subwayMenu := Menu()
     subwayMenu.Add("Pin on top", ToggleSubwayTop)
     subwayMenu.Check("Pin on top")
+    subwayMenu.Add("Choose another clip…", ChangeSubwayClip)
     subwayMenu.Add()                              ; separator
     subwayMenu.Add("Close", StopSubway)
 }

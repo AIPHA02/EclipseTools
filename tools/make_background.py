@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Redraw the rows of the launcher picture (assets/background.jpg, 960x1280, four rows).
 
-Layout, top to bottom: a card with the author's pencil drawing, four rows (Grid, Egg, Honey,
-Subway) with a coloured icon and a chevron, and a quiet footer for the version and the pin toggle.
-The drawing is copied unchanged from the current background.jpg; this script never redraws it
-(AGENTS.md, Hard rule 3). The labels and their descriptions are NOT in the picture: src/Launcher.ahk
+Layout, top to bottom: a card with the program's own mark (the three tool icons, drawn here), four
+rows (Grid, Egg, Honey, Subway) with a coloured icon and a chevron, and a quiet footer for the version
+and the pin toggle. Everything is drawn by this script, so the picture is MIT like the code.
+The labels and their descriptions are NOT in the picture: src/Launcher.ahk
 puts real Text controls on the rows, so they use the same font as the other windows.
 
 The row geometry below must match LAUNCHER_LAYOUT and the LAUNCHER_* fractions in
 src/Launcher.ahk (every number there is the number here divided by 960 or 1280).
-Each run saves the JPEG once more, so run it only when the rows change.
+The picture is drawn from scratch on every run.
 
 Needs:  pip install cairocffi numpy pillow
 Usage:  python tools/make_background.py     then   python tools/embed_assets.py
@@ -57,20 +57,6 @@ def rounded(c, x, y, w, h, r):
     c.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
     c.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
     c.close_path()
-
-
-# ---------------------------------------------------------------- hero mask
-def rounded_mask(w, h, r):
-    s = cairo.ImageSurface(cairo.FORMAT_A8, w, h)
-    c = cairo.Context(s)
-    c.set_antialias(cairo.ANTIALIAS_BEST)
-    rounded(c, 0, 0, w, h, r)
-    c.set_source_rgba(0, 0, 0, 1)
-    c.fill()
-    s.flush()
-    stride = s.get_stride()
-    a = np.frombuffer(s.get_data(), np.uint8).reshape(h, stride)[:, :w].copy()
-    return Image.fromarray(a, "L")
 
 
 # ----------------------------------------------------------------------- icons
@@ -136,11 +122,35 @@ ICON_SQUIRCLE = 80                                    # the coloured rounded squ
 GROUP_PAD = 8                                         # the card reaches 8 px above the first and below the last row
 
 
+def draw_hero(c):
+    """The top card: the three tool icons (grid, egg, honey) side by side, big and quiet."""
+    hx, hy, hw, hh = HERO
+    rounded(c, hx, hy, hw, hh, HERO_RADIUS)
+    c.set_source_rgba(*rgb(ROW_FILL))
+    c.fill()
+    size, gap = 200, 56                                # three squircles, centred in the card
+    x0 = hx + (hw - (3 * size + 2 * gap)) / 2
+    y0 = hy + (hh - size) / 2
+    k = size / ICON_BOX * 0.62
+    for i in range(3):
+        sx = x0 + i * (size + gap)
+        rounded(c, sx, y0, size, size, 48)
+        c.set_source_rgba(*rgb(ICON_COLORS[i]))
+        c.fill()
+        c.save()
+        c.translate(sx + (size - ICON_BOX * k) / 2, y0 + (size - ICON_BOX * k) / 2)
+        c.scale(k, k)
+        c.set_source_rgba(*rgb(GLYPH))
+        ICONS[i](c)
+        c.restore()
+
+
 def ui_layer():
     """The grouped card with one row per tool: coloured icon, hairline, chevron (labels are real text)."""
     s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     c = cairo.Context(s)
     c.set_antialias(cairo.ANTIALIAS_BEST)
+    draw_hero(c)
     top = ROW_TOPS[0] - GROUP_PAD
     bottom = ROW_TOPS[-1] + ROW_H + GROUP_PAD
     rounded(c, ROW_X, top, ROW_W, bottom - top, 28)
@@ -183,13 +193,9 @@ def ui_layer():
 
 
 def build(out):
-    """The launcher picture. The hero (the author's drawing) is copied pixel for pixel from the existing
-    picture, so it is never redrawn; only the ground and the rows are new."""
-    hx, hy, hw, hh = HERO
-    hero = Image.open(out).convert("RGB").crop((hx, hy, hx + hw, hy + hh))
-    base = Image.new("RGB", (W, H), "#" + BG)
-    base.paste(hero, (hx, hy), rounded_mask(hw, hh, HERO_RADIUS))
+    """The launcher picture: the black ground, the hero card and the rows."""
     ui = ui_layer()
+    base = Image.new("RGB", (W, H), "#" + BG)
     arr = np.asarray(base, np.float32)
     u = np.asarray(ui, np.float32)
     a = u[:, :, 3:4] / 255

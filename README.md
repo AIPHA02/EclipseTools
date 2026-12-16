@@ -5,8 +5,6 @@
 
 **Breeding and honey helpers for [PokeMMO](https://pokemmo.com).** A grid for the PC box, an egg timer on the server tick, a honey tree timer and music buttons, all in one small Windows exe. Free, open source, nothing to install, and it never touches the game.
 
-<p align="center"><img src="docs/images/launcher.png" alt="The launcher" width="320"></p>
-
 ## What it does
 
 | Tool | In one line |
@@ -14,7 +12,7 @@
 | **Grid Overlay** | A click-through 10×6 grid over the PC box, plus a frame on the Breed button. |
 | **Egg Timer** | A sound a few seconds before your eggs hatch, synced to the server tick with an atomic clock. |
 | **Honey Tree Timer** | A one-hour timer for your honey route, with an optional early warning. |
-| **Subway Surfers** | A muted gameplay clip in the corner of your screen. Just for fun. |
+| **Subway Surfers** | A muted clip of your own in the corner of your screen. Just for fun. |
 
 Both timers also have **music buttons** (play / pause, skip, app volume) for Spotify, YouTube or any other player, so you don't have to leave the game.
 
@@ -80,7 +78,7 @@ Both timers have a row of music buttons, also in compact view: **previous**, **p
 
 ## Subway Surfers
 
-Click its row in the launcher: a small muted clip loops in the bottom-right corner, always on top. Drag it anywhere; right-click for **Pin on top** and **Close**, or click the launcher row again. To play your own video, put a file named `subway.mp4` next to the exe.
+No video comes with the program. Click its row in the launcher and pick a video file of your own (a file dialog opens the first time; the choice is remembered). A small muted clip then loops in the bottom-right corner, always on top. A vertical (phone-shaped) video fits the window best. Drag it anywhere; right-click for **Pin on top**, **Choose another clip…** and **Close**, or click the launcher row again.
 
 ## Sounds and windows
 
@@ -103,6 +101,7 @@ Everything is saved in `Settings.ini` next to the exe (or in `%AppData%\PokeMMO 
 | `[Audio]` | `Volume` 0–100, `HeadsUpSound`, `TickSound`, `HatchSound`, `HoneySound`, `TickSoundOn` |
 | `[Honey]` | `End` (the running timer), `WarnMinutes` 0–30, `StartKey` (hotkey, empty = none), `Compact` |
 | `[Media]` | The six media hotkeys (see [Music buttons](#music-buttons)) |
+| `[Subway]` | `Clip` (the video you picked; the program writes it, you pick it in the window) |
 | `[Clock]` | `Enabled=0` turns all network access off |
 | `[Windows]` | Window positions |
 
@@ -140,4 +139,4 @@ To build the exe yourself, compile `PokemmoTools.ahk` with Ahk2Exe, AutoHotkey's
 
 ## Licence and assets
 
-The code is MIT, see [LICENSE](LICENSE). Some files in `assets/` are not (the launcher drawing, the icon and the Subway Surfers clip), see [ASSETS.md](ASSETS.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md). Issues and pull requests are welcome.
+The code and everything in `assets/` is MIT, see [LICENSE](LICENSE) and [ASSETS.md](ASSETS.md). No video or game graphics come with the program. Changes are listed in [CHANGELOG.md](CHANGELOG.md). Issues and pull requests are welcome.

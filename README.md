@@ -37,7 +37,7 @@ Download `PokemmoTools.exe` from the [latest release](../../releases/latest), pu
 - **Fit on screen:** drag the grid and the Breed frame into place. Drag inside a box to move it, drag an edge or corner to resize it. `Enter` or **Done** saves and shows the grid; `Esc` or **Cancel** puts everything back. While you drag, clicks don't reach the game.
 - **Pick area** (next to *Grid* or *Breed box*): hover the top-left corner and press `Space`, then the bottom-right corner and press `Space` again. `Esc` cancels. Then press **Save** or **Launch**.
 - **Launch** saves the numbers and shows the grid. **Save** only saves.
-- **Toggle key** (default `F9`) shows and hides the grid. It is not passed to the game; start the key with `~` if the game should get it too.
+- **Toggle key** (default `F9`) shows and hides the grid. Click the box and press the new key (it stops listening after 10 s; `Esc` keeps the old key), then **Save**. It is not passed to the game; start the key with `~` if the game should get it too. While *Works everywhere* is ticked, a key that types (a letter, digit or `Space`) needs `Ctrl` or `Alt`.
 - **Profiles:** one layout per resolution or UI scale. **New**, **Duplicate**, **Rename**, **Delete**. Two are built in: 2560×1440 @ 1.75 and 1920×1080 @ 1.5 UI scaling.
 - **Share codes:** **Copy share code** puts your layout on the clipboard as one line of text. Someone else presses **Paste share code** to add it as a new profile. The code only holds the name and the numbers.
 - **Style:** *Line width* 1–6 px (default 3; the Breed frame is 1 px thicker) and *Opacity* 20–100 % (default 100), per profile. **Reset** puts both back.
@@ -48,15 +48,15 @@ Download `PokemmoTools.exe` from the [latest release](../../releases/latest), pu
 
 <p align="center"><img src="docs/images/egg-timer-full.png" alt="The Egg Timer, full view" width="300"> <img src="docs/images/egg-timer-compact.png" alt="The Egg Timer, compact view" width="260"></p>
 
-- **Tick second:** eggs hatch on a server tick, always at the same second of the minute (it only changes when the server restarts). Type it (0–59), or press **Hatched now** the moment an egg hatches. The timer doesn't start until it is set.
+- **Tick second:** eggs hatch on a server tick, always at the same second of the minute (it only changes when the server restarts). Type it (0–59), or press **Hatched now** the moment an egg hatches; a tip shows the second it set, e.g. "Tick second set to :07". Without internet it uses your PC clock and says so. The timer doesn't start until it is set.
 - **Start hatching:** press it once, after the first 8 eggs are in your incubator. The eggs hatch on the 4th or 5th tick from now, and from then on each new cycle starts by itself at the hatch. Press it again only to start over, for example after a break.
 - **Missed tick:** you missed a tick? The timer jumps to the next server tick, so the egg hatches there instead of a full cycle later.
 - **Stop** ends the cycle. Closing the window (X) hides it and the timer and its hotkeys keep running; open the window again from the launcher. Minimize keeps it in the taskbar.
 - **Method:** *Flame Body* = 5 ticks, *Flame Body + donator* = 4 ticks.
 - **Heads-up (seconds):** how early the warning sound plays (1–120, default 10). A different sound plays at the hatch. Both flash the taskbar button.
 - **Tick:** a softer sound (60 % volume) on every server tick. Untick it to turn it off.
-- **Hotkeys:** **Start hatching** `F2` and **Missed tick** `F3` work while the game has focus, once you have opened the Egg Timer. Change them in the window (a field applies when you click elsewhere), or leave a field empty for none. Examples: `F2`, `^r` (Ctrl+R), `~XButton1`. They are not passed to the game unless the key starts with `~`.
-- **Hatched this session** counts the eggs hatched since you started the program (8 per hatch). The compact view shows it at the top, e.g. "580 eggs hatched". **Goal (eggs)** is your own target (default 600, 0 = off). The compact view then shows e.g. "580 / 600 eggs", you get a warning before the goal, one hatch at a time: **Warnings before goal** (0–5, default 2) sets how many. With 2, you hear a warning sound two hatches (16 eggs) before the goal and again one hatch before it, and "2 egg hatches left" or "1 egg hatches left" shows in the compact view for 8 seconds, so you can get your boxes ready. **Reset** sets the count to 0 and arms the warnings again.
+- **Hotkeys:** **Start hatching** `F2` and **Missed tick** `F3` work while the game has focus, from the moment the program starts, also while the Egg Timer window is hidden. Change them in the window (a field applies when you click elsewhere, and a tip confirms it), or leave a field empty for none. Any key works (F-keys, mouse buttons such as `XButton1`, Ctrl/Alt combinations). A plain typing key (a letter, digit or Space) is only accepted with `~` in front, e.g. `~e`, so it still types everywhere else. Examples: `F2`, `^r` (Ctrl+R), `XButton1`. They are not passed to the game unless the key starts with `~`.
+- **Hatched** counts the eggs you hatched (8 per hatch). The count is kept when you close the program (`[Egg] HatchedEggs` in `Settings.ini`). The compact view shows it at the top, e.g. "580 eggs hatched". **Goal (eggs)** is your own target (0–9999, default 600, 0 = off). The compact view then shows e.g. "580 / 600 eggs", and you get a warning before the goal, one hatch at a time: **Hatch warnings** (0–5, default 2) sets how many; each warning is one hatch (8 eggs) apart. With 2, you hear a warning sound two hatches (16 eggs) before the goal and again one hatch before it, and "2 egg hatches left" or "1 egg hatch left" shows in the compact view for 8 seconds, so you can get your boxes ready. Warnings that would fall at 0 eggs or below are skipped. **Reset** sets the count to 0 and arms the warnings again; from 16 eggs on it asks "Sure?" and resets on the second click within 3 seconds.
 - **▲ Compact** (top left) shrinks the window to the countdown and the music buttons. **Pin on top** (top right) keeps it above the game.
 
 ## Honey Tree Timer
@@ -65,6 +65,7 @@ Download `PokemmoTools.exe` from the [latest release](../../releases/latest), pu
 
 - Press **Start** when you put honey on the first tree of your route. The timer runs for exactly one hour, then plays a sound and flashes the taskbar button.
 - **Restart** (while running) starts the hour again; **Clear** stops it.
+- **Start key** (optional, empty by default): a hotkey that does the same as **Start** / **Restart**, everywhere, also in the game and while the window is closed. Type it in AutoHotkey style, e.g. `F8` or `^!h` for Ctrl+Alt+H; the same rule applies as for the Egg hotkeys (a plain letter needs `~`). It is applied when you leave the field.
 - **Warn:** an early warning 0–30 minutes before the respawn (0 = off).
 - The timer survives closing the window and even the program.
 - **▲ Compact** and **Pin on top** work like in the Egg Timer.
@@ -75,7 +76,7 @@ Both timers have a row of music buttons, also in compact view: **previous**, **p
 
 - They control whatever Windows is playing (Spotify, YouTube in a browser, other players), like the media keys on a keyboard. The player doesn't need to be in front.
 - **Vol −** / **Vol +** change only the app that is playing, in 5 % steps, like the Windows volume mixer. The game and the Windows volume stay as they are.
-- **Hotkeys** (optional) go in `Settings.ini`, section `[Media]`: `PlayPauseHotkey`, `NextHotkey`, `PrevHotkey`, `VolUpHotkey`, `VolDownHotkey`, `MuteHotkey`. Example: `PlayPauseHotkey=^!Space` for Ctrl+Alt+Space. They work everywhere, also in the game, and are not passed to the game unless the key starts with `~`. Restart the program after changing them.
+- **Hotkeys** (optional) go in `Settings.ini`, section `[Media]`: `PlayPauseHotkey`, `NextHotkey`, `PrevHotkey`, `VolUpHotkey`, `VolDownHotkey`, `MuteHotkey`. Example: `PlayPauseHotkey=^!Space` for Ctrl+Alt+Space. They work everywhere, also in the game, and are not passed to the game unless the key starts with `~`. After changing one, right-click the tray icon and choose **Reload settings**: no restart needed. A key that can't be used (invalid or already taken) is named in a tooltip and stays off.
 
 ## Subway Surfers
 
@@ -85,7 +86,9 @@ Click its row in the launcher: a small muted clip loops in the bottom-right corn
 
 - Every sound can be replaced with your own `.wav` or `.mp3` (**Pick**), played (**Test**) or set back to the built-in one (**Reset**).
 - The **Volume** slider sets only this program's volume. Other apps and the Windows volume stay as they are.
-- Every window reopens where you left it and can be minimized. Exiting while a timer runs asks first.
+- Every window reopens where you left it and can be minimized.
+- **Launcher:** `Tab` or the arrow keys pick a row, `Enter` or `Space` opens it. Its X hides it to the tray; the program keeps running.
+- **Tray icon:** a click opens the launcher. Hover it to see running timers, e.g. "Egg 3:12 · Honey 41:05". Right-click for the tools, **Show grid**, **Start / Clear honey timer**, **Start with Windows**, **Reload settings** and **Exit** (asks first while a timer runs).
 
 ## Settings
 
@@ -97,7 +100,7 @@ Everything is saved in `Settings.ini` next to the exe (or in `%AppData%\PokeMMO 
 | `[Grid]` | `ActiveProfile` |
 | `[GridProfile n]` | `Name`, `GridX/Y/W/H`, `GridColor`, `BreedX/Y/W/H`, `BreedColor`, `LineWidth` 1–6, `Opacity` 20–100 |
 | `[Audio]` | `Volume` 0–100, `HeadsUpSound`, `TickSound`, `HatchSound`, `HoneySound`, `TickSoundOn` |
-| `[Honey]` | `End` (the running timer), `WarnMinutes` 0–30, `Compact` |
+| `[Honey]` | `End` (the running timer), `WarnMinutes` 0–30, `StartKey` (hotkey, empty = none), `Compact` |
 | `[Media]` | The six media hotkeys (see [Music buttons](#music-buttons)) |
 | `[Clock]` | `Enabled=0` turns all network access off |
 | `[Windows]` | Window positions |
@@ -112,6 +115,7 @@ The tools never interact with the game:
 - **No reading:** nothing reads the game's memory, screen pixels or network traffic, and nothing changes its files.
 - The grid is a separate, transparent, click-through window drawn on top of your screen. The timers only count time.
 - The music volume buttons skip the game's own audio.
+- **Start with Windows** is off unless you tick it in the tray menu. It only adds or removes a shortcut in your Startup folder.
 
 **Network:** the timers ask internet time servers (`time.cloudflare.com`, `time.google.com`, `pool.ntp.org`) for the exact time at start-up and every 10 minutes, with an HTTPS fallback to `www.cloudflare.com`. The status line shows the result, e.g. `synced ±20 ms`. Nothing else is sent: no telemetry, no account, no update check. (If the Subway clip falls back to Edge or Chrome, that browser may make its own connections.) Details in [SECURITY.md](SECURITY.md).
 

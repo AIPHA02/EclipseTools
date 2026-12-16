@@ -328,6 +328,16 @@ ShowWindow(g) {
 
 ; True while the window can be seen (shown and not minimized). The timers skip redrawing a window
 ; nobody can see; they keep counting and alerting either way.
+; A bare typing key (a letter, digit, symbol, Space, Enter, Tab, Backspace, Esc) as a global hotkey would stop
+; working in chat and in every other program. It is fine with ~ in front (the key still types) or with a
+; modifier or combination. Mouse buttons, F-keys, numpad keys and the like are never "bare typing keys".
+HotkeyIsBareTypingKey(key) {
+    RegExMatch(key, "^([#!^+<>*~$]*)(.*)$", &m)
+    if (RegExMatch(m[1], "[#!^+~]") || InStr(m[2], " & "))
+        return false
+    return StrLen(m[2]) = 1 || RegExMatch(m[2], "i)^(Space|Enter|Tab|Backspace|Escape|Esc)(\s+up)?$") ? true : false
+}
+
 WindowDrawn(g) {
     try return DllCall("IsWindowVisible", "Ptr", g.Hwnd) && !DllCall("IsIconic", "Ptr", g.Hwnd)
     return false
@@ -554,6 +564,24 @@ OnMessage(0x200, ButtonTipMouseMove)  ; WM_MOUSEMOVE
 
 SetButtonTip(ctrl, text) {
     buttonTips[ctrl.Hwnd] := text
+}
+
+; The same hover tip on a plain text control (it needs SS_NOTIFY, +0x100, to get the mouse).
+; "" removes it. The control is listed with its window's buttons, so ForgetWindow drops its tip too.
+SetTextTip(ctrl, text) {
+    h := ctrl.Hwnd
+    if (text = "") {
+        if buttonTips.Has(h)
+            buttonTips.Delete(h)
+        return
+    }
+    if !buttonTips.Has(h) {
+        gh := ctrl.Gui.Hwnd
+        if !windowButtons.Has(gh)
+            windowButtons[gh] := []
+        windowButtons[gh].Push(h)
+    }
+    buttonTips[h] := text
 }
 
 ButtonTipMouseMove(wParam, lParam, msg, hwnd) {
@@ -877,6 +905,9 @@ BuiltinSoundPath(kind) {
 
 ; One row:  label (or checkbox)  [file name]  Pick  Test  Reset
 ; `toggle` turns the label into a checkbox: {on: bool, handler: fn}.
+; The buttons are 52 wide (44 for the text inside the pill, about 1.5 times what "Reset" needs), so the
+; labels don't clip at 125 % or 150 % scaling, where Windows draws text a little wider than the scaled box. The file name gets what is left; Windows cuts
+; it with "…" where it really ends (SS_ENDELLIPSIS, right at any scaling), and hovering it shows it whole.
 AddSoundRow(g, kind, label, y, toggle := "") {
     if IsObject(toggle) {
         g.SetFont(UI_BODY, UI_FONT)
@@ -885,10 +916,11 @@ AddSoundRow(g, kind, label, y, toggle := "") {
     } else {
         AddLabel(g, 20, y, 70, label)
     }
-    name := AddHint(g, 94, y, 100, "")
-    AddButton(g, 200, y, 44, 24, "Pick", PickSoundFile.Bind(kind), UI_SMALL)
-    AddButton(g, 248, y, 44, 24, "Test", (*) => PlayAlertSound(kind), UI_SMALL)
-    reset := AddButton(g, 296, y, 44, 24, "Reset", (*) => SetSoundFile(kind, ""), UI_SMALL)
+    name := AddHint(g, 94, y, 76, "")
+    name.Opt("+0x4100")                           ; SS_ENDELLIPSIS | SS_NOTIFY (mouse messages for the tip)
+    AddButton(g, 176, y, 52, 24, "Pick", PickSoundFile.Bind(kind), UI_SMALL)
+    AddButton(g, 232, y, 52, 24, "Test", (*) => PlayAlertSound(kind), UI_SMALL)
+    reset := AddButton(g, 288, y, 52, 24, "Reset", (*) => SetSoundFile(kind, ""), UI_SMALL)
     soundRows[kind] := {name: name, reset: reset}
     RefreshSoundRows()
 }
@@ -903,13 +935,17 @@ PickSoundFile(kind, ctrl := "", *) {
     PlayAlertSound(kind)
 }
 
-; Shows the picked file's name (blank for the built-in sound); Reset only works for a picked file.
+; Shows the picked file's name (blank for the built-in sound), whole in its hover tip;
+; Reset only works for a picked file.
 RefreshSoundRows() {
     for kind, row in soundRows {
         try {
             path := soundFiles[kind]
             SplitPath(path, &file)
-            SetIfChanged(row.name, StrLen(file) > 15 ? SubStr(file, 1, 14) "…" : file)
+            if (row.name.Text !== file) {
+                row.name.Text := file
+                SetTextTip(row.name, file)
+            }
             SetButtonEnabled(row.reset, path != "")
         }
     }

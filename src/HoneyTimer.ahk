@@ -3,7 +3,8 @@
 ;  A honey tree respawns its Pokemon exactly 1 hour after you use honey. Press
 ;  Start when you put honey on the first tree of your route; a sound plays
 ;  when the hour is over (once, and the taskbar button flashes). Optionally it warns
-;  a few minutes earlier. Uses the atomic clock. The end time is saved, so closing
+;  a few minutes earlier. An optional global hotkey ([Honey] StartKey) does the same as
+;  Start / Restart, also while the window is hidden. Uses the atomic clock. The end time is saved, so closing
 ;  the program does not lose a running timer; the window's X only minimizes it.
 ; ============================================================================
 HONEY_MS := 3600000                   ; exactly one hour
@@ -14,6 +15,7 @@ honeyEnd := 0                         ; atomic UTC ms when the tree is ready (0 
 honeyAlerted := false                 ; sound already played for this timer?
 honeyWarnMin := 0                     ; [Honey] WarnMinutes: early warning this long before the respawn (0 = off)
 honeyWarned := false                  ; early warning already given for this timer?
+honeyStartKey := ""                   ; [Honey] StartKey: global hotkey for Start / Restart ("" = none)
 honeyLoadPending := true              ; a saved timer is judged only after the clock has synced
 honeyGui := ""
 honeyCompact := false                 ; [Honey] Compact: only the countdown card
@@ -29,7 +31,61 @@ InitHoney() {
     honeyCompact := (IniRead(CONFIG_FILE, "Honey", "Compact", 0) = 1)
     w := IniRead(CONFIG_FILE, "Honey", "WarnMinutes", 0)
     honeyWarnMin := IsInteger(w) ? Min(HONEY_WARN_MAX, Max(0, Integer(w))) : 0
+    ApplyHoneyHotkey()
     SetTimer(HoneyTick, 500)
+}
+
+; Reads [Honey] StartKey and binds it (at start, or again after Settings.ini was edited by hand).
+; A key that can't be used is left unbound and named in a tooltip; the file is not changed.
+ApplyHoneyHotkey() {
+    global honeyStartKey
+    key := ""
+    try key := Trim(IniRead(CONFIG_FILE, "Honey", "StartKey", ""))
+    if !HoneyKeyUsable(key) || !BindHotkey("honeyStart", key, HoneyHotkeyStart) {
+        UnbindHotkey("honeyStart")
+        honeyStartKey := ""
+        ShowTip("Honey hotkey '" key "' can't be used (invalid, taken, or without Ctrl/Alt/Shift/Win or an F-key). Change it in the Honey Tree Timer window.", 5000)
+        return false
+    }
+    honeyStartKey := key
+    try honeyGui["StartKey"].Value := key     ; the window may be open
+    return true
+}
+
+; The key must be free, valid, and not a bare typing key (a plain letter would stop working in chat and in
+; other programs: write ~e, or use a modifier). Mouse buttons, F-keys and the like are fine. "" (no hotkey) is fine.
+HoneyKeyUsable(key) {
+    if (key = "")
+        return true
+    if HotkeyIsBareTypingKey(key)
+        return false
+    return !MediaKeyClash(key) && IsHotkeyAvailable("honeyStart", key, HoneyHotkeyStart)
+}
+
+; The hotkey: same as the Start / Restart button, with a tip because the window may be hidden.
+HoneyHotkeyStart(*) {
+    restart := HoneyTimerRunning()
+    HoneyStart()
+    ShowTip(restart ? "Honey timer restarted (1:00:00)" : "Honey timer started (1:00:00)", 2000)
+}
+
+; The "Start key" field (applied when you leave the field, like the Egg Timer's hotkey fields).
+OnHoneyKeyEdit(ctrl, *) {
+    global honeyStartKey
+    key := Trim(ctrl.Value)
+    if (key = honeyStartKey)
+        return
+    if (!HoneyKeyUsable(key) || !BindHotkey("honeyStart", key, HoneyHotkeyStart)) {
+        ShowTip("'" key "' can't be used: not a valid hotkey, already taken, or a plain typing key (write ~" key " or add Ctrl/Alt).", 4500)
+        ctrl.Value := honeyStartKey
+        return
+    }
+    honeyStartKey := key
+    try {
+        IniWrite(key, CONFIG_FILE, "Honey", "StartKey")
+    } catch {
+        ShowTip("Couldn't write " CONFIG_FILE, 4000)
+    }
 }
 
 ; True while a timer is counting down (the launcher asks before exiting).
@@ -157,10 +213,16 @@ OpenHoneyGUI(*) {
 
     ; --- alert settings (rows 36 apart with hairlines, like the Egg Timer)
     y += 8 + 10
-    AddSection(g, y, "Alert")
+    AddSection(g, y, "Hotkey and alert")
     y += 18
     card := CanvasCard(g, y)
     y += 8
+    AddLabel(g, 20, y, 70, "Start key")
+    AddHint(g, 98, y, 164, "e.g. F8, ^h, XButton2").Opt("Right")
+    key := AddEdit(g, 270, y, 70, honeyStartKey, "Center vStartKey")
+    key.OnEvent("LoseFocus", OnHoneyKeyEdit)
+    key.Visible := !honeyCompact           ; cut off in compact view: Tab must not reach it there
+    y := HoneyRowGap(g, y)
     AddLabel(g, 20, y, 70, "Warn")
     hint := AddHint(g, 98, y, 164, "minutes before · 0 = off")
     hint.Opt("Right")                      ; sits right next to its field
@@ -206,6 +268,7 @@ ToggleHoneyCompact(*) {
     honeyCompact := !honeyCompact
     honeyCompactTxt.Text := CompactLabel(honeyCompact)
     honeyGui["Warn"].Visible := !honeyCompact
+    honeyGui["StartKey"].Visible := !honeyCompact
     honeyGui.Show("NA h" (honeyCompact ? honeyCompactH : honeyFullH))
     try IniWrite(honeyCompact ? 1 : 0, CONFIG_FILE, "Honey", "Compact")
 }

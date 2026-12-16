@@ -2,6 +2,12 @@
 ;  Program start. Must come last: every global above is initialised by now.
 ; ============================================================================
 CoordMode("Mouse", "Screen")          ; default for every thread (hotkeys, timers)
+Persistent                            ; the launcher's X only hides it: the program lives in the tray
+; No SetThreadDpiAwarenessContext(-4) (per-monitor v2) here on purpose: AutoHotkey scales a Gui's controls
+; once, by A_ScreenDPI, and doesn't rescale them on WM_DPICHANGED; under per-monitor v2 Windows would no
+; longer stretch them either, so windows moved to a monitor with another scaling would lay out wrongly.
+; The -DPIScale windows (grid, Subway) also size themselves from A_ScreenDPI. System DPI awareness stays.
+
 ; Only one copy runs: #SingleInstance covers the same file, this mutex also covers a second copy of the
 ; exe in another folder (or the exe next to the script): they would share Settings.ini and hotkeys.
 Loop 30 {                             ; a copy that #SingleInstance Force just closed may need up to 3 s
@@ -27,8 +33,9 @@ StartClockService()
 InitHoney()
 InitSubway()
 LoadMediaSettings()                   ; media hotkeys work from the start
+try BindEggHotkeysAtStart()
 OnMessage(0x232, OnExitSizeMove)      ; WM_EXITSIZEMOVE: remember where windows were dragged to
-OnExit(CleanUpOnExit)                 ; the tray's Exit, the launcher's X and ExitApp all end up here
+OnExit(CleanUpOnExit)                 ; the tray's Exit and ExitApp both end up here
 
 ; Last thing before the program ends: release hotkeys, stop sounds, hide tooltips. Never blocks the exit.
 CleanUpOnExit(*) {
@@ -42,7 +49,12 @@ CleanUpOnExit(*) {
 }
 
 trayTitle := APP_TITLE " " VersionText()
-A_IconTip := trayTitle
+STARTUP_LINK := A_Startup "\PokeMMO Tools.lnk"   ; "Start with Windows": opt-in, never created by itself
+TRAY_GRID := "Show grid"
+TRAY_HONEY_START := "Start honey timer", TRAY_HONEY_CLEAR := "Clear honey timer"
+TRAY_STARTUP := "Start with Windows"
+trayHoneyItem := TRAY_HONEY_START     ; the honey item's current name (it changes with the timer)
+UpdateTrayTip()                       ; name and version, or a honey timer saved from last time
 if (!A_IsCompiled && FileExist(A_ScriptDir "\assets\icon.ico"))    ; the exe carries its icon already
     try TraySetIcon(A_ScriptDir "\assets\icon.ico")
 A_TrayMenu.Delete()
@@ -55,7 +67,99 @@ A_TrayMenu.Add("Egg Timer", OpenEggGUI)
 A_TrayMenu.Add("Honey Tree Timer", OpenHoneyGUI)
 A_TrayMenu.Add("Subway Surfers", ToggleSubway)
 A_TrayMenu.Add()
-A_TrayMenu.Add("Exit", LauncherClose)         ; asks first while a timer is running, like the launcher's X
+A_TrayMenu.Add(TRAY_GRID, TrayToggleGrid)       ; same as the grid's toggle key
+A_TrayMenu.Add(trayHoneyItem, TrayHoneyStartClear)
+A_TrayMenu.Add()
+A_TrayMenu.Add(TRAY_STARTUP, ToggleStartWithWindows)
+A_TrayMenu.Add("Reload settings", TrayReloadSettings)
+A_TrayMenu.Add()
+A_TrayMenu.Add("Exit", QuitApp)                 ; asks first while a timer is running
 A_TrayMenu.Default := "Open launcher"
+A_TrayMenu.ClickCount := 1                      ; a single left click opens (or raises) the launcher
+RefreshTrayMenu()
+OnMessage(0x404, OnTrayIcon)                    ; AHK_NOTIFYICON: mouse over or on the tray icon
 
 BuildLauncher()
+
+; --- Tray --------------------------------------------------------------------
+; Native tray menus can't take the app's colours, so the menu stays plain; it is kept short and
+; its check marks and the honey item are brought up to date just before it opens.
+
+OnTrayIcon(wParam, lParam, msg, hwnd) {
+    switch lParam & 0xFFFF {
+        case 0x200: UpdateTrayTip()                  ; WM_MOUSEMOVE: the tooltip is about to show
+        case 0x204, 0x205: RefreshTrayMenu()         ; right button down / up: the menu is about to open
+    }
+}
+
+RefreshTrayMenu() {
+    global trayHoneyItem
+    try {
+        name := HoneyTimerRunning() ? TRAY_HONEY_CLEAR : TRAY_HONEY_START
+        if (name != trayHoneyItem) {
+            A_TrayMenu.Rename(trayHoneyItem, name)
+            trayHoneyItem := name
+        }
+    }
+    gridOn := false
+    try gridOn := IsObject(gridOverlay) && gridVisible
+    try gridOn ? A_TrayMenu.Check(TRAY_GRID) : A_TrayMenu.Uncheck(TRAY_GRID)
+    try FileExist(STARTUP_LINK) ? A_TrayMenu.Check(TRAY_STARTUP) : A_TrayMenu.Uncheck(TRAY_STARTUP)
+}
+
+TrayToggleGrid(*) {
+    try ToggleGridOverlay()
+    RefreshTrayMenu()
+}
+
+TrayHoneyStartClear(*) {
+    running := false
+    try running := HoneyTimerRunning()
+    try running ? HoneyClear() : HoneyStart()
+    RefreshTrayMenu()
+    UpdateTrayTip()
+}
+
+; Adds or removes the shortcut in the user's Startup folder. Only this menu item ever touches it.
+ToggleStartWithWindows(*) {
+    try {
+        if FileExist(STARTUP_LINK)
+            FileDelete(STARTUP_LINK)
+        else
+            FileCreateShortcut A_ScriptFullPath, STARTUP_LINK, A_ScriptDir, , "Start " APP_TITLE
+    } catch {
+        ShowTip("Couldn't change the shortcut in the Startup folder.", 4000)
+    }
+    RefreshTrayMenu()
+}
+
+TrayReloadSettings(*) {
+    try {
+        ApplyMediaHotkeys()
+        ShowTip("Settings reloaded.")
+    }
+}
+
+; The tray tooltip: "PokeMMO Tools · Egg 3:12 · Honey 41:05" while a timer runs, else name and version.
+; Its 1 s timer runs only while a timer counts; hovering the icon starts it again.
+UpdateTrayTip() {
+    status := ""
+    try {
+        if eggRunning
+            status .= " " Chr(0xB7) " Egg " TrayClock(eggEndMs - AtomicNowMs())
+    }
+    try {
+        if HoneyTimerRunning()
+            status .= " " Chr(0xB7) " Honey " TrayClock(honeyEnd - AtomicNowMs())
+    }
+    tip := SubStr((status = "") ? trayTitle : APP_TITLE status, 1, 127)   ; Windows' limit for the tip
+    if (A_IconTip != tip)
+        A_IconTip := tip
+    SetTimer(UpdateTrayTip, (status = "") ? 0 : 1000)
+}
+
+; "3:12" from milliseconds left (rounded up, like the timers' own countdowns).
+TrayClock(ms) {
+    s := Max(0, Ceil(ms / 1000))
+    return (s // 60) ":" Format("{:02d}", Mod(s, 60))
+}

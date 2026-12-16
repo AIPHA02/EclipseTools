@@ -3,7 +3,8 @@
 ;  Never trusts the PC clock: asks NTP servers (UDP, the socket never waits) for the
 ;  real time, falls back to an HTTPS time check, and uses PC clock + measured offset.
 ;  Re-syncs every 10 minutes. The one thing that can block is a DNS lookup, so addresses
-;  are cached, and after a failed lookup servers without one are skipped for the HTTPS check.
+;  are cached, and after a failed lookup no other one is tried until the next 10-minute sync
+;  (or a working HTTPS check): quick retries offline use cached addresses and HTTPS only.
 ;
 ;  This is the only network access the program has. It talks to exactly these hosts and sends
 ;  nothing but a standard 48-byte NTP request (UDP port 123); the HTTPS fallback is two GETs to
@@ -21,7 +22,8 @@ clockSyncAtomicMs := 0                ; the atomic time at that moment, to carry
 syncJob := ""
 httpJob := ""                         ; the HTTPS fallback while it is running (asynchronous)
 ntpIpCache := Map()                   ; host -> {ip, misses}: the last address that answered, so DNS isn't asked every time
-ntpDnsFailed := false                 ; a lookup failed (offline?): don't block on another until HTTPS has worked
+ntpDnsFailed := false                 ; a lookup failed (offline?): no other until the 10-minute sync or HTTPS has worked
+clockTried := false                   ; the first sync attempt has finished (worked or failed)
 CLOCK_RETRY_MS := 30000               ; after a failed sync, try again this soon (not 10 minutes later),
 clockRetryMs := CLOCK_RETRY_MS        ; ...doubling after each further failure, up to the 10-minute resync
 
@@ -35,7 +37,7 @@ StartClockService() {
         return
     }
     StartClockSync()
-    SetTimer(StartClockSync, CLOCK_RESYNC_MS)
+    SetTimer(ClockLongCycle, CLOCK_RESYNC_MS)
     OnMessage(0x1E, ClockOnTimeChange)        ; WM_TIMECHANGE: Windows set the PC clock
     OnMessage(0x218, ClockOnPower)            ; WM_POWERBROADCAST: back from sleep or hibernate
 }
@@ -44,13 +46,44 @@ StartClockService() {
 ; 10-minute repeat with a single run, and the regular resync would stop.
 ClockSyncSoon() => StartClockSync()
 
+; The regular 10-minute sync is the only one that may try DNS again after a failed lookup: a lookup
+; offline blocks the whole program for seconds, and the quick retries must never do that.
+ClockLongCycle() {
+    global ntpDnsFailed
+    ntpDnsFailed := false
+    StartClockSync()
+}
+
 ; The offset is measured against the PC clock, so when Windows changes that clock the offset is stale.
 ; A_TickCount isn't touched by the change: atomic time = the last sync's + the ticks since then.
+; A sync that is running measured against the old PC clock and would overwrite this with a stale
+; offset when it ends, so it is stopped and started again.
 ClockOnTimeChange(*) {
     global clockOffsetMs
     if clockLastOkTick
         clockOffsetMs := clockSyncAtomicMs + (A_TickCount - clockLastOkTick) - SysUtcMs()
+    ClockStopJobs()
     SetTimer(ClockSyncSoon, -2000)
+}
+
+; Stops a running NTP or HTTPS sync without using its result. The job is marked dead, so a step of it
+; that this message interrupted touches nothing when it carries on (it only frees its own socket).
+ClockStopJobs() {
+    global syncJob, httpJob
+    if IsObject(syncJob) {
+        j := syncJob
+        j.dead := true
+        syncJob := ""
+        SetTimer(SyncStep, 0)
+        SyncAbort(j)
+    }
+    if IsObject(httpJob) {
+        j := httpJob
+        j.dead := true
+        httpJob := ""
+        SetTimer(HttpTimeSyncPoll, 0)
+        try j.whr.Abort()
+    }
 }
 
 ClockOnPower(wParam, *) {
@@ -69,9 +102,14 @@ AtomicNowMs() => SysUtcMs() + clockOffsetMs
 ; True until the first sync worked (false when sync is switched off: the PC clock is all there is).
 ClockNeverSynced() => clockLastOkTick = 0 && clockState != "off"
 
+; True once the first sync attempt has finished, whether it worked or not (and when sync is switched
+; off: no attempt will come). Lets a caller wait for the first answer instead of guessing.
+ClockAttempted() => clockTried || clockState = "off"
+
 ; A sync measured the offset: use it from now on.
 ClockSetOffset(offset, info) {
-    global clockOffsetMs, clockState, clockInfo, clockLastOkTick, clockSyncAtomicMs, clockRetryMs
+    global clockOffsetMs, clockState, clockInfo, clockLastOkTick, clockSyncAtomicMs, clockRetryMs, clockTried
+    clockTried := true
     clockOffsetMs := offset
     clockState := "ok"
     clockInfo := info
@@ -88,9 +126,7 @@ StartClockSync(*) {
     }
     if (IsObject(syncJob) || IsObject(httpJob))
         return
-    global ntpDnsFailed
-    ntpDnsFailed := false                     ; each sync may try DNS again (the network may be back)
-    syncJob := {server: 0, phase: "next", sock: 0, ip: 0, host: "", sample: 0, wsa: false
+    syncJob := {server: 0, phase: "next", sock: 0, ip: 0, host: "", sample: 0, wsa: false, dead: false
               , nextAt: 0, deadline: 0, t1: 0, nonceA: 0, nonceB: 0, bestDelay: 1e12, bestOffset: 0}
     clockState := "syncing"
     SetTimer(SyncStep, 30)
@@ -110,11 +146,15 @@ SyncStep() {
             SyncServerDone(j)
         } catch {
             SyncAbort(j)                      ; give up on the whole job, but never leak the socket
-            SetTimer(SyncStep, 0)
-            syncJob := ""
-            ClockSyncFailed()
+            if !j.dead {
+                SetTimer(SyncStep, 0)
+                syncJob := ""
+                ClockSyncFailed()
+            }
         }
     }
+    if j.dead                                 ; stopped (PC clock changed) while this step ran:
+        SyncAbort(j)                          ; free whatever the step opened after the stop
 }
 
 ; Closes the job's socket and balances WSAStartup, whatever state the job is in. Never throws.
@@ -184,6 +224,8 @@ SyncAdvance(j) {
 SyncServerDone(j) {
     global syncJob
     NtpClose(j)
+    if j.dead                                 ; stopped: its result is measured against the old PC clock
+        return
     if (j.sample > 0) {
         ntpIpCache[j.host] := {ip: j.ip, misses: 0}   ; this address works: no DNS next time
         ClockSetOffset(j.bestOffset, Format("±{} ms", Round(j.bestDelay / 2)))
@@ -202,7 +244,8 @@ SyncServerDone(j) {
 }
 
 ; The server's address: cached, or from DNS. The lookup blocks the program while it waits, so after
-; one failed lookup no further one is tried (0 is returned) until the HTTPS check has worked again.
+; one failed lookup no further one is tried (0 is returned) until the next 10-minute sync
+; (ClockLongCycle) or a working HTTPS check. Retries in between use cached addresses only.
 NtpAddress(host) {
     global ntpDnsFailed
     if ntpIpCache.Has(host)
@@ -216,6 +259,10 @@ NtpAddress(host) {
 
 SyncAllFailed(j) {
     global syncJob
+    if j.dead {
+        SyncAbort(j)
+        return
+    }
     SetTimer(SyncStep, 0)
     syncJob := ""
     SyncAbort(j)                              ; closes the socket and cleans up Winsock
@@ -224,7 +271,8 @@ SyncAllFailed(j) {
 
 ; A sync that found no time at all: say so and try again soon.
 ClockSyncFailed() {
-    global clockState, clockRetryMs
+    global clockState, clockRetryMs, clockTried
+    clockTried := true
     clockState := "fail"
     SetTimer(ClockSyncSoon, -clockRetryMs)
     clockRetryMs := Min(clockRetryMs * 2, CLOCK_RESYNC_MS)
@@ -348,7 +396,7 @@ StartHttpTimeSync() {
     try {
         whr := ComObject("WinHttp.WinHttpRequest.5.1")
         whr.SetTimeouts(3000, 3000, 3000, 3000)
-        httpJob := {whr: whr, round: 0, t1: 0, deadline: 0, offset: "", info: ""}
+        httpJob := {whr: whr, round: 0, t1: 0, deadline: 0, offset: "", info: "", dead: false}
         HttpTimeSend(httpJob)
         clockState := "syncing"
         SetTimer(HttpTimeSyncPoll, 20)
@@ -378,17 +426,21 @@ HttpTimeSyncPoll() {
     if (!done && A_TickCount < j.deadline)
         return
     t4 := SysUtcMs()
+    if j.dead                                 ; stopped by a PC clock change: ClockStopJobs cleaned up
+        return
     try {
         if (done && j.whr.Status = 200 && RegExMatch(j.whr.ResponseText, "m)^ts=(\d+)(?:\.(\d+))?", &m)) {
             frac := (m[2] != "") ? Number("0." m[2]) * 1000 : 0
             j.offset := Number(m[1]) * 1000 + frac + (t4 - j.t1) / 2 - t4
             j.info := "web ±" Round((t4 - j.t1) / 2) " ms"
-            if (j.round = 1) {
+            if (j.round = 1 && !j.dead) {
                 HttpTimeSend(j)               ; the timed one; if it fails, the first answer is used
                 return
             }
         }
     }
+    if j.dead
+        return
     SetTimer(HttpTimeSyncPoll, 0)
     httpJob := ""
     try j.whr.Abort()

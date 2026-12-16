@@ -376,6 +376,8 @@ GridHotkeyActive(*) {
 }
 
 SetGridHotkey(key) {
+    if (gridToggleGlobal && GridKeyTypes(key))   ; e.g. "a" from an edited Settings.ini: it would stop "a" typing everywhere
+        return false
     HotIf(GridHotkeyActive)
     ok := BindHotkey("grid", key, ToggleGridOverlay)
     HotIf("")
@@ -392,31 +394,59 @@ GridHotkeyState(on) {
 }
 
 ; ----------------------------------------------------------------------------
-;  Press the key to set it. While the toggle box has focus, the grid's own hotkey is off
-;  (so pressing it does not toggle the grid) and the next key pressed becomes the new value.
-;  Keys are swallowed while capturing, so they do not reach the game or the box.
-;  Esc puts the old value back; clicking elsewhere stops capturing. Save applies it.
+;  Press the key to set it. Capturing starts only when the user clicks the toggle box (never from
+;  Tab or the window opening with the focus there). Meanwhile the grid's own hotkey is off (so
+;  pressing it does not toggle the grid), the box says "press a key…" in grey, and the next key
+;  pressed becomes the new value; Save applies it.
+;  Keys are swallowed while capturing, so they do not reach the game or the box, except what must
+;  keep working: Tab (moves the focus; Alt+Tab switches windows) and the modifiers on their own.
+;  It ends on Esc (the saved key comes back), when the box loses the focus, a click elsewhere in the
+;  window, the window closing, hiding or minimizing, after 10 s, and after one key was set.
 ; ----------------------------------------------------------------------------
-gridKeyCapture := ""                  ; the running InputHook, or ""
+GRID_CAPTURE_TEXT := "press a key…"
+GRID_CAPTURE_SECONDS := 10
+gridKeyCapture := ""                  ; {ih, before} while capturing, or ""
+
+; WM_LBUTTONDOWN anywhere in the script (registered while the Grid window is open, called before
+; the other handlers): a click on the toggle box starts capturing; a click on anything else in the
+; Grid window ends it (a Save or Launch click must not read "press a key…"). Returns nothing, so
+; the click itself is handled as usual.
+GridToggleBoxClick(wParam, lParam, msg, hwnd) {
+    if (!IsObject(gridGui) || !gridEdits.Has("toggle"))
+        return
+    if (hwnd = gridEdits["toggle"].Hwnd)
+        BeginToggleKeyCapture()
+    else if (IsObject(gridKeyCapture) && DllCall("GetAncestor", "Ptr", hwnd, "UInt", 2, "Ptr") = gridGui.Hwnd)   ; GA_ROOT
+        EndToggleKeyCapture()
+}
 
 BeginToggleKeyCapture(*) {
     global gridKeyCapture
-    if IsObject(gridKeyCapture)
+    if (IsObject(gridKeyCapture) || !IsObject(gridGui) || IsObject(gridSetup) || gridPicking)
         return
+    box := gridEdits["toggle"]
     GridHotkeyState(false)
-    ih := InputHook()
-    ih.KeyOpt("{All}", "NS")                  ; notify about every key and swallow it
-    ih.KeyOpt("{Tab}", "-S")                  ; Tab still moves to the next box
+    ih := InputHook("T" GRID_CAPTURE_SECONDS)     ; never listens for longer than this
+    ih.KeyOpt("{All}", "NS")                  ; notify about every key and swallow it ...
+    ih.KeyOpt("{Tab}", "-S")                  ; ... but Tab still moves the focus, and Alt+Tab / Win+Tab still work
+    ih.KeyOpt("{LCtrl}{RCtrl}{LAlt}{RAlt}{LShift}{RShift}{LWin}{RWin}", "-S")   ; a modifier on its own is never kept from Windows
     ih.OnKeyDown := CaptureToggleKey
-    gridKeyCapture := ih
+    ih.OnEnd := GridCaptureEnded
+    gridKeyCapture := {ih: ih, before: box.Value}
+    box.SetFont("c" UI_MUTED)
+    box.Value := GRID_CAPTURE_TEXT
     ih.Start()
+    SetTimer(GridCaptureWatch, 200)
 }
 
 CaptureToggleKey(ih, vk, sc) {
-    global gridEdits, gridToggleKey
+    global gridToggleKey
+    if (!IsObject(gridKeyCapture) || gridKeyCapture.ih != ih)
+        return
+    if (vk = 9)                               ; Tab: not a key to record; it moves the focus as usual
+        return
     if (vk = 27) {                            ; Esc: keep the saved key
-        gridEdits["toggle"].Value := gridToggleKey
-        EndToggleKeyCapture()
+        EndToggleKeyCapture(gridToggleKey)
         return
     }
     if (vk = 16 || vk = 17 || vk = 18 || vk = 91 || vk = 92 || (vk >= 160 && vk <= 165))
@@ -426,17 +456,78 @@ CaptureToggleKey(ih, vk, sc) {
         return
     mods := (GetKeyState("Ctrl") ? "^" : "") (GetKeyState("Alt") ? "!" : "")
         . (GetKeyState("Shift") ? "+" : "") (GetKeyState("LWin") || GetKeyState("RWin") ? "#" : "")
-    gridEdits["toggle"].Value := mods name
+    key := mods name
+    if (gridEdits["global"].Value = 1 && GridKeyTypes(key)) {
+        EndToggleKeyCapture()                 ; the box shows what it showed before
+        SetTimer(() => GridTypingKeyError(key), -1)   ; the message box after the key hook has finished
+        return
+    }
+    EndToggleKeyCapture(key)
+    ShowTip("Set to " key " · press Save", 2500)
 }
 
-EndToggleKeyCapture(*) {
+; The time ran out. (A capture that was stopped is no longer gridKeyCapture: nothing to do.)
+GridCaptureEnded(ih) {
+    if (IsObject(gridKeyCapture) && gridKeyCapture.ih = ih)
+        EndToggleKeyCapture()
+}
+
+; Stops capturing. `value`: what the box shows afterwards; "" = what it showed before capturing.
+EndToggleKeyCapture(value := "", *) {
     global gridKeyCapture
     if !IsObject(gridKeyCapture)
         return
-    ih := gridKeyCapture
-    gridKeyCapture := ""
-    try ih.Stop()
+    c := gridKeyCapture
+    gridKeyCapture := ""                      ; first: Stop() below calls OnEnd, which comes back here
+    SetTimer(GridCaptureWatch, 0)
+    try c.ih.Stop()
+    if (IsObject(gridGui) && gridEdits.Has("toggle")) {
+        try {
+            box := gridEdits["toggle"]
+            box.SetFont("c" UI_TEXT)
+            box.Value := IsObject(value) || value = "" ? c.before : value   ; (an event may pass the control)
+        }
+    }
     GridHotkeyState(true)                     ; the grid keeps its saved key until Save
+}
+
+; A safety net next to LoseFocus: capturing stops as soon as the box no longer has the keyboard
+; focus (another window was activated) or the Grid window is hidden, minimized or gone.
+GridCaptureWatch() {
+    if !IsObject(gridKeyCapture) {
+        SetTimer(GridCaptureWatch, 0)
+        return
+    }
+    ok := false
+    try ok := IsObject(gridGui) && DllCall("IsWindowVisible", "Ptr", gridGui.Hwnd)
+        && !DllCall("IsIconic", "Ptr", gridGui.Hwnd)
+        && DllCall("GetFocus", "Ptr") = gridEdits["toggle"].Hwnd
+    if !ok
+        EndToggleKeyCapture()
+}
+
+; True for a key that types something: a letter, digit or other single character, Space, a numpad
+; digit, with no modifier or only Shift. Grabbed everywhere, it would stop that key from typing.
+GridKeyTypes(key) {
+    if (StrLen(key) = 1)
+        return true
+    if (InStr(key, " & ") || !RegExMatch(key, "^([~*$<>^!+#]*?)([^~*$<>^!+#].*|.)$", &m))
+        return false
+    if RegExMatch(m[1], "[\^!#]")
+        return false
+    name := m[2]
+    try {
+        full := GetKeyName(name)
+        if (full != "")
+            name := full
+    }
+    return StrLen(name) = 1 || name = "Space" || RegExMatch(name, "i)^Numpad\d$")
+}
+
+GridTypingKeyError(key) {
+    try gridGui.Opt("+OwnDialogs")
+    MsgBox("'" key "' can't be used while 'Works everywhere' is ticked: it would fire every time you type it, in every program."
+        . "`nUse a key like F9, add Ctrl or Alt (^t, !g), or untick 'Works everywhere'.", GRID_TITLE, "Icon!")
 }
 
 ; ============================================================================
@@ -458,13 +549,15 @@ StartGridSetup(*) {
     global gridSetup
     if (IsObject(gridSetup) || gridPicking)
         return
-    if !ApplyGridEditor()                         ; start from what the fields show (checked and saved)
+    if !ApplyGridEditor()                         ; start from what the fields show (checked and saved; ends a key capture)
         return
     p := gridProfiles[gridActive]
     ; grab: how near an edge (in screen pixels) counts as on it
     s := {idx: gridActive, drag: "", rects: Map(), catcher: "", lines: "", bar: "", info: ""
         , vx: SysGet(SM_XVIRTUALSCREEN), vy: SysGet(SM_YVIRTUALSCREEN), t: p["LineWidth"]
-        , hadOverlay: IsObject(gridOverlay), wasVisible: gridVisible, grab: Max(6, GridDpi(8))}
+        , hadOverlay: IsObject(gridOverlay), wasVisible: gridVisible}
+    s.dpi := GridMonitorDpi(p["GridX"] + p["GridW"] // 2, p["GridY"] + p["GridH"] // 2)   ; the monitor the grid is on
+    s.grab := Max(6, GridDpi(8, s.dpi))
     s.vr := s.vx + SysGet(SM_CXVIRTUALSCREEN)
     s.vb := s.vy + SysGet(SM_CYVIRTUALSCREEN)
     for which in ["Grid", "Breed"]
@@ -541,8 +634,49 @@ GridSetupWatch() {
         EndGridSetup(false)
 }
 
-; Logical pixels (at 100 % display scaling) to real screen pixels, for the -DPIScale windows.
-GridDpi(n) => Round(n * A_ScreenDPI / 96)
+; ----------------------------------------------------------------------------
+;  Pixels and DPI. Everything in this file is in one unit: the screen coordinates of this process,
+;  which the cursor position (GridCursorPos), the monitor rectangles and the -DPIScale windows all
+;  share, whatever DPI awareness the process runs with (system aware now, per-monitor aware if the
+;  program ever switches; then they are physical pixels). Sizes of the setup's handles and hint
+;  bar follow the DPI of the monitor they are on, as Windows reports it in that same unit
+;  (GetDpiForMonitor gives the system DPI to a process that isn't per-monitor aware).
+; ----------------------------------------------------------------------------
+; Logical pixels (at 100 % display scaling) to screen pixels at `dpi`, for the -DPIScale windows.
+GridDpi(n, dpi := A_ScreenDPI) => Round(n * dpi / 96)
+
+; A font size in points for a -DPIScale window on a monitor at `dpi` (fonts are always made for A_ScreenDPI).
+GridFontPt(pt, dpi) => Max(1, Round(pt * dpi / A_ScreenDPI))
+
+; The DPI of the monitor nearest to the point x, y; A_ScreenDPI where Windows can't tell (Windows 7).
+GridMonitorDpi(x, y) {
+    dx := 0, dy := 0
+    try {
+        hmon := DllCall("MonitorFromPoint", "Int64", (x & 0xFFFFFFFF) | (y << 32), "UInt", 2, "Ptr")   ; POINT by value; MONITOR_DEFAULTTONEAREST
+        if (hmon && DllCall("shcore\GetDpiForMonitor", "Ptr", hmon, "Int", 0, "UInt*", &dx, "UInt*", &dy, "Int") = 0 && dx >= 48)   ; MDT_EFFECTIVE_DPI
+            return dx
+    }
+    return A_ScreenDPI
+}
+
+; The cursor in screen coordinates, without depending on any thread's CoordMode (Pick area and the setup).
+GridCursorPos(&x, &y) {
+    pt := Buffer(8, 0)
+    DllCall("GetCursorPos", "Ptr", pt)
+    x := NumGet(pt, 0, "Int"), y := NumGet(pt, 4, "Int")
+}
+
+; WM_DPICHANGED: the overlay and the setup windows are laid out in screen pixels and must keep their
+; exact size and place when a monitor's scaling changes or they span monitors (per-monitor aware only).
+GridKeepPixels(wParam, lParam, msg, hwnd) {
+    wins := [gridOverlay]
+    if IsObject(gridSetup)
+        wins.Push(gridSetup.catcher, gridSetup.lines, gridSetup.bar)
+    for w in wins
+        if (IsObject(w) && w.Hwnd = hwnd)
+            return 0                              ; handled: nothing moves or resizes
+}
+OnMessage(0x2E0, GridKeepPixels)
 
 GridClamp(v, lo, hi) => Max(lo, Min(v, hi))
 
@@ -594,7 +728,7 @@ BuildSetupWindows(s, p) {
 ; Puts every line and handle where the rectangles are now (window coordinates).
 LayoutSetupLines(s) {
     t := s.t
-    hs := Max(GridDpi(10), 3 * t)                 ; corner handle size
+    hs := Max(GridDpi(10, s.dpi), 3 * t)                 ; corner handle size
     DllCall("SendMessage", "Ptr", s.lines.Hwnd, "UInt", 0xB, "Ptr", 0, "Ptr", 0)   ; WM_SETREDRAW off: all lines move in one frame
     for which, q in s.rects {
         x := q["X"] - s.vx
@@ -614,36 +748,38 @@ LayoutSetupLines(s) {
     DllCall("RedrawWindow", "Ptr", s.lines.Hwnd, "Ptr", 0, "Ptr", 0, "UInt", 0x185)   ; invalidate, erase, all children, now
 }
 
-; The hint bar, at the top of the monitor the grid is on (at the bottom if it would cover the grid).
+; The hint bar, at the top of the monitor the grid is on (at the bottom if it would cover the grid),
+; sized for that monitor's DPI.
 BuildSetupBar(s) {
+    g := s.rects["Grid"]
+    mon := MonitorOf(g["X"] + g["W"] // 2, g["Y"] + g["H"] // 2, false)
+    MonitorGetWorkArea(mon ? mon : MonitorGetPrimary(), &ml, &mt, &mr, &mb)
+    d := GridMonitorDpi((ml + mr) // 2, (mt + mb) // 2)
     b := Gui("+AlwaysOnTop -Caption +ToolWindow +Border -DPIScale", GRID_TITLE)   ; -DPIScale: sizes via GridDpi
     b.BackColor := UI_BG
     b.OnEvent("Escape", (*) => EndGridSetup(false))
     b.OnEvent("Close", (*) => EndGridSetup(false))
     ; the settings windows' type: a white semibold title, grey s8 text, s10 semibold buttons
-    b.SetFont("s10 w600", UI_FONT)
-    b.Add("Text", Format("x{} y{} w{} h{} +0x200 c{}", GridDpi(16), GridDpi(8), GridDpi(260), GridDpi(22), UI_TEXT), GRID_SETUP_HINT)
-    b.SetFont("s8 norm", UI_FONT)
-    b.Add("Text", Format("x{} y{} w{} h{} +0x200 Right c{}", GridDpi(276), GridDpi(8), GridDpi(180), GridDpi(22), UI_MUTED), GRID_SETUP_KEYS)
-    b.Add("Text", Format("x{} y{} w{} h{} +0x200 c{}", GridDpi(16), GridDpi(30), GridDpi(440), GridDpi(20), UI_MUTED)
+    b.SetFont("s" GridFontPt(10, d) " w600", UI_FONT)
+    b.Add("Text", Format("x{} y{} w{} h{} +0x200 c{}", GridDpi(16, d), GridDpi(8, d), GridDpi(260, d), GridDpi(22, d), UI_TEXT), GRID_SETUP_HINT)
+    b.SetFont("s" GridFontPt(8, d) " norm", UI_FONT)
+    b.Add("Text", Format("x{} y{} w{} h{} +0x200 Right c{}", GridDpi(276, d), GridDpi(8, d), GridDpi(180, d), GridDpi(22, d), UI_MUTED), GRID_SETUP_KEYS)
+    b.Add("Text", Format("x{} y{} w{} h{} +0x200 c{}", GridDpi(16, d), GridDpi(30, d), GridDpi(440, d), GridDpi(20, d), UI_MUTED)
         , "Drag a box to move it, or its edges and corners to resize it.")
-    s.info := b.Add("Text", Format("x{} y{} w{} h{} +0x200 c{}", GridDpi(16), GridDpi(50), GridDpi(440), GridDpi(20), UI_TEXT), "")
+    s.info := b.Add("Text", Format("x{} y{} w{} h{} +0x200 c{}", GridDpi(16, d), GridDpi(50, d), GridDpi(440, d), GridDpi(20, d), UI_TEXT), "")
     ; Done stays a real button: only a real button can be the Default one that Enter presses.
     ; Cancel is a real one too, so the pair looks alike; -Tabstop: Tab can't move the focus
     ; (and with it Enter) onto Cancel. Group on both: the arrow keys can't move it there either.
     ; Esc cancels through the Escape event.
-    b.SetFont("s10 w600", UI_FONT)
-    done := b.Add("Button", Format("x{} y{} w{} h{} Default Group", GridDpi(468), GridDpi(24), GridDpi(76), GridDpi(30)), "Done")
+    b.SetFont("s" GridFontPt(10, d) " w600", UI_FONT)
+    done := b.Add("Button", Format("x{} y{} w{} h{} Default Group", GridDpi(468, d), GridDpi(24, d), GridDpi(76, d), GridDpi(30, d)), "Done")
     done.OnEvent("Click", (*) => EndGridSetup(true))
     DarkControl(done)
-    cancel := b.Add("Button", Format("x{} y{} w{} h{} -Tabstop Group", GridDpi(552), GridDpi(24), GridDpi(76), GridDpi(30)), "Cancel")
+    cancel := b.Add("Button", Format("x{} y{} w{} h{} -Tabstop Group", GridDpi(552, d), GridDpi(24, d), GridDpi(76, d), GridDpi(30, d)), "Cancel")
     cancel.OnEvent("Click", (*) => EndGridSetup(false))
     DarkControl(cancel)
 
-    bw := GridDpi(644), bh := GridDpi(78), gap := GridDpi(12)
-    g := s.rects["Grid"]
-    mon := MonitorOf(g["X"] + g["W"] // 2, g["Y"] + g["H"] // 2, false)
-    MonitorGetWorkArea(mon ? mon : MonitorGetPrimary(), &ml, &mt, &mr, &mb)
+    bw := GridDpi(644, d), bh := GridDpi(78, d), gap := GridDpi(12, d)
     x := ml + (mr - ml - bw) // 2
     y := mt + gap
     if (y < g["Y"] + g["H"] && y + bh + gap > g["Y"])
@@ -687,7 +823,7 @@ GridSetupMouseDown(wParam, lParam, msg, hwnd) {
     s := gridSetup
     if (!IsObject(s) || !IsObject(s.catcher) || hwnd != s.catcher.Hwnd || IsObject(s.drag))
         return
-    MouseGetPos(&mx, &my)
+    GridCursorPos(&mx, &my)
     hit := GridSetupHit(s, mx, my)
     if !IsObject(hit)
         return
@@ -708,7 +844,7 @@ GridSetupTick() {
         return
     }
     d := s.drag
-    MouseGetPos(&mx, &my)
+    GridCursorPos(&mx, &my)
     q := DraggedRect(s, d, mx - d.mx, my - d.my)
     old := s.rects[d.which]
     if (q["X"] != old["X"] || q["Y"] != old["Y"] || q["W"] != old["W"] || q["H"] != old["H"]) {
@@ -752,7 +888,7 @@ GridSetupCursor(wParam, lParam, msg, hwnd) {
     if IsObject(s.drag) {
         hit := s.drag
     } else {
-        MouseGetPos(&mx, &my)
+        GridCursorPos(&mx, &my)
         hit := GridSetupHit(s, mx, my)
     }
     id := 32512                                   ; IDC_ARROW: nothing to drag here
@@ -837,8 +973,8 @@ OpenGridGUI(*) {
     card := AddGridCard(g, &y, "Hotkey")
     AddLabel(g, 20, y, 80, "Toggle key")
     gridEdits["toggle"] := AddEdit(g, GRID_COLX[1], y, 90, gridToggleKey, "Center")
-    gridEdits["toggle"].OnEvent("Focus", BeginToggleKeyCapture)
     gridEdits["toggle"].OnEvent("LoseFocus", EndToggleKeyCapture)
+    OnMessage(0x201, GridToggleBoxClick, -1)      ; a click on the box starts capturing (see GridToggleBoxClick)
     AddHint(g, 204, y, 336, "click the box, then press the key · Esc keeps the old one")
     y += 24 + 10
     g.SetFont(UI_BODY, UI_FONT)
@@ -892,6 +1028,7 @@ AddGridColumnHead(g, x, y, w, text) {
 CloseGridGUI(*) {
     global gridGui, gridProfileDdl
     EndToggleKeyCapture()                         ; the window goes away: hand the key back to the grid
+    OnMessage(0x201, GridToggleBoxClick, 0)
     EndGridSetup(false)                           ; closing the window cancels a running setup
     g := gridGui
     gridGui := ""
@@ -1065,6 +1202,7 @@ CaptureGridArea(prefix, *) {
     global gridPicking
     if gridPicking
         return
+    EndToggleKeyCapture()                         ; its key hook must not see the Space / Esc presses
     gridPicking := true
     state := {points: [], cancelled: false}
     onSpace  := LockPoint.Bind(state)
@@ -1077,7 +1215,7 @@ CaptureGridArea(prefix, *) {
         Hotkey("*Space", onSpace, "On")           ; * = works even with a modifier held
         Hotkey("*Escape", onCancel, "On")
         while (state.points.Length < 2 && !state.cancelled && IsObject(gridGui)) {
-            MouseGetPos(&mx, &my)
+            GridCursorPos(&mx, &my)
             if (state.points.Length = 0) {
                 ToolTip("1/2  top-left corner`nX " mx "   Y " my "`nSpace = lock    Esc = cancel")
             } else {
@@ -1116,7 +1254,8 @@ CaptureGridArea(prefix, *) {
 }
 
 LockPoint(state, *) {
-    state.points.Push(MousePos())
+    GridCursorPos(&x, &y)
+    state.points.Push([x, y])
     KeyWait("Space")                  ; holding the key must not lock the second corner too
 }
 
@@ -1139,6 +1278,7 @@ LaunchGrid(*) {
 ; fromSave (Save, Reset): also rebuild a grid that exists and say "Saved".
 ApplyGridEditor(fromSave := false) {
     global gridToggleKey, gridToggleGlobal
+    EndToggleKeyCapture()                         ; never read "press a key…" as the key
     try gridGui.Opt("+OwnDialogs")                ; keep dialogs in front of a pinned window (for the caller's too)
     if (gridActive < 1 || gridActive > gridProfiles.Length)
         return false
@@ -1188,6 +1328,11 @@ ApplyGridEditor(fromSave := false) {
     if !IsHotkeyAvailable("grid", newKey, ToggleGridOverlay) {
         MsgBox("'" newKey "' can't be used: it's not a valid hotkey, or it is already taken.`nExamples: F9, ^t, #g", GRID_TITLE, "Icon!")
         gridEdits["toggle"].Value := gridToggleKey
+        return false
+    }
+    if (gridEdits["global"].Value = 1 && GridKeyTypes(newKey)) {
+        GridTypingKeyError(newKey)
+        try gridEdits["toggle"].Focus()
         return false
     }
 

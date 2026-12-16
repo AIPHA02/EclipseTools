@@ -38,6 +38,9 @@ subwayRowOn := false                   ; what the Subway row currently shows
 launcherRows := Map()                  ; control handle -> name of its row (all three controls of a row)
 launcherHover := ""                    ; row under the mouse ("" = none)
 launcherPressed := ""                  ; row shown pressed for a moment after a click
+launcherFocus := ""                    ; row picked with Tab or the arrow keys ("" = none, no focus cue)
+launcherTrayTipShown := false          ; "Still running in the tray" is said once per run
+LAUNCHER_FOCUS_X := 0.04375            ; the focus bar: just inside the rows' left edge (42 of 960), before the icon
 
 launcher := ""
 bgImage := 0            ; the full-size picture as a GDI+ bitmap (0 = not available)
@@ -63,6 +66,9 @@ BuildLauncher() {
 
     for row in LAUNCHER_LAYOUT
         AddLauncherRow(launcher, row)
+    ; keyboard focus cue: a short accent bar at the left of the focused row. No click event, so the
+    ; control lets clicks through to the row under it.
+    launcher.Add("Text", "x0 y0 w3 h10 Hidden Background" ACCENT " vFocusBar")
 
     ; footer: the version on the left, the pin toggle on the right; same size and alignment as the
     ; toggle (s9, top of a 20-high box), so both sit on one baseline
@@ -80,6 +86,7 @@ BuildLauncher() {
     OnMessage(0x200, LauncherMouseMove)       ; WM_MOUSEMOVE: hover
     OnMessage(0x201, LauncherMouseDown)       ; WM_LBUTTONDOWN: pressed
     OnMessage(0x203, LauncherDoubleClick)     ; WM_LBUTTONDBLCLK
+    OnMessage(0x100, LauncherKeyDown)         ; WM_KEYDOWN: Tab / arrows / Enter / Space on the rows
 }
 
 ; One row: an empty click area over the whole row (the picture draws the icon and chevron),
@@ -102,7 +109,7 @@ AddLauncherRow(g, row) {
 
 ; The colours of one row for its state: pressed wins over hover, hover over resting.
 PaintLauncherRow(name) {
-    state := (name = launcherPressed) ? "press" : (name = launcherHover) ? "hover" : "rest"
+    state := (name = launcherPressed) ? "press" : (name = launcherHover || name = launcherFocus) ? "hover" : "rest"
     title := (state = "press") ? LAUNCHER_TITLE_PRESS : (state = "hover") ? UI_TEXT : LAUNCHER_TITLE_REST
     if (name = "Subway" && subwayRowOn)
         desc := (state = "hover") ? LAUNCHER_ON_HOVER : ACCENT
@@ -154,12 +161,18 @@ LauncherHoverCheck() {
 }
 
 ; Runs before the click opens the tool, so the row looks pressed while the tool's window comes up.
+; A click hides the keyboard focus cue (like a browser does), and otherwise works as before.
 LauncherMouseDown(wParam, lParam, msg, hwnd) {
-    global launcherPressed
     if !launcherRows.Has(hwnd)
         return
+    SetLauncherFocus("")
+    PressLauncherRow(launcherRows[hwnd])
+}
+
+PressLauncherRow(name) {
+    global launcherPressed
     old := launcherPressed
-    launcherPressed := launcherRows[hwnd]
+    launcherPressed := name
     if (old != "" && old != launcherPressed)
         PaintLauncherRow(old)
     PaintLauncherRow(launcherPressed)
@@ -180,6 +193,81 @@ LauncherDoubleClick(wParam, lParam, msg, hwnd) {
     if !launcherRows.Has(hwnd)
         return
     return 0
+}
+
+; --- Keyboard ----------------------------------------------------------------
+; The rows are Text controls, which Windows never gives the focus. So the launcher keeps its own
+; focused row: Tab / Shift+Tab and the arrow keys move it, Enter or Space open it like a click.
+LauncherKeyDown(wParam, lParam, msg, hwnd) {
+    if (!IsObject(launcher) || DllCall("GetAncestor", "Ptr", hwnd, "UInt", 2, "Ptr") != launcher.Hwnd)
+        return                                ; GA_ROOT: only keys meant for the launcher
+    switch wParam {
+        case 0x09: MoveLauncherFocus(GetKeyState("Shift") ? -1 : 1)     ; Tab
+        case 0x28: MoveLauncherFocus(1)                                 ; Down
+        case 0x26: MoveLauncherFocus(-1)                                ; Up
+        case 0x0D, 0x20:                                                ; Enter, Space
+            if (launcherFocus = "")
+                return
+            if !(lParam & 0x40000000)         ; not while the key repeats: one press opens once
+                OpenLauncherRow(launcherFocus)
+        default:
+            return
+    }
+    return 0                                  ; handled: the dialog manager doesn't see it
+}
+
+MoveLauncherFocus(step) {
+    n := LAUNCHER_LAYOUT.Length, i := 0
+    for idx, row in LAUNCHER_LAYOUT
+        if (row.name = launcherFocus)
+            i := idx
+    i := (i = 0) ? (step > 0 ? 1 : n) : Mod(i - 1 + step + n, n) + 1
+    SetLauncherFocus(LAUNCHER_LAYOUT[i].name)
+}
+
+SetLauncherFocus(name) {
+    global launcherFocus
+    if (name = launcherFocus)
+        return
+    old := launcherFocus
+    launcherFocus := name
+    PlaceFocusBar()
+    if (old != "")
+        PaintLauncherRow(old)
+    if (name != "")
+        PaintLauncherRow(name)
+}
+
+; Same as a click on the row: pressed for a moment, then the tool opens.
+OpenLauncherRow(name) {
+    for row in LAUNCHER_LAYOUT {
+        if (row.name = name) {
+            PressLauncherRow(name)
+            row.open.Call()
+            return
+        }
+    }
+}
+
+; Puts the focus bar on the focused row, or hides it. w, h: client size (window units); 0 = ask.
+PlaceFocusBar(w := 0, h := 0) {
+    try bar := launcher["FocusBar"]
+    catch
+        return
+    if (launcherFocus = "") {
+        bar.Visible := false
+        return
+    }
+    if !w
+        launcher.GetClientPos(, , &w, &h)
+    for row in LAUNCHER_LAYOUT {
+        if (row.name = launcherFocus) {
+            rowH := Round(h * LAUNCHER_ROW_H)
+            bar.Move(Round(w * LAUNCHER_FOCUS_X), Round(h * row.top) + Round(rowH / 4), 3, Round(rowH / 2))
+            bar.Visible := true
+            return
+        }
+    }
 }
 
 ; The launcher exists, is shown and isn't minimized (a message box it owns would otherwise be hidden).
@@ -210,14 +298,26 @@ RefreshSubwayRow() {
     PaintLauncherRow("Subway")                ; its colour, and the old text drawn away
 }
 
-; Closing the launcher quits the whole program, so ask first while a timer is counting.
+; The launcher's X hides it to the tray; the program keeps running (Exit in the tray menu quits).
 LauncherClose(*) {
+    global launcherTrayTipShown
+    SetLauncherFocus("")
+    launcher.Hide()
+    if !launcherTrayTipShown {
+        launcherTrayTipShown := true
+        ShowTip("Still running in the tray")
+    }
+    return true                               ; handled: hidden, not destroyed
+}
+
+; Exit from the tray menu quits the program, so ask first while a timer is counting.
+QuitApp(*) {
     running := false
     try running := EggTimerRunning() || HoneyTimerRunning()
     if LauncherOnScreen()                     ; the question stays in front of a pinned launcher; a minimized
         launcher.Opt("+OwnDialogs")           ; owner would hide it, so only when the launcher is showing
     if (running && MsgBox("A timer is still running. Exit anyway?", APP_TITLE, "YesNo Icon? Default2") != "Yes")
-        return true                           ; keep the window open
+        return
     ExitApp()
 }
 
@@ -237,6 +337,7 @@ ResizeLauncher(g, minMax, w, h) {
         g[row.name].Move(labelX, textTop, labelW, LAUNCHER_LABEL_H)
         g[row.name "Desc"].Move(labelX, textTop + LAUNCHER_LABEL_H, labelW, LAUNCHER_DESC_H)
     }
+    PlaceFocusBar(w, h)
     DrawBackground(w, h, 6)                   ; quick while dragging, sharp once it settles
     SetTimer(RefineBackground, -150)
     WinRedraw(g.Hwnd)

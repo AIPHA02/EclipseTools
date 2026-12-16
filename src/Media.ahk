@@ -6,7 +6,8 @@
 ;  The volume buttons change only the app that is playing (like the Windows volume
 ;  mixer), never the Windows volume and never the game.
 ;  Optional global hotkeys, set in Settings.ini ([Media]), work everywhere, also
-;  inside the game, from the moment the program starts.
+;  inside the game, from the moment the program starts. The tray's "Reload settings"
+;  applies a changed key without a restart (ApplyMediaHotkeys).
 ; ============================================================================
 MEDIA_STEP := 5                       ; volume step in percent for the - / + buttons and hotkeys
 ; apps that count as players: when several apps make sound, these win (e.g. over a Discord call)
@@ -24,16 +25,28 @@ MEDIA_HANDLERS := Map("PlayPause", MediaPlayPause, "Next", MediaNext, "Prev", Me
 
 mediaTargetExe := ""                  ; the app the volume buttons controlled last
 
-; Binds the [Media] hotkeys once, at start.
-LoadMediaSettings() {
+; Binds the [Media] hotkeys at start.
+LoadMediaSettings() => ApplyMediaHotkeys()
+
+; Reads the [Media] hotkeys from Settings.ini again and binds them, without a restart: a changed key
+; replaces the old one, an emptied one is switched off. A key that can't be used (invalid, a media key,
+; or taken) is switched off too, so what works always matches the file, and a tooltip names it.
+; Returns true if every key could be used.
+ApplyMediaHotkeys() {
+    for action in MEDIA_HANDLERS                  ; all off first: two actions may have swapped keys
+        UnbindHotkey("media" action)
     bad := ""
     for action, handler in MEDIA_HANDLERS {
-        key := Trim(IniRead(CONFIG_FILE, "Media", action "Hotkey", ""))
-        if (key != "" && (MediaIsMediaKey(key) || MediaKeyClash(key) || !BindHotkey("media" action, key, handler)))
+        slot := "media" action
+        key := ""
+        try key := Trim(IniRead(CONFIG_FILE, "Media", action "Hotkey", ""))
+        if (key != "" && (MediaIsMediaKey(key) || MediaKeyClash(key)
+                          || !IsHotkeyAvailable(slot, key, handler) || !BindHotkey(slot, key, handler)))
             bad .= (bad = "" ? "" : ", ") "'" key "'"
     }
     if (bad != "")
-        ShowTip("Media hotkey " bad " can't be used (invalid or taken). Change it in Settings.ini, section [Media].", 4500)
+        ShowTip("Media hotkey " bad " can't be used (invalid or taken). Change it in Settings.ini, section [Media], then use Reload settings in the tray menu.", 5000)
+    return bad = ""
 }
 
 ; ============================================================================

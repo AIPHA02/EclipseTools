@@ -3,6 +3,24 @@
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Added
+- Tray icon: a click opens the launcher; its tooltip shows running timers, e.g. "PokeMMO Tools · Egg 3:12 · Honey 41:05".
+- Tray menu: **Show grid**, **Start / Clear honey timer**, **Start with Windows** (off by default; adds or removes a shortcut in the Startup folder) and **Reload settings**.
+- Launcher: keyboard use. `Tab` / arrow keys move between rows (an accent bar marks the row), `Enter` or `Space` opens it.
+
+- Egg Timer: **Hatch warnings** (0-5, default 2): one warning per hatch before the goal. The hatched count is saved across restarts; **Reset** is a button and asks "Sure?" from 16 eggs on. The Egg hotkeys work from program start, also while the window is hidden.
+- Honey Tree Timer: an optional **Start key** hotkey. Media hotkeys can be reloaded from the tray without a restart.
+- Grid Overlay: the toggle key is set by clicking the box and pressing the key; **Works everywhere** limits it to PokeMMO.exe when unticked.
+
+### Changed
+- Hotkeys: any key works; a plain typing key (letter, digit, Space) needs `~` in front.
+- Sound rows have roomier buttons and show the full file name on hover.
+- The launcher's X hides it to the tray instead of quitting. **Exit** in the tray menu quits (and asks first while a timer runs).
+
+### Fixed
+- Offline, the clock retries no longer freeze the program on a network lookup; a PC clock change during a sync no longer applies a stale offset.
+- Egg goal warnings with small goals, and an undone hatch no longer leaves its warning behind. "Hatched now" works offline.
+- Grid toggle-key box: Tab is never recorded and the keyboard is never trapped.
 
 ## [1.4.0] - 2026-12-15
 ### Changed

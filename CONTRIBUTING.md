@@ -20,7 +20,7 @@ Your `Settings.ini` is ignored by git.
 | `src/Version.ahk` | `APP_VERSION`. The build replaces it with the release version. |
 | `src/embedded/` | **Generated.** Pictures and sounds as base64 so the exe is one file. |
 | `assets/` | The source files for `src/embedded/`. |
-| `tools/` | `embed_assets.py` (assets to `src/embedded/`), `make_background.py` (draws the launcher picture), `bundle.py` (one flat script per version, in `dist/`), `check_static.py` (static checks), `check_embedded.py` (`src/embedded/` matches `assets/`; both checks also run in the build), `make_background.py` (the rows of the launcher picture). |
+| `tools/` | `embed_assets.py` (assets to `src/embedded/`), `make_background.py` and `make_icon.py` (draw the launcher picture and the icon), `bundle.py` (one flat script per version, in `dist/`), `check_static.py` (static checks), `check_embedded.py` (`src/embedded/` matches `assets/`; both checks also run in the build), `make_background.py` (the rows of the launcher picture). |
 
 After changing anything in `assets/`, run `python tools/embed_assets.py`, check with `python tools/check_embedded.py` and commit the result.
 

@@ -2,14 +2,10 @@
 
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
-## [2.0.5] - 2026-12-16
-### Changed
-- The program icon is the old one again.
-
 ## [2.0.4] - 2026-12-16
 ### Changed
 - **Subway Surfers is gone:** the launcher row, the tray entry and the video window. The launcher has three rows now (and is a little shorter). The program no longer starts a browser or watches the mouse for it.
-- The launcher picture is rebuilt with three rows; it keeps the author's drawing in its top card.
+- New icon (an original grid symbol on a blue square). The launcher keeps the author's drawing in its top card; the launcher picture is rebuilt with three rows.
 
 ### Fixed
 - Egg Timer: the hover tips on the Goal and Warnings labels now show.

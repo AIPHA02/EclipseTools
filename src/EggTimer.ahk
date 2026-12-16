@@ -32,7 +32,8 @@ eggFlashUntil := 0                    ; show "HATCH!" until then
 eggHatched    := 0                    ; hatches counted since the program started (not saved)
 EGGS_PER_HATCH := 8                   ; the incubator always hatches 8 eggs at once
 eggGoal       := 600                  ; your goal in eggs (0 = off), set in the Cycle card
-eggGoalAlerted := false               ; the warning for this goal already played
+eggGoalWarnings := 2                  ; warnings before the goal: one per hatch, 1..N hatches before it (0 = none)
+eggGoalWarned := 0                    ; how many of those warnings already played for this goal
 eggGoalEdit   := ""
 eggNoteUntil  := 0                    ; the "2 egg hatches left" note in the compact view shows until then (A_TickCount)
 eggNoteText   := ""
@@ -49,7 +50,7 @@ eggTickEdit := "", eggHatchTxt := "", eggCountTop := ""
 ;  Settings
 ; ============================================================================
 LoadEggSettings() {
-    global eggTickSec, eggTickSet, eggAlertSecs, eggMethod, eggCompact, eggTickOn, eggResetKey, eggOneMinKey, eggGoal
+    global eggTickSec, eggTickSet, eggAlertSecs, eggMethod, eggCompact, eggTickOn, eggResetKey, eggOneMinKey, eggGoal, eggGoalWarnings
 
     eggMethod := (IniRead(CONFIG_FILE, "General", "CycleMode", 2) = 1) ? 1 : 2
     sec := IniRead(CONFIG_FILE, "General", "HatchSecond", "")      ; missing = the user hasn't set it yet
@@ -63,6 +64,8 @@ LoadEggSettings() {
     eggOneMinKey := Trim(IniRead(CONFIG_FILE, "General", "OneMinuteHotkey", "F3"))
     goal := IniRead(CONFIG_FILE, "General", "GoalEggs", 600)
     eggGoal := IsInteger(goal) ? Min(9999, Max(0, Integer(goal))) : 600
+    warnings := IniRead(CONFIG_FILE, "General", "GoalWarnings", 2)
+    eggGoalWarnings := IsInteger(warnings) ? Min(5, Max(0, Integer(warnings))) : 2
 }
 
 SaveEggSettings() {
@@ -75,6 +78,7 @@ SaveEggSettings() {
         IniWrite(eggResetKey, CONFIG_FILE, "General", "ResetHotkey")
         IniWrite(eggOneMinKey, CONFIG_FILE, "General", "OneMinuteHotkey")
         IniWrite(eggGoal, CONFIG_FILE, "General", "GoalEggs")
+        IniWrite(eggGoalWarnings, CONFIG_FILE, "General", "GoalWarnings")
         IniWrite(eggTickOn ? 1 : 0, CONFIG_FILE, "Audio", "TickSoundOn")
     } catch {
         ShowTip("Couldn't write " CONFIG_FILE, 4000)
@@ -135,7 +139,7 @@ EggOneMinuteLeft(*) {
 }
 
 EggTick() {
-    global eggEndMs, eggCycleMs, eggStartTick, eggAlerted, eggFlashUntil, eggLastTick, eggHatched, eggGoalAlerted, eggNoteText, eggNoteUntil
+    global eggEndMs, eggCycleMs, eggStartTick, eggAlerted, eggFlashUntil, eggLastTick, eggHatched, eggGoalWarned, eggGoalWarnings, eggGoal, eggNoteText, eggNoteUntil
     if (eggRunning && eggUnsynced && !ClockNeverSynced())
         RealignEggCycle()                         ; the first sync landed: re-align to the real clock
     nowA := AtomicNowMs()
@@ -146,8 +150,8 @@ EggTick() {
                 eggHatched += 1
                 PlayAlertSound("hatch")
                 try FlashTaskbar(eggGui)
-                if (eggGoal > 0 && !eggGoalAlerted && EggCount() >= EggGoalWarnAt()) {
-                    eggGoalAlerted := true
+                if (eggGoal > 0 && eggGoalWarned < eggGoalWarnings && EggCount() >= EggGoalWarnAt(eggGoalWarned + 1)) {
+                    eggGoalWarned += 1
                     eggNoteText := EggHatchesLeftText()
                     eggNoteUntil := A_TickCount + 8000
                     SetTimer(PlayGoalWarning, -2000)   ; after the hatch sound, so the two don't overlap
@@ -273,16 +277,40 @@ OnEggHatchReset(*) {
 }
 
 EggCount() => eggHatched * EGGS_PER_HATCH
-EggGoalWarnAt() => eggGoal - 2 * EGGS_PER_HATCH       ; two hatches (16 eggs) before the goal
+; The egg count at which warning n (1 = the first, furthest from the goal) plays.
+; With 2 warnings: n=1 is 2 hatches (16 eggs) before the goal, n=2 is 1 hatch before it.
+EggGoalWarnAt(n) => eggGoal - (eggGoalWarnings - n + 1) * EGGS_PER_HATCH
 
-; The warning is armed again when the count is below its point (after a reset, a changed goal or an undone hatch).
+; Sets how many warnings have already played for the current count (after a reset, a changed goal or
+; setting, or an undone hatch), so each one is played once and only when its point is passed.
 EggGoalRearm() {
-    global eggGoalAlerted
-    eggGoalAlerted := (eggGoal > 0 && EggCount() >= EggGoalWarnAt())
+    global eggGoalWarned
+    eggGoalWarned := 0
+    if (eggGoal > 0)
+        Loop eggGoalWarnings
+            if (EggCount() >= EggGoalWarnAt(A_Index))
+                eggGoalWarned := A_Index
 }
 
 PlayGoalWarning() => PlayAlertSound("headsUp")
-EggHatchesLeftText() => Max(1, Ceil((eggGoal - EggCount()) / EGGS_PER_HATCH)) " egg hatches left"
+EggHatchesLeftText() {
+    n := Max(1, Ceil((eggGoal - EggCount()) / EGGS_PER_HATCH))
+    return n = 1 ? "1 egg hatch left" : n " egg hatches left"
+}
+
+; The warnings field was edited (applied when you leave the field). 0 = no warnings, 5 at most.
+OnEggWarningsEdit(ctrl, *) {
+    global eggGoalWarnings
+    v := Trim(ctrl.Value)
+    if (!IsInteger(v) || Integer(v) < 0 || Integer(v) > 5) {
+        ctrl.Value := eggGoalWarnings          ; empty or out of range: keep the old number
+        return
+    }
+    if (Integer(v) = eggGoalWarnings)
+        return
+    eggGoalWarnings := Integer(v)
+    EggGoalRearm()
+}
 
 ; The goal field was edited (applied when you leave the field). 0 = off.
 OnEggGoalEdit(ctrl, *) {
@@ -468,6 +496,10 @@ OpenEggGUI(*) {
     AddLabel(g, 20, y, 240, "Goal (eggs, 0 = off)")
     eggGoalEdit := AddEdit(g, 270, y, 70, eggGoal, "Center Number Limit4")
     eggGoalEdit.OnEvent("LoseFocus", OnEggGoalEdit)
+    y := EggRowGap(g, y)
+    AddLabel(g, 20, y, 240, "Warnings before goal (0-5)")
+    eggWarnEdit := AddEdit(g, 270, y, 70, eggGoalWarnings, "Center Number Limit1")
+    eggWarnEdit.OnEvent("LoseFocus", OnEggWarningsEdit)
     y := EggRowGap(g, y)
     AddLabel(g, 20, y, 100, "Tick second")
     AddButton(g, 124, y, 138, 24, "Hatched now", OnEggHatchedNow, "s9 w600")   ; same column as Method, 8 px before the field

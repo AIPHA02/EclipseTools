@@ -221,8 +221,8 @@ CloseHoneyGUI(g, *) {
 
 HoneyRefresh(nowA := 0) {
     global honeyShown
-    if !IsObject(honeyGui)
-        return
+    if !IsObject(honeyGui) || !WindowDrawn(honeyGui)
+        return                                   ; nothing to redraw while hidden or minimized
     if !nowA
         nowA := AtomicNowMs()
 

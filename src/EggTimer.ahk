@@ -183,7 +183,8 @@ EggTick() {
             try FlashTaskbar(eggGui)
         }
     }
-    try UpdateEggUI(nowA)
+    if WindowDrawn(eggGui)                         ; a hidden or minimized window needs no redraw (next tick catches up)
+        try UpdateEggUI(nowA)
 }
 
 ; ============================================================================

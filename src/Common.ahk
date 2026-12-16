@@ -326,6 +326,13 @@ ShowWindow(g) {
     g.Restore()
 }
 
+; True while the window can be seen (shown and not minimized). The timers skip redrawing a window
+; nobody can see; they keep counting and alerting either way.
+WindowDrawn(g) {
+    try return DllCall("IsWindowVisible", "Ptr", g.Hwnd) && !DllCall("IsIconic", "Ptr", g.Hwnd)
+    return false
+}
+
 ; Flashes the window's taskbar button (and caption) until the window is brought to the front, so an
 ; alert is noticed while a game covers the screen. Does nothing for a missing or closed window.
 FlashTaskbar(g) {

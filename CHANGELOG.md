@@ -14,8 +14,8 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 - Grid Overlay: the toggle key is set by clicking the box and pressing the key; it is global (works in every window and also reaches the program in focus).
 
 ### Changed
-- **Subway Surfers:** no video comes with the program any more. The first click on its launcher row opens a file dialog; your pick is remembered, and its right-click menu has **Choose another clip…**. A `subway.mp4` next to the exe is no longer used.
-- Everything in `assets/` is now original and MIT: a new launcher picture and a new icon replace the fan drawing and the old icon, and the Subway Surfers clip is gone. This makes the project eligible for free code signing.
+- **Subway Surfers is gone:** the launcher row, the tray entry and the video window. The launcher has three rows now (and is a little shorter). The program no longer starts a browser or watches the mouse for it.
+- Everything in `assets/` is now original and MIT: a new launcher picture and a new icon replace the fan drawing and the old icon. This makes the project eligible for free code signing.
 - Grid Overlay: the **Works everywhere** option is gone; the toggle key is always global. Start with Windows starts the program in the tray (shortcut argument `/tray`).
 - Hotkeys: any key can be used. The egg, honey and grid keys are global and also reach the program in focus, so no `~` is needed and a plain letter still types.
 - Sound rows have roomier buttons and show the full file name on hover.

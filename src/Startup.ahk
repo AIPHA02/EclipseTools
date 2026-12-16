@@ -6,7 +6,7 @@ Persistent                            ; the launcher's X only hides it: the prog
 ; No SetThreadDpiAwarenessContext(-4) (per-monitor v2) here on purpose: AutoHotkey scales a Gui's controls
 ; once, by A_ScreenDPI, and doesn't rescale them on WM_DPICHANGED; under per-monitor v2 Windows would no
 ; longer stretch them either, so windows moved to a monitor with another scaling would lay out wrongly.
-; The -DPIScale windows (grid, Subway) also size themselves from A_ScreenDPI. System DPI awareness stays.
+; The -DPIScale window (the grid) also size themselves from A_ScreenDPI. System DPI awareness stays.
 
 ; Only one copy runs (also a second copy of the exe in another folder: they would share Settings.ini and
 ; hotkeys). The copy that is already running is never closed: a second start asks it to show its launcher
@@ -41,7 +41,6 @@ LoadGridSettings()
 LoadEggSettings()
 StartClockService()
 InitHoney()
-InitSubway()
 LoadMediaSettings()                   ; media hotkeys work from the start
 try BindEggHotkeysAtStart()
 OnMessage(0x232, OnExitSizeMove)      ; WM_EXITSIZEMOVE: remember where windows were dragged to
@@ -75,7 +74,6 @@ A_TrayMenu.Add("Open launcher", ShowLauncher)
 A_TrayMenu.Add("Grid Overlay", OpenGridGUI)
 A_TrayMenu.Add("Egg Timer", OpenEggGUI)
 A_TrayMenu.Add("Honey Tree Timer", OpenHoneyGUI)
-A_TrayMenu.Add("Subway Surfers", ToggleSubway)
 A_TrayMenu.Add()
 A_TrayMenu.Add(TRAY_GRID, TrayToggleGrid)       ; same as the grid's toggle key
 A_TrayMenu.Add(trayHoneyItem, TrayHoneyStartClear)

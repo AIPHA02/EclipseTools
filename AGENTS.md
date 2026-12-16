@@ -5,7 +5,7 @@ Read this before changing anything. It applies to every agent: AI assistants and
 ## The project in one paragraph
 
 A Windows program (AutoHotkey v2, compiled with Ahk2Exe) with a launcher and four tools:
-Grid Overlay, Egg Timer, Honey Tree Timer, Subway Surfers, plus media buttons inside the two timers.
+Grid Overlay, Egg Timer, Honey Tree Timer, plus media buttons inside the two timers.
 One exe, built from `PokemmoTools.ahk`. Owner: Yugi
 (GitHub `AIPHA02`). The plan lives in `ROADMAP.md`; the history in `CHANGELOG.md`.
 
@@ -20,8 +20,7 @@ One exe, built from `PokemmoTools.ahk`. Owner: Yugi
    `assets/` is original and MIT (listed in `ASSETS.md`); there is no exception. No drawings or icons of
    known copyrighted characters, mascots or logos, and no third-party video or game graphics in the
    repo. The launcher picture and the icon are drawn by `tools/make_background.py` and
-   `tools/make_icon.py` (run `tools/embed_assets.py` after). The Subway Surfers clip is never shipped:
-   the user picks a video file in the program.
+   `tools/make_icon.py` (run `tools/embed_assets.py` after).
 4. **Releases** are made by Yugi in the GitHub web interface. Agents never create or move tags.
 5. **Never publish untested changes as a release.** Everything goes to `main` first, which builds
    the `nightly` test release, and Yugi tests it.

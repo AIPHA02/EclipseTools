@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Redraw the rows of the launcher picture (assets/background.jpg, 960x1280, four rows).
+"""Redraw the rows of the launcher picture (assets/background.jpg, 960x1120, three rows).
 
-Layout, top to bottom: a card with the program's own mark (the three tool icons, drawn here), four
-rows (Grid, Egg, Honey, Subway) with a coloured icon and a chevron, and a quiet footer for the version
+Layout, top to bottom: a card with the program's own mark (the three tool icons, drawn here), three
+rows (Grid, Egg, Honey) with a coloured icon and a chevron, and a quiet footer for the version
 and the pin toggle. Everything is drawn by this script, so the picture is MIT like the code.
 The labels and their descriptions are NOT in the picture: src/Launcher.ahk
 puts real Text controls on the rows, so they use the same font as the other windows.
 
 The row geometry below must match LAUNCHER_LAYOUT and the LAUNCHER_* fractions in
-src/Launcher.ahk (every number there is the number here divided by 960 or 1280).
+src/Launcher.ahk (every number there is the number here divided by 960 or 1120).
 The picture is drawn from scratch on every run.
 
 Needs:  pip install cairocffi numpy pillow
@@ -23,7 +23,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "background.jpg"
-W, H = 960, 1280                          # 3:4, like the launcher window
+W, H = 960, 1120                          # 6:7, like the launcher window
 
 # --- palette (the UI_* colours in src/Common.ahk): iOS-style dark "inset grouped" ---
 BG = "000000"                             # UI_GROUND
@@ -31,15 +31,15 @@ ROW_FILL = "1C1C1E"                       # UI_BG: the card that holds the rows
 ROW_LINE = "38383A"                       # UI_LINE: hairlines between rows
 CHEVRON = "5A5A5E"
 GLYPH = "FFFFFF"
-# one colour per tool, like the icons in iOS Settings: Grid, Egg, Honey, Subway
-ICON_COLORS = ["0A84FF", "30D158", "FF9F0A", "BF5AF2"]
+# one colour per tool, like the icons in iOS Settings: Grid, Egg, Honey
+ICON_COLORS = ["0A84FF", "30D158", "FF9F0A"]
 
 # --- geometry (8 px grid) ---
 MARGIN = 40
 HERO = (MARGIN, MARGIN, W - 2 * MARGIN, 496)          # x, y, w, h
 HERO_RADIUS = 20
 ROW_X, ROW_W, ROW_H = MARGIN, W - 2 * MARGIN, 144    # two lines of text per row: label and description
-ROW_TOPS = [568, 728, 888, 1048]                      # Grid, Egg, Honey, Subway (pitch 160, gap 16)
+ROW_TOPS = [568, 728, 888]                           # Grid, Egg, Honey (pitch 160, gap 16)
 ICON_BOX = 56
 ICON_X = ROW_X + 24                                   # left edge of the icon square (32 px clear of the text)
 TEXT_X = 176                                          # where the label text starts (LAUNCHER_LABEL_X)
@@ -96,25 +96,7 @@ def solid_honey(c):
     c.fill()
 
 
-def solid_train(c):
-    rounded(c, 11, 4, 34, 40, 10)                      # carriage front with windscreen and lights cut out
-    c.new_sub_path()
-    rounded(c, 17, 11, 22, 12, 3)
-    for x in (21, 35):
-        c.new_sub_path()
-        c.arc(x, 34, 3.2, 0, 2 * math.pi)
-    c.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
-    c.fill()
-    c.set_fill_rule(cairo.FILL_RULE_WINDING)
-    c.set_line_width(4.5)                              # rails
-    c.set_line_cap(cairo.LINE_CAP_ROUND)
-    for x0, x1 in ((19, 14), (37, 42)):
-        c.move_to(x0, 46)
-        c.line_to(x1, 53)
-    c.stroke()
-
-
-ICONS = [solid_grid, solid_egg, solid_honey, solid_train]
+ICONS = [solid_grid, solid_egg, solid_honey]
 
 
 # ------------------------------------------------------------------------ main

@@ -1,4 +1,4 @@
-﻿; PokeMMO Tools: grid overlay, egg timer, honey tree timer, Subway Surfers clip; music buttons in the timers.
+﻿; PokeMMO Tools: grid overlay, egg timer, honey tree timer; music buttons in the timers.
 ; Needs AutoHotkey v2 (https://www.autohotkey.com). Run this file, or compile it with Ahk2Exe.
 ; (No commas in ;@Ahk2Exe- lines: Ahk2Exe reads a comma as the start of another parameter.)
 ;@Ahk2Exe-SetMainIcon assets\icon.ico
@@ -20,7 +20,6 @@
 #Include src\GridOverlay.ahk
 #Include src\EggTimer.ahk
 #Include src\HoneyTimer.ahk
-#Include src\Subway.ahk
 #Include src\Media.ahk
 #Include src\Launcher.ahk
 #Include src\Startup.ahk              ; keep last

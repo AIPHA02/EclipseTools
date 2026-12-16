@@ -12,7 +12,6 @@
 | **Grid Overlay** | A click-through 10×6 grid over the PC box, plus a frame on the Breed button. |
 | **Egg Timer** | A sound a few seconds before your eggs hatch, synced to the server tick with an atomic clock. |
 | **Honey Tree Timer** | A one-hour timer for your honey route, with an optional early warning. |
-| **Subway Surfers** | A muted clip of your own in the corner of your screen. Just for fun. |
 
 Both timers also have **music buttons** (play / pause, skip, app volume) for Spotify, YouTube or any other player, so you don't have to leave the game.
 
@@ -76,10 +75,6 @@ Both timers have a row of music buttons, also in compact view: **previous**, **p
 - **Vol −** / **Vol +** change only the app that is playing, in 5 % steps, like the Windows volume mixer. The game and the Windows volume stay as they are.
 - **Hotkeys** (optional) go in `Settings.ini`, section `[Media]`: `PlayPauseHotkey`, `NextHotkey`, `PrevHotkey`, `VolUpHotkey`, `VolDownHotkey`, `MuteHotkey`. Example: `PlayPauseHotkey=^!Space` for Ctrl+Alt+Space. They work everywhere, also in the game, and are not passed to the game unless the key starts with `~`. After changing one, right-click the tray icon and choose **Reload settings**: no restart needed. A key that can't be used (invalid or already taken) is named in a tooltip and stays off.
 
-## Subway Surfers
-
-No video comes with the program. Click its row in the launcher and pick a video file of your own (a file dialog opens the first time; the choice is remembered). A small muted clip then loops in the bottom-right corner, always on top. A vertical (phone-shaped) video fits the window best. Drag it anywhere; right-click for **Pin on top**, **Choose another clip…** and **Close**, or click the launcher row again.
-
 ## Sounds and windows
 
 - Every sound can be replaced with your own `.wav` or `.mp3` (**Pick**), played (**Test**) or set back to the built-in one (**Reset**).
@@ -101,7 +96,6 @@ Everything is saved in `Settings.ini` next to the exe (or in `%AppData%\PokeMMO 
 | `[Audio]` | `Volume` 0–100, `HeadsUpSound`, `TickSound`, `HatchSound`, `HoneySound`, `TickSoundOn` |
 | `[Honey]` | `End` (the running timer), `WarnMinutes` 0–30, `StartKey` (hotkey, empty = none), `Compact` |
 | `[Media]` | The six media hotkeys (see [Music buttons](#music-buttons)) |
-| `[Subway]` | `Clip` (the video you picked; the program writes it, you pick it in the window) |
 | `[Clock]` | `Enabled=0` turns all network access off |
 | `[Windows]` | Window positions |
 
@@ -117,7 +111,7 @@ The tools never interact with the game:
 - The music volume buttons skip the game's own audio.
 - **Start with Windows** is off unless you tick it in the tray menu. It only adds or removes a shortcut in your Startup folder, which starts the program in the tray without opening the launcher.
 
-**Network:** the timers ask internet time servers (`time.cloudflare.com`, `time.google.com`, `pool.ntp.org`) for the exact time at start-up and every 10 minutes, with an HTTPS fallback to `www.cloudflare.com`. The status line shows the result, e.g. `synced ±20 ms`. Nothing else is sent: no telemetry, no account, no update check. (If the Subway clip falls back to Edge or Chrome, that browser may make its own connections.) Details in [SECURITY.md](SECURITY.md).
+**Network:** the timers ask internet time servers (`time.cloudflare.com`, `time.google.com`, `pool.ntp.org`) for the exact time at start-up and every 10 minutes, with an HTTPS fallback to `www.cloudflare.com`. The status line shows the result, e.g. `synced ±20 ms`. Nothing else is sent: no telemetry, no account, no update check. Details in [SECURITY.md](SECURITY.md).
 
 > Not affiliated with PokeMMO, Nintendo or The Pokémon Company. If you are unsure about the rules, check them yourself.
 
@@ -139,4 +133,4 @@ To build the exe yourself, compile `PokemmoTools.ahk` with Ahk2Exe, AutoHotkey's
 
 ## Licence and assets
 
-The code and everything in `assets/` is MIT, see [LICENSE](LICENSE) and [ASSETS.md](ASSETS.md). No video or game graphics come with the program. Changes are listed in [CHANGELOG.md](CHANGELOG.md). Issues and pull requests are welcome.
+The code and everything in `assets/` is MIT, see [LICENSE](LICENSE) and [ASSETS.md](ASSETS.md).  Changes are listed in [CHANGELOG.md](CHANGELOG.md). Issues and pull requests are welcome.

@@ -14,7 +14,7 @@ Your `Settings.ini` is ignored by git.
 | `PokemmoTools.ahk` | Entry point. It only `#Include`s the files in `src/` and holds the exe metadata. |
 | `src/Common.ahk` | Shared look (palette, fonts), window helpers, hotkeys, sounds, settings helpers. |
 | `src/Clock.ahk` | Atomic clock (NTP over UDP, HTTPS fallback). |
-| `src/GridOverlay.ahk`, `EggTimer.ahk`, `HoneyTimer.ahk`, `Subway.ahk` | One file per tool. |
+| `src/GridOverlay.ahk`, `EggTimer.ahk`, `HoneyTimer.ahk` | One file per tool. |
 | `src/Media.ahk` | The music buttons in the timers and the `[Media]` hotkeys. |
 | `src/Launcher.ahk`, `Startup.ahk` | The main window and the start-up sequence. |
 | `src/Version.ahk` | `APP_VERSION`. The build replaces it with the release version. |

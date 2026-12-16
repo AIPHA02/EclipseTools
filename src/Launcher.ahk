@@ -6,36 +6,30 @@
 APP_TITLE   := "PokeMMO Tools"
 LAUNCHER_BG := TEMP_PREFIX "background.jpg"
 
-; The picture (assets/background.jpg, 960x1280, 3:4) draws one row per tool, four rows.
+; The picture (assets/background.jpg, 960x1120, 6:7) draws one row per tool, three rows.
 ; These numbers are fractions of the window and must match tools/make_background.py
-; (its pixel values divided by 960 wide / 1280 high).
+; (its pixel values divided by 960 wide / 1120 high).
 LAUNCHER_ROW_X  := 0.041667            ; the rows span 40..920 of 960
 LAUNCHER_ROW_W  := 0.916667
 LAUNCHER_LABEL_X := 0.183333           ; where the text starts, right of the icon (176 of 960)
 LAUNCHER_LABEL_W := 0.708333           ; ...and ends before the chevron (856 of 960)
 LAUNCHER_PIP_RIGHT := 0.041667         ; footer margin on the right (and on the left for the version)
-LAUNCHER_ASPECT := 0.75                ; client width / height (3:4)
-LAUNCHER_PIP_Y := 0.96875              ; vertical centre of the footer line (1240 of 1280)
-LAUNCHER_ROW_H := 0.1125               ; height of every row (144 of 1280)
+LAUNCHER_ASPECT := 6 / 7               ; client width / height (960 x 1120)
+LAUNCHER_PIP_Y := 0.964286             ; vertical centre of the footer line (1080 of 1120)
+LAUNCHER_ROW_H := 0.128571             ; height of every row (144 of 1120)
 LAUNCHER_W := 340, LAUNCHER_H := Round(LAUNCHER_W / LAUNCHER_ASPECT), LAUNCHER_MIN_H := 340
 LAUNCHER_LABEL_H := 22                 ; the label (s11) and the description (s8) are stacked, centred in the row
 LAUNCHER_DESC_H  := 18                 ; (window units, like the other control sizes)
-SUBWAY_DESC_IDLE := "Your clip in a small window"
-SUBWAY_DESC_ON   := Chr(0x25CF) " Playing " Chr(0x00B7) " click to stop"     ; a dot, like a "live" badge
 ; Row text colours. Hover brightens a row a little, a click dims it for a moment (iOS-like feedback
 ; without repainting the picture). The title rests just below white so that hover can lift it.
 LAUNCHER_TITLE_REST  := "E5E5EA"
 LAUNCHER_TITLE_PRESS := "AEAEB2"
 LAUNCHER_DESC_HOVER  := "AEAEB2"
 LAUNCHER_DESC_PRESS  := "636366"
-LAUNCHER_ON_HOVER    := "409CFF"           ; the "Playing" accent, a little lighter under the mouse
-; one row per tool: control name, top (568, 728, 888, 1048 of 1280), label, description, what a click does
-LAUNCHER_LAYOUT := [{name: "Grid", top: 0.44375, text: "Grid Overlay", desc: "Click-through grid for the PC box", open: OpenGridGUI}
-                  , {name: "Egg", top: 0.56875, text: "Egg Timer", desc: "Hatch alert synced to the server tick", open: OpenEggGUI}
-                  , {name: "Honey", top: 0.69375, text: "Honey Tree Timer", desc: "One-hour respawn timer", open: OpenHoneyGUI}
-                  , {name: "Subway", top: 0.81875, text: "Subway Surfers", desc: SUBWAY_DESC_NONE, open: LauncherSubwayClick}]
-subwayRowOn := false                   ; what the Subway row currently shows
-subwayRowText := ""
+; one row per tool: control name, top (568, 728, 888 of 1120), label, description, what a click does
+LAUNCHER_LAYOUT := [{name: "Grid", top: 0.507143, text: "Grid Overlay", desc: "Click-through grid for the PC box", open: OpenGridGUI}
+                  , {name: "Egg", top: 0.65, text: "Egg Timer", desc: "Hatch alert synced to the server tick", open: OpenEggGUI}
+                  , {name: "Honey", top: 0.792857, text: "Honey Tree Timer", desc: "One-hour respawn timer", open: OpenHoneyGUI}]
 launcherRows := Map()                  ; control handle -> name of its row (all three controls of a row)
 launcherHover := ""                    ; row under the mouse ("" = none)
 launcherPressed := ""                  ; row shown pressed for a moment after a click
@@ -82,8 +76,6 @@ BuildLauncher() {
     launcher.OnEvent("Close", LauncherClose)
     ShowRemembered(launcher, "launcher", "w" LAUNCHER_W " h" LAUNCHER_H (startHidden ? " Hide" : ""))
     RefineBackground()
-    RefreshSubwayRow()                        ; "Pick your own clip" or "Your clip", right from the start
-    SetTimer(RefreshSubwayRow, 1000)          ; the clip can also be closed from its own right-click menu
 
     OnMessage(0x0214, OnLauncherSizing)       ; keep the launcher at the picture's shape
     OnMessage(0x200, LauncherMouseMove)       ; WM_MOUSEMOVE: hover
@@ -114,10 +106,7 @@ AddLauncherRow(g, row) {
 PaintLauncherRow(name) {
     state := (name = launcherPressed) ? "press" : (name = launcherHover || name = launcherFocus) ? "hover" : "rest"
     title := (state = "press") ? LAUNCHER_TITLE_PRESS : (state = "hover") ? UI_TEXT : LAUNCHER_TITLE_REST
-    if (name = "Subway" && subwayRowOn)
-        desc := (state = "hover") ? LAUNCHER_ON_HOVER : ACCENT
-    else
-        desc := (state = "press") ? LAUNCHER_DESC_PRESS : (state = "hover") ? LAUNCHER_DESC_HOVER : UI_MUTED
+    desc := (state = "press") ? LAUNCHER_DESC_PRESS : (state = "hover") ? LAUNCHER_DESC_HOVER : UI_MUTED
     launcher[name].SetFont("s11 norm c" title, UI_FONT)
     launcher[name "Desc"].SetFont("s8 norm c" desc, UI_FONT)
     RedrawLauncherRow(name)
@@ -281,27 +270,6 @@ LauncherOnScreen() {
 
 ; "v1.2.3" for a release, "dev" or "dev-abc1234" for a test build.
 VersionText() => RegExMatch(APP_VERSION, "^\d") ? "v" APP_VERSION : APP_VERSION
-
-; The Subway row: show the new state right away instead of on the next one-second check.
-LauncherSubwayClick(*) {
-    ToggleSubway()
-    RefreshSubwayRow()
-}
-
-; The Subway row says when the clip is playing.
-RefreshSubwayRow() {
-    global subwayRowOn, subwayRowText
-    if !IsObject(launcher)
-        return
-    on := IsSubwayOpen() ? true : false
-    text := on ? SUBWAY_DESC_ON : SubwayIdleDesc()
-    if (on = subwayRowOn && text = subwayRowText)
-        return
-    subwayRowOn := on
-    subwayRowText := text
-    launcher["SubwayDesc"].Text := text
-    PaintLauncherRow("Subway")                ; its colour, and the old text drawn away
-}
 
 ; The launcher's X hides it to the tray; the program keeps running (Exit in the tray menu quits).
 LauncherClose(*) {

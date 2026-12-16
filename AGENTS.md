@@ -18,10 +18,10 @@ One exe, built from `PokemmoTools.ahk`. Owner: Yugi
    no AI or session trailers, and no personal email address anywhere in the repo or history.
 3. **Assets:** only add pictures, sounds or video the owner made or has the rights to. No new drawings
    or icons of known copyrighted characters, mascots or logos, and no third-party video or game graphics
-   in the repo. One exception, chosen by the owner and listed honestly in `ASSETS.md`: his own fan
-   drawing in the launcher picture (`assets/drawing.png`, `assets/hero.png`). It is copied unchanged
-   into the picture and never redrawn or re-rendered. The launcher picture and the icon are drawn by `tools/make_background.py` and
-   `tools/make_icon.py` (run `tools/embed_assets.py` after).
+   in the repo. Exceptions chosen by the owner and listed honestly in `ASSETS.md`: his own fan
+   drawing in the launcher picture (`assets/drawing.png`, `assets/hero.png`) and the program icon
+   (`assets/icon.ico`, official artwork). They are copied unchanged and never redrawn or re-rendered.
+   The rows of the launcher picture are drawn by `tools/make_background.py` (run `tools/embed_assets.py` after).
 4. **Releases** are made by Yugi in the GitHub web interface. Agents never create or move tags.
 5. **Never publish untested changes as a release.** Everything goes to `main` first, which builds
    the `nightly` test release, and Yugi tests it.

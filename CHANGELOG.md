@@ -2,9 +2,14 @@
 
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased]
+## [3.0.0] - 2026-12-16
 ### Changed
-- New program icon: a white disc with a flat grid and a small ring in the middle, on a blue square.
+- New program icon: a white disc with a flat grid and a small ring in the middle, on a blue square. It is drawn from scratch (`tools/make_icon.py`), so it is MIT like the code.
+- Version number: 3.0.0 is the first release since 2.0.5 and has no other code changes. The jump marks the end of the icon back-and-forth below.
+
+## [2.0.5] - 2026-12-16
+### Changed
+- The program icon was the old one again. Some antivirus scanners flagged that icon as suspicious (a machine-learning false positive), so 3.0.0 replaces it. Please use 3.0.0 instead of 2.0.5.
 
 ## [2.0.4] - 2026-12-16
 ### Changed

@@ -52,8 +52,8 @@ ApplyHoneyHotkey() {
     return true
 }
 
-; The key must be free and valid. Any key is allowed; a bare typing key only gets a recommendation
-; for a safer one (see HotkeyAdvice). "" (no hotkey) is fine.
+; The key must be free and valid. Any key is allowed, and it also reaches the game (see BindHotkey).
+; "" (no hotkey) is fine.
 HoneyKeyUsable(key) {
     if (key = "")
         return true
@@ -79,8 +79,6 @@ OnHoneyKeyEdit(ctrl, *) {
         return
     }
     honeyStartKey := key
-    if HotkeyIsBareTypingKey(key)
-        ShowTip(HotkeyAdvice(key), 6000)
     try {
         IniWrite(key, CONFIG_FILE, "Honey", "StartKey")
     } catch {
@@ -218,7 +216,7 @@ OpenHoneyGUI(*) {
     card := CanvasCard(g, y)
     y += 8
     AddLabel(g, 20, y, 70, "Start key")
-    AddHint(g, 98, y, 164, "e.g. F8, ^h, ~h").Opt("Right")
+    AddHint(g, 98, y, 164, "e.g. F8, ^h, XButton2").Opt("Right")
     key := AddEdit(g, 270, y, 70, honeyStartKey, "Center vStartKey")
     key.OnEvent("LoseFocus", OnHoneyKeyEdit)
     key.Visible := !honeyCompact           ; cut off in compact view: Tab must not reach it there

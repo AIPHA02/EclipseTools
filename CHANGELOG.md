@@ -13,7 +13,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 - Grid Overlay: the toggle key is set by clicking the box and pressing the key; **Works everywhere** limits it to PokeMMO.exe when unticked.
 
 ### Changed
-- Hotkeys: any key can be used; a plain typing key (letter, digit, Space) gets a tip recommending `~`, a modifier or an F-key.
+- Hotkeys: any key can be used. The egg, honey and grid keys are global and also reach the program in focus, so no `~` is needed and a plain letter still types.
 - Sound rows have roomier buttons and show the full file name on hover.
 - The launcher's X hides it to the tray instead of quitting. **Exit** in the tray menu quits (and asks first while a timer runs).
 

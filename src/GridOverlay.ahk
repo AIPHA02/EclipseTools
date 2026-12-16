@@ -456,10 +456,7 @@ CaptureToggleKey(ih, vk, sc) {
         . (GetKeyState("Shift") ? "+" : "") (GetKeyState("LWin") || GetKeyState("RWin") ? "#" : "")
     key := mods name
     EndToggleKeyCapture(key)
-    if (gridEdits["global"].Value = 1 && GridKeyTypes(key))   ; allowed, but recommend a safer key
-        ShowTip(HotkeyAdvice(key), 6000)
-    else
-        ShowTip("Set to " key " · press Save", 2500)
+    ShowTip("Set to " key " · press Save", 2500)
 }
 
 ; The time ran out. (A capture that was stopped is no longer gridKeyCapture: nothing to do.)
@@ -500,24 +497,6 @@ GridCaptureWatch() {
         && DllCall("GetFocus", "Ptr") = gridEdits["toggle"].Hwnd
     if !ok
         EndToggleKeyCapture()
-}
-
-; True for a key that types something: a letter, digit or other single character, Space, a numpad
-; digit, with no modifier or only Shift. Grabbed everywhere, it would stop that key from typing.
-GridKeyTypes(key) {
-    if (StrLen(key) = 1)
-        return true
-    if (InStr(key, " & ") || !RegExMatch(key, "^([~*$<>^!+#]*?)([^~*$<>^!+#].*|.)$", &m))
-        return false
-    if RegExMatch(m[1], "[\^!#]")
-        return false
-    name := m[2]
-    try {
-        full := GetKeyName(name)
-        if (full != "")
-            name := full
-    }
-    return StrLen(name) = 1 || name = "Space" || RegExMatch(name, "i)^Numpad\d$")
 }
 
 ; ============================================================================
@@ -1320,9 +1299,6 @@ ApplyGridEditor(fromSave := false) {
         gridEdits["toggle"].Value := gridToggleKey
         return false
     }
-    if (gridEdits["global"].Value = 1 && GridKeyTypes(newKey))
-        ShowTip(HotkeyAdvice(newKey) " Or untick 'Works everywhere'.", 7000)
-
     gridToggleKey := newKey
     gridToggleGlobal := gridEdits["global"].Value = 1
     if IsObject(gridOverlay)                      ; a grid is on screen: the new key works at once

@@ -459,10 +459,7 @@ OnEggHotkeyEdit(slot, ctrl, *) {
         eggOneMinKey := key
     SaveEggSettings()
     ShowEggHotkeyLabels()
-    if HotkeyIsBareTypingKey(key)                  ; allowed, but recommend a safer key
-        ShowTip(HotkeyAdvice(key), 6000)
-    else
-        ShowTip(((slot = "eggReset") ? "Start hatching: " : "Missed tick: ") (key = "" ? "none" : key), 1500)
+    ShowTip(((slot = "eggReset") ? "Start hatching: " : "Missed tick: ") (key = "" ? "none" : key), 1500)
 }
 
 ; The buttons show their hotkey.

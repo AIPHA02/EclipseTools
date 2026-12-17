@@ -2,7 +2,7 @@
 
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
-## [3.0.1] - 2026-12-17
+## [Unreleased]
 ### Changed
 - Timer alerts flash for 3 seconds instead of until you open the window, and the window's title bar now flashes too.
 

@@ -165,7 +165,7 @@ EggTick() {
                 eggHatched += 1
                 SetTimer(SaveEggSettings, -400)
                 PlayAlertSound("hatch")
-                try FlashTaskbar(eggGui)
+                try FlashAlert(eggGui)
                 passed := EggGoalPassed()
                 if (passed > eggGoalWarned) {        ; a new warning point was reached (skipped ones count as passed)
                     eggGoalWarned := passed
@@ -197,7 +197,7 @@ EggTick() {
         if (remain <= eggAlertSecs * 1000 && !eggAlerted) {   ; once per cycle (reset re-arms it)
             eggAlerted := true
             PlayAlertSound("headsUp")
-            try FlashTaskbar(eggGui)
+            try FlashAlert(eggGui)
         }
     }
     if WindowDrawn(eggGui)                         ; a hidden or minimized window needs no redraw (next tick catches up)

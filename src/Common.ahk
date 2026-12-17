@@ -357,22 +357,67 @@ WindowDrawn(g) {
     return false
 }
 
-; Flashes the window's taskbar button (and caption) until the window is brought to the front, so an
-; alert is noticed while a game covers the screen. Does nothing for a missing or closed window.
-FlashTaskbar(g) {
+; An alert flashes for FLASH_MS, so it is noticed while a game covers the screen: the taskbar button
+; (and caption) unless the window has focus, and the window itself while it can be seen.
+FlashAlert(g) {
+    static FLASH_MS := 3000, running := Map()
     try {
         if !IsObject(g)
             return
         hwnd := g.Hwnd
-        if (!hwnd || !DllCall("IsWindow", "Ptr", hwnd) || WinActive("ahk_id " hwnd))
+        if (!hwnd || !DllCall("IsWindow", "Ptr", hwnd))
             return
-        size := (A_PtrSize = 8) ? 32 : 20                   ; FLASHWINFO, padded like the C struct
-        fi := Buffer(size, 0)
-        NumPut("UInt", size, fi, 0)                         ; cbSize
-        NumPut("Ptr", hwnd, fi, A_PtrSize)                  ; hwnd
-        NumPut("UInt", 0xF, "UInt", 0, "UInt", 0, fi, A_PtrSize * 2)   ; FLASHW_ALL | FLASHW_TIMERNOFG, count, timeout
-        DllCall("FlashWindowEx", "Ptr", fi)
+        if running.Has(hwnd)                        ; a new alert starts the three seconds again
+            StopFlash(running, hwnd)
+        if !WinActive("ahk_id " hwnd)
+            FlashTaskbarButton(hwnd, 7)             ; FLASHW_ALL | FLASHW_TIMER: until stopped
+        ; a see-through sheet over the window; clicks go through it (E0x20), E0x80000 = layered
+        sheet := Gui("-Caption +ToolWindow -DPIScale +E0x80020 +Owner" hwnd)
+        sheet.BackColor := ACCENT
+        DllCall("SetLayeredWindowAttributes", "Ptr", sheet.Hwnd, "UInt", 0, "UChar", 110, "UInt", 2)
+        flash := {sheet: sheet, start: A_TickCount}
+        flash.timer := () => BlinkFlash(running, hwnd, g, FLASH_MS)
+        running[hwnd] := flash
+        SetTimer(flash.timer, 100)
+        BlinkFlash(running, hwnd, g, FLASH_MS)
     }
+}
+
+; Shows and hides the sheet every 400 ms, following the window if it moves.
+BlinkFlash(running, hwnd, g, duration) {
+    if !running.Has(hwnd)
+        return
+    flash := running[hwnd]
+    elapsed := A_TickCount - flash.start
+    if (elapsed >= duration) {
+        StopFlash(running, hwnd)
+        return
+    }
+    try {
+        rect := Buffer(16, 0)                       ; the visible frame, without the shadow border
+        if (Mod(elapsed // 400, 2) = 0 && WindowDrawn(g)
+            && !DllCall("dwmapi\DwmGetWindowAttribute", "Ptr", hwnd, "UInt", 9, "Ptr", rect, "UInt", 16)) {
+            x := NumGet(rect, 0, "Int"), y := NumGet(rect, 4, "Int")
+            flash.sheet.Show(Format("NA x{} y{} w{} h{}", x, y, NumGet(rect, 8, "Int") - x, NumGet(rect, 12, "Int") - y))
+        } else
+            flash.sheet.Hide()
+    }
+}
+
+StopFlash(running, hwnd) {
+    flash := running.Delete(hwnd)
+    SetTimer(flash.timer, 0)
+    try flash.sheet.Destroy()
+    try FlashTaskbarButton(hwnd, 0)                 ; FLASHW_STOP
+}
+
+FlashTaskbarButton(hwnd, flags) {
+    size := (A_PtrSize = 8) ? 32 : 20               ; FLASHWINFO, padded like the C struct
+    fi := Buffer(size, 0)
+    NumPut("UInt", size, fi, 0)                     ; cbSize
+    NumPut("Ptr", hwnd, fi, A_PtrSize)              ; hwnd
+    NumPut("UInt", flags, "UInt", 0, "UInt", 0, fi, A_PtrSize * 2)   ; flags, count, timeout
+    DllCall("FlashWindowEx", "Ptr", fi)
 }
 
 AddLabel(g, x, y, w, text) {                             ; row label, like an iOS list row

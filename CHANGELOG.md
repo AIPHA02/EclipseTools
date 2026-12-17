@@ -2,6 +2,10 @@
 
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+### Changed
+- Timer alerts flash for 3 seconds instead of until you open the window, and the window itself now flashes too.
+
 ## [3.0.0] - 2026-12-16
 ### Changed
 - New program icon: a white disc with a flat grid and a small ring in the middle, on a blue square. It is drawn from scratch (`tools/make_icon.py`), so it is MIT like the code.

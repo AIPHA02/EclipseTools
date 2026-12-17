@@ -50,7 +50,7 @@ Download `PokemmoTools.exe` from the [latest release](../../releases/latest), pu
 - **Missed tick:** you missed a tick? The timer jumps to the next server tick, so the egg hatches there instead of a full cycle later.
 - **Stop** ends the cycle. Closing the window (X) hides it and the timer and its hotkeys keep running; open the window again from the launcher. Minimize keeps it in the taskbar.
 - **Method:** *Flame Body* = 5 ticks, *Flame Body + donator* = 4 ticks.
-- **Heads-up (seconds):** how early the warning sound plays (1–120, default 10). A different sound plays at the hatch. Both flash the taskbar button.
+- **Heads-up (seconds):** how early the warning sound plays (1–120, default 10). A different sound plays at the hatch. Both flash the window and its taskbar button for 3 seconds.
 - **Tick:** a softer sound (60 % volume) on every server tick. Untick it to turn it off.
 - **Hotkeys:** **Start hatching** `F2` and **Missed tick** `F3` work while the game has focus, from the moment the program starts, also while the Egg Timer window is hidden. Change them in the window (a field applies when you click elsewhere, and a tip confirms it), or leave a field empty for none. Any key can be used (examples: `F2`, `^r` for Ctrl+R, `XButton1`). The keys are global and also reach the program you are in, including the game, so a plain letter still types; there is no need to write `~`.
 - **Hatched** counts the eggs you hatched (8 per hatch). The count is kept when you close the program (`[Egg] HatchedEggs` in `Settings.ini`). The compact view shows it at the top, e.g. "580 eggs hatched". **Goal (eggs)** is your own target (0–9999, default 600, 0 = off). The compact view then shows e.g. "580 / 600 eggs", and you get a warning before the goal, one hatch at a time: **Warnings** (0–5, default 2, next to the goal) sets how many; each warning is one hatch (8 eggs) apart. With 2, you hear a warning sound two hatches (16 eggs) before the goal and again one hatch before it, and "2 egg hatches left" or "1 egg hatch left" shows in the compact view for 8 seconds, so you can get your boxes ready. Warnings that would fall at 0 eggs or below are skipped. **Reset** sets the count to 0 and arms the warnings again; from 16 eggs on it asks "Sure?" and resets on the second click within 3 seconds.
@@ -60,7 +60,7 @@ Download `PokemmoTools.exe` from the [latest release](../../releases/latest), pu
 
 <p align="center"><img src="docs/images/honey-timer-full.png" alt="The Honey Tree Timer, full view" width="260"></p>
 
-- Press **Start** when you put honey on the first tree of your route. The timer runs for exactly one hour, then plays a sound and flashes the taskbar button.
+- Press **Start** when you put honey on the first tree of your route. The timer runs for exactly one hour, then plays a sound and flashes the window and its taskbar button for 3 seconds.
 - **Restart** (while running) starts the hour again; **Clear** stops it.
 - **Start key** (optional, empty by default): a hotkey that does the same as **Start** / **Restart**, everywhere, also in the game and while the window is closed. Type it in AutoHotkey style, e.g. `F8` or `^!h` for Ctrl+Alt+H; the same advice applies as for the Egg hotkeys. It is applied when you leave the field.
 - **Warn:** an early warning 0–30 minutes before the respawn (0 = off).

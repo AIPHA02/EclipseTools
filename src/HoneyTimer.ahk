@@ -2,7 +2,7 @@
 ;  Honey Tree Timer
 ;  A honey tree respawns its Pokemon exactly 1 hour after you use honey. Press
 ;  Start when you put honey on the first tree of your route; a sound plays
-;  when the hour is over (once, and the window and taskbar button flash). Optionally it warns
+;  when the hour is over (once, and the title bar and taskbar button flash). Optionally it warns
 ;  a few minutes earlier. An optional global hotkey ([Honey] StartKey) does the same as
 ;  Start / Restart, also while the window is hidden. Uses the atomic clock. The end time is saved, so closing
 ;  the program does not lose a running timer; the window's X only minimizes it.

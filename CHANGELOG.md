@@ -4,7 +4,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 ## [3.0.1] - 2026-12-17
 ### Changed
-- Timer alerts flash for 3 seconds instead of until you open the window, and the window itself now flashes too.
+- Timer alerts flash for 3 seconds instead of until you open the window, and the window's title bar now flashes too.
 
 ## [3.0.0] - 2026-12-16
 ### Changed

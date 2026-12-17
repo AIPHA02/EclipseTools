@@ -58,7 +58,7 @@ Download `PokemmoTools.exe` from the [latest release](../../releases/latest), pu
 
 ## Honey Tree Timer
 
-<p align="center"><img src="docs/images/honey-timer-full.png" alt="The Honey Tree Timer, full view" width="260"> <img src="docs/images/honey-timer-compact.png" alt="The Honey Tree Timer, compact view" width="260"></p>
+<p align="center"><img src="docs/images/honey-timer-full.png" alt="The Honey Tree Timer, full view" width="260"></p>
 
 - Press **Start** when you put honey on the first tree of your route. The timer runs for exactly one hour, then plays a sound and flashes the taskbar button.
 - **Restart** (while running) starts the hour again; **Clear** stops it.

@@ -5,7 +5,7 @@ The source code is under the [MIT licence](LICENSE). Not everything in `assets/`
 | File | What it is | Terms |
 |---|---|---|
 | `assets/sounds/*.wav` | The heads-up, tick, hatch and honey sounds, synthesised for this project. | MIT |
-| `assets/hero.png`, `assets/background.jpg` | The launcher picture (an original ringed planet over a grid, echoing the icon), drawn from scratch by `tools/make_hero.py`, and the full launcher card built from it by `tools/make_background.py` (the rows are drawn there). | MIT |
+| `assets/hero.png`, `assets/background.jpg` | The launcher picture (an original aurora with a luminous ring, echoing the icon), drawn from scratch by `tools/make_hero.py`, and the full launcher card built from it by `tools/make_background.py` (the rows are drawn there). | MIT |
 | `assets/icon.ico` | The program icon (a white disc with a flat 4x4 grid and a small ring in the middle, on a blue square), drawn by `tools/make_icon.py`. | MIT |
 | `docs/images/*.png` | Screenshots for the README. Some show PokeMMO's interface. | The program's own windows: MIT. Game graphics belong to their owners. |
 

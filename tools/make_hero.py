@@ -1,195 +1,263 @@
 #!/usr/bin/env python3
 """Draw the launcher picture (assets/hero.png, 880x496) from scratch.
 
-An original illustration for this project: a little ringed planet above a
-perspective grid, in the app's blue palette, echoing the program icon (a disc
-with a grid and a ring). It contains no third-party or game artwork, so it is
-MIT like the code (see ASSETS.md).
+An original illustration for this project, direction "Aurora / glass": a soft
+aurora gradient-mesh of blues and teal over deep navy, a faint woven grid, and
+one luminous ring with a frosted-glass centre, echoing the program icon's ring.
+No third-party or game artwork, so it is MIT like the code (see ASSETS.md).
 
 Needs:  pip install cairocffi numpy pillow
-Usage:  python tools/make_hero.py     then   python tools/make_background.py   then   python tools/embed_assets.py
+Usage:  python tools/make_hero.py   then   python tools/make_background.py   then   python tools/embed_assets.py
 """
 import math
 from pathlib import Path
 
-import cairocffi as cairo
 import numpy as np
+import cairocffi as cairo
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "hero.png"
-W, H = 880, 496
-SCALE = 2                                  # render big, then shrink for clean edges
-
-# palette, keyed to the UI accent (0A84FF) and the icon's blue square
-SKY_TOP = (0x07, 0x14, 0x2E)
-SKY_BOT = (0x0B, 0x24, 0x4C)
-GRID = (0x3A, 0x7B, 0xD6)
-HALO = (0x4F, 0xA8, 0xFF)
-DISC_TOP = (0xFF, 0xFF, 0xFF)
-DISC_BOT = (0xCF, 0xE4, 0xFF)
-RING = (0xBF, 0xDE, 0xFF)
-STAR = (0xFF, 0xFF, 0xFF)
 
 
-def c01(rgb, a=1.0):
-    return (rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, a)
+# ---- geometry ----------------------------------------------------------
+OUT_W, OUT_H = 880, 496
+SS = 2                      # supersample factor
+W, H = OUT_W * SS, OUT_H * SS   # 1760 x 992
+
+# ---- palette -----------------------------------------------------------
+NAVY_DEEP = (0x06/255, 0x0b/255, 0x18/255)   # deepest ground
+NAVY      = (0x0a/255, 0x12/255, 0x28/255)
+BLUE      = (0x0A/255, 0x84/255, 0xFF/255)    # #0A84FF
+BLUE_LT   = (0x4F/255, 0xA8/255, 0xFF/255)    # #4FA8FF
+TEAL      = (0x30/255, 0xD1/255, 0x58/255)    # #30D158 teal-green hint
 
 
-def sky(c):
-    g = cairo.LinearGradient(0, 0, 0, H)
-    g.add_color_stop_rgba(0, *c01(SKY_TOP))
-    g.add_color_stop_rgba(1, *c01(SKY_BOT))
-    c.rectangle(0, 0, W, H)
-    c.set_source(g)
-    c.fill()
+def lerp(a, b, t):
+    return a + (b - a) * t
 
 
-def grid(c, horizon, vx):
-    """A perspective floor below the horizon, lines converging on the vanishing point."""
-    c.save()
-    c.rectangle(0, horizon, W, H - horizon)
-    c.clip()
-    c.set_line_width(1.4)
-    # converging verticals
-    for i in range(-10, 11):
-        x_far = vx + i * 24
-        x_near = vx + i * 150
-        fade = max(0.0, 0.30 - abs(i) * 0.018)
-        c.set_source_rgba(*c01(GRID, fade))
-        c.move_to(x_far, horizon)
-        c.line_to(x_near, H)
-        c.stroke()
-    # receding horizontals, spacing growing toward the viewer
-    y = horizon
-    step = 6.0
+# ---- 1. gradient-mesh aurora background (numpy) ------------------------
+def aurora_background(w, h):
+    """Smooth multi-blob radial aurora over a vertical navy gradient."""
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    nx = xx / w
+    ny = yy / h
+
+    # base vertical navy gradient (slightly brighter top-left)
+    base = np.empty((h, w, 3), np.float32)
+    vt = ny  # 0 top -> 1 bottom
+    for c in range(3):
+        base[..., c] = lerp(NAVY[c], NAVY_DEEP[c], vt)
+
+    # soft radial blobs of colored light. (cx,cy in 0..1, radius, color, strength)
+    blobs = [
+        (0.30, 0.30, 0.55, BLUE,    0.75),
+        (0.68, 0.40, 0.48, BLUE_LT, 0.60),
+        (0.55, 0.72, 0.52, TEAL,    0.28),
+        (0.15, 0.80, 0.45, BLUE,    0.25),
+        (0.85, 0.78, 0.40, BLUE_LT, 0.22),
+    ]
+    out = base.copy()
+    for cx, cy, rad, col, strength in blobs:
+        d2 = ((nx - cx) * (w / h)) ** 2 + (ny - cy) ** 2   # aspect-corrected
+        # smooth gaussian-ish falloff
+        g = np.exp(-d2 / (2 * (rad * 0.5) ** 2)).astype(np.float32)
+        g *= strength
+        for c in range(3):
+            # screen-ish additive blend toward the color
+            out[..., c] = out[..., c] + (col[c] - out[..., c] * col[c]) * g
+
+    # subtle top vignette brighten + bottom darken for depth
+    vig = (1.0 - ((nx - 0.5) ** 2 + (ny - 0.45) ** 2) * 0.55).clip(0.55, 1.0)
+    out *= vig[..., None]
+
+    np.clip(out, 0.0, 1.0, out=out)
+
+    # dither to kill banding, then to 8-bit
+    noise = (np.random.random((h, w, 1)).astype(np.float32) - 0.5) * (1.5 / 255.0)
+    out = out + noise
+    np.clip(out, 0.0, 1.0, out=out)
+    arr = (out * 255.0 + 0.5).astype(np.uint8)
+    # add alpha channel
+    rgba = np.dstack([arr, np.full((h, w), 255, np.uint8)])
+    return np.ascontiguousarray(rgba)
+
+
+# ---- cairo surface from numpy -----------------------------------------
+def surface_from_rgba(rgba):
+    h, w = rgba.shape[:2]
+    # cairo ARGB32 premultiplied, little-endian BGRA
+    bgra = np.empty_like(rgba)
+    bgra[..., 0] = rgba[..., 2]
+    bgra[..., 1] = rgba[..., 1]
+    bgra[..., 2] = rgba[..., 0]
+    bgra[..., 3] = rgba[..., 3]
+    data = bytearray(bgra.tobytes())
+    stride = cairo.ImageSurface.format_stride_for_width(cairo.FORMAT_ARGB32, w)
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h, data, stride)
+    return surf, data
+
+
+def main():
+    np.random.seed(7)
+    bg = aurora_background(W, H)
+    surface, _buf = surface_from_rgba(bg)
+    ctx = cairo.Context(surface)
+    ctx.set_antialias(cairo.ANTIALIAS_BEST)
+
+    cx, cy = W * 0.5, H * 0.47
+
+    # ---- 2. faint woven grid texture ----------------------------------
+    # perspective-ish fade: grid brighter near center, dissolving outward
+    ctx.save()
+    grid_step = 44 * SS
+    # radial mask via clipping with a soft overlay: draw lines with low alpha,
+    # modulated by distance using multiple passes isn't trivial in cairo, so
+    # vary alpha per line by its distance from center.
+    maxd = math.hypot(W, H) * 0.5
+    ctx.set_line_width(1.0 * SS)
+    # vertical lines
+    x = grid_step / 2
+    while x < W:
+        d = abs(x - cx) / (W * 0.5)
+        a = max(0.0, 0.10 * (1.0 - d * 0.9))
+        ctx.set_source_rgba(BLUE_LT[0], BLUE_LT[1], BLUE_LT[2], a)
+        ctx.move_to(x, 0)
+        ctx.line_to(x, H)
+        ctx.stroke()
+        x += grid_step
+    # horizontal lines
+    y = grid_step / 2
     while y < H:
-        t = (y - horizon) / (H - horizon)
-        c.set_source_rgba(*c01(GRID, 0.05 + 0.22 * t))
-        c.move_to(0, y)
-        c.line_to(W, y)
-        c.stroke()
-        step *= 1.34
-        y += step
-    c.restore()
+        d = abs(y - cy) / (H * 0.5)
+        a = max(0.0, 0.10 * (1.0 - d * 0.9))
+        ctx.set_source_rgba(BLUE_LT[0], BLUE_LT[1], BLUE_LT[2], a)
+        ctx.move_to(0, y)
+        ctx.line_to(W, y)
+        ctx.stroke()
+        y += grid_step
+    ctx.restore()
 
+    # ---- 3. the luminous ring -----------------------------------------
+    R = H * 0.30          # ring radius
+    ring_w = R * 0.11     # ring thickness
 
-def stars(c, horizon):
-    rng = np.random.default_rng(7)
-    for _ in range(90):
-        x = rng.uniform(0, W)
-        y = rng.uniform(0, horizon - 10)
-        r = rng.uniform(0.5, 2.1)
-        a = rng.uniform(0.15, 0.85) * (1 - y / horizon) ** 0.5
-        c.set_source_rgba(*c01(STAR, a))
-        c.arc(x, y, r, 0, 2 * math.pi)
-        c.fill()
+    # 3a. outer glow / aura behind the ring (soft radial)
+    ctx.save()
+    glow = cairo.RadialGradient(cx, cy, R * 0.55, cx, cy, R * 1.9)
+    glow.add_color_stop_rgba(0.0, BLUE_LT[0], BLUE_LT[1], BLUE_LT[2], 0.45)
+    glow.add_color_stop_rgba(0.45, BLUE[0], BLUE[1], BLUE[2], 0.22)
+    glow.add_color_stop_rgba(1.0, BLUE[0], BLUE[1], BLUE[2], 0.0)
+    ctx.set_source(glow)
+    ctx.arc(cx, cy, R * 1.9, 0, 2 * math.pi)
+    ctx.fill()
+    ctx.restore()
 
+    # 3b. frosted-glass disc inside the ring
+    ctx.save()
+    ctx.arc(cx, cy, R - ring_w * 0.5, 0, 2 * math.pi)
+    ctx.clip()
+    disc = cairo.RadialGradient(cx, cy - R * 0.25, R * 0.1,
+                                cx, cy + R * 0.3, R * 1.3)
+    disc.add_color_stop_rgba(0.0, 0.62, 0.80, 1.0, 0.22)
+    disc.add_color_stop_rgba(0.55, BLUE[0], BLUE[1], BLUE[2], 0.10)
+    disc.add_color_stop_rgba(1.0, NAVY_DEEP[0], NAVY_DEEP[1], NAVY_DEEP[2], 0.14)
+    ctx.set_source(disc)
+    ctx.paint()
+    # a soft diagonal glass highlight streak inside the disc
+    hl = cairo.LinearGradient(cx - R, cy - R, cx + R * 0.3, cy + R * 0.3)
+    hl.add_color_stop_rgba(0.0, 1.0, 1.0, 1.0, 0.0)
+    hl.add_color_stop_rgba(0.42, 1.0, 1.0, 1.0, 0.16)
+    hl.add_color_stop_rgba(0.55, 1.0, 1.0, 1.0, 0.0)
+    ctx.set_source(hl)
+    ctx.paint()
+    ctx.restore()
 
-def halo(c, cx, cy, r):
-    g = cairo.RadialGradient(cx, cy, 0, cx, cy, r)
-    g.add_color_stop_rgba(0, *c01(HALO, 0.55))
-    g.add_color_stop_rgba(0.5, *c01(HALO, 0.18))
-    g.add_color_stop_rgba(1, *c01(HALO, 0.0))
-    c.set_source(g)
-    c.arc(cx, cy, r, 0, 2 * math.pi)
-    c.fill()
+    # 3c. the ring stroke itself — conic-like multi-stop via angular sampling
+    # cairo has no conic gradient; emulate by drawing short arc segments that
+    # blend blue -> light blue -> teal -> blue around the circle.
+    def ring_color(t):  # t 0..1 around circle
+        # keyframes: blue, light-blue, teal, light-blue, blue
+        stops = [
+            (0.00, BLUE),
+            (0.28, BLUE_LT),
+            (0.50, TEAL),
+            (0.72, BLUE_LT),
+            (1.00, BLUE),
+        ]
+        for i in range(len(stops) - 1):
+            t0, c0 = stops[i]
+            t1, c1 = stops[i + 1]
+            if t0 <= t <= t1:
+                f = (t - t0) / (t1 - t0)
+                return tuple(lerp(c0[k], c1[k], f) for k in range(3))
+        return BLUE
 
+    ctx.save()
+    ctx.set_line_width(ring_w)
+    ctx.set_line_cap(cairo.LINE_CAP_BUTT)
+    N = 720
+    start_ang = -math.pi / 2  # start at top
+    for i in range(N):
+        t0 = i / N
+        t1 = (i + 1) / N
+        a0 = start_ang + t0 * 2 * math.pi
+        a1 = start_ang + t1 * 2 * math.pi + 0.004  # tiny overlap, no seams
+        col = ring_color(t0)
+        ctx.set_source_rgba(col[0], col[1], col[2], 0.98)
+        ctx.arc(cx, cy, R, a0, a1)
+        ctx.stroke()
+    ctx.restore()
 
-def ring_path(c, cx, cy, rx, ry, tilt):
-    c.save()
-    c.translate(cx, cy)
-    c.rotate(tilt)
-    c.scale(rx, ry)
-    c.arc(0, 0, 1, 0, 2 * math.pi)
-    c.restore()
+    # 3d. bright inner + outer rim lines on the ring for a crisp glass edge
+    ctx.save()
+    ctx.set_line_width(1.6 * SS)
+    ctx.set_source_rgba(0.85, 0.93, 1.0, 0.55)
+    ctx.arc(cx, cy, R - ring_w * 0.5, 0, 2 * math.pi)
+    ctx.stroke()
+    ctx.set_source_rgba(0.85, 0.93, 1.0, 0.30)
+    ctx.arc(cx, cy, R + ring_w * 0.5, 0, 2 * math.pi)
+    ctx.stroke()
+    ctx.restore()
 
+    # 3e. a few floating specular glints / soft particles for premium feel
+    ctx.save()
+    rng = np.random.RandomState(42)
+    for _ in range(26):
+        ang = rng.uniform(0, 2 * math.pi)
+        rr = R * rng.uniform(1.05, 1.75)
+        px = cx + math.cos(ang) * rr
+        py = cy + math.sin(ang) * rr * 0.9
+        sz = rng.uniform(1.0, 3.0) * SS
+        a = rng.uniform(0.10, 0.45)
+        pg = cairo.RadialGradient(px, py, 0, px, py, sz * 3)
+        pg.add_color_stop_rgba(0.0, 0.8, 0.9, 1.0, a)
+        pg.add_color_stop_rgba(1.0, 0.8, 0.9, 1.0, 0.0)
+        ctx.set_source(pg)
+        ctx.arc(px, py, sz * 3, 0, 2 * math.pi)
+        ctx.fill()
+    ctx.restore()
 
-def ring_stroke(c, cx, cy, rx, ry, tilt, width, a, half=None):
-    c.save()
-    if half is not None:
-        c.rectangle(0, cy if half == "front" else 0, W, cy if half == "back" else H - cy)
-        c.clip()
-    c.set_line_width(width)
-    c.set_source_rgba(*c01(RING, a))
-    ring_path(c, cx, cy, rx, ry, tilt)
-    c.stroke()
-    c.restore()
+    # ---- flush and downscale ------------------------------------------
+    surface.flush()
+    buf = surface.get_data()
+    arr = np.ndarray((H, W, 4), dtype=np.uint8, buffer=buf).copy()
+    # BGRA (premultiplied) -> RGBA straight
+    rgba = np.empty_like(arr)
+    rgba[..., 0] = arr[..., 2]
+    rgba[..., 1] = arr[..., 1]
+    rgba[..., 2] = arr[..., 0]
+    rgba[..., 3] = arr[..., 3]
+    img = Image.fromarray(rgba, "RGBA").convert("RGB")
+    img = img.resize((OUT_W, OUT_H), Image.LANCZOS)
+    out_path = str(OUT)
+    img.save(out_path)
 
-
-def disc(c, cx, cy, r):
-    g = cairo.LinearGradient(0, cy - r, 0, cy + r)
-    g.add_color_stop_rgba(0, *c01(DISC_TOP))
-    g.add_color_stop_rgba(1, *c01(DISC_BOT))
-    c.set_source(g)
-    c.arc(cx, cy, r, 0, 2 * math.pi)
-    c.fill()
-    # a faint grid on the disc, nodding to the Grid Overlay and the icon
-    c.save()
-    c.arc(cx, cy, r, 0, 2 * math.pi)
-    c.clip()
-    c.set_line_width(1.2)
-    c.set_source_rgba(*c01(GRID, 0.22))
-    for k in range(-3, 4):
-        c.move_to(cx + k * r / 3.2, cy - r)
-        c.line_to(cx + k * r / 3.2, cy + r)
-        c.move_to(cx - r, cy + k * r / 3.2)
-        c.line_to(cx + r, cy + k * r / 3.2)
-    c.stroke()
-    # a small ring mark near the centre, like the icon
-    c.set_line_width(3.2)
-    c.set_source_rgba(*c01(GRID, 0.5))
-    c.arc(cx, cy, r * 0.28, 0, 2 * math.pi)
-    c.stroke()
-    c.restore()
-    # soft top-left sheen
-    sg = cairo.RadialGradient(cx - r * 0.35, cy - r * 0.4, 0, cx - r * 0.35, cy - r * 0.4, r * 1.1)
-    sg.add_color_stop_rgba(0, 1, 1, 1, 0.45)
-    sg.add_color_stop_rgba(1, 1, 1, 1, 0.0)
-    c.save()
-    c.arc(cx, cy, r, 0, 2 * math.pi)
-    c.clip()
-    c.set_source(sg)
-    c.paint()
-    c.restore()
-
-
-def vignette(c):
-    g = cairo.RadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.75)
-    g.add_color_stop_rgba(0, 0, 0, 0, 0.0)
-    g.add_color_stop_rgba(1, 0, 0, 0, 0.35)
-    c.set_source(g)
-    c.rectangle(0, 0, W, H)
-    c.fill()
-
-
-def build():
-    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W * SCALE, H * SCALE)
-    c = cairo.Context(s)
-    c.scale(SCALE, SCALE)
-    c.set_antialias(cairo.ANTIALIAS_BEST)
-
-    horizon = 322
-    vx = W / 2
-    cx, cy, r = W / 2, 214, 96
-    rx, ry, tilt = 168, 150, math.radians(-16)
-
-    sky(c)
-    stars(c, horizon)
-    grid(c, horizon, vx)
-    halo(c, cx, cy, 250)
-    ring_stroke(c, cx, cy, rx, ry, tilt, 13, 0.85, half="back")
-    disc(c, cx, cy, r)
-    ring_stroke(c, cx, cy, rx, ry, tilt, 13, 0.95, half="front")
-    vignette(c)
-
-    s.flush()
-    buf = np.frombuffer(s.get_data(), np.uint8).reshape(H * SCALE, s.get_stride() // 4, 4)[:, :W * SCALE]
-    rgb = buf[:, :, [2, 1, 0]].copy()                       # cairo BGRA -> RGB
-    img = Image.fromarray(rgb, "RGB").resize((W, H), Image.LANCZOS)
-    img.save(OUT)
-    print(OUT, OUT.stat().st_size, "bytes")
+    chk = Image.open(out_path)
+    print("saved:", out_path)
+    print("size:", chk.size)
 
 
 if __name__ == "__main__":
-    build()
+    main()

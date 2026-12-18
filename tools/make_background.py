@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Redraw the rows of the launcher picture (assets/background.jpg, 960x1120, three rows).
 
-Layout, top to bottom: a card with the author's pencil drawing (assets/hero.png, copied unchanged and
-never redrawn), three rows (Grid, Egg, Honey) with a coloured icon and a chevron, and a quiet footer for
-the version and the pin toggle. The drawing is the author's own and not MIT (see ASSETS.md).
+Layout, top to bottom: a card with the hero art (assets/hero.png, drawn by tools/make_hero.py and copied
+in unchanged), three rows (Grid, Egg, Honey) with a coloured icon and a chevron, and a quiet footer for
+the version and the pin toggle. The hero art is original and MIT (see ASSETS.md).
 The labels and their descriptions are NOT in the picture: src/Launcher.ahk
 puts real Text controls on the rows, so they use the same font as the other windows.
 
@@ -165,7 +165,7 @@ def ui_layer():
 
 
 def build(out):
-    """The launcher picture: the black ground, the author's drawing in the top card, and the rows."""
+    """The launcher picture: the black ground, the hero art in the top card, and the rows."""
     hx, hy, hw, hh = HERO
     hero = Image.open(ROOT / "assets" / "hero.png").convert("RGB")
     if hero.size != (hw, hh):

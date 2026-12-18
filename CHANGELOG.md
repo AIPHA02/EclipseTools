@@ -2,9 +2,10 @@
 
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased]
+## [3.0.1] - 2026-12-18
 ### Changed
-- Timer alerts flash for 3 seconds instead of until you open the window, and the window's title bar now flashes too.
+- Timer alerts now flash the window's title bar and the taskbar button for 3 seconds, then stop on their own (before: the taskbar button flashed until you opened the window).
+- New launcher artwork, drawn from scratch (`tools/make_hero.py`). Every picture and sound in the build is now MIT, so the project can use open-source code signing.
 
 ## [3.0.0] - 2026-12-16
 ### Changed

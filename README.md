@@ -133,4 +133,4 @@ To build the exe yourself, compile `PokemmoTools.ahk` with Ahk2Exe, AutoHotkey's
 
 ## Licence and assets
 
-The code and the pictures, sounds and launcher art in `assets/` are all MIT, see [LICENSE](LICENSE) and [ASSETS.md](ASSETS.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md). Issues and pull requests are welcome.
+The code and the pictures, sounds and launcher art in `assets/` are all MIT, see [LICENSE](LICENSE) and [ASSETS.md](ASSETS.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md). Code signing is covered in [SIGNING.md](SIGNING.md) and [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md). Issues and pull requests are welcome.

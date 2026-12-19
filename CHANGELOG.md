@@ -4,7 +4,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 ## [Unreleased]
 ### Changed
-- **New name: ScraggyTools** (before: PokeMMO Tools). The file is now `ScraggyTools.exe`. Put it in the same folder as the old `PokemmoTools.exe` and your settings, egg count and **Start with Windows** carry over; then delete the old exe.
+- **New name: ScraggyTools** (before: PokeMMO Tools). The file is now `ScraggyTools.exe`. Close the old program (tray icon, **Exit**), put the new exe in the same folder as the old `PokemmoTools.exe` and your settings, egg count and **Start with Windows** carry over; then delete the old exe.
 - Launcher picture: the grid lines behind the ring are a little easier to see.
 - Licence: `LICENSE` and the exe's file properties now say that the project's own code, pictures and sounds are all MIT. They still named pictures and a video that were removed in 2.0.4 and 3.0.1.
 - README: how to uninstall, and the code signing policy with a privacy policy.

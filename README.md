@@ -17,7 +17,7 @@ Both timers also have **music buttons** (play / pause, skip, app volume) for Spo
 
 ## Quick start
 
-Download `ScraggyTools.exe` from the [latest release](../../releases/latest), put it in its own folder and run it. (Up to 3.0.2 the program was called PokeMMO Tools and the file `PokemmoTools.exe`. To update, put the new exe in the same folder, so it finds your settings, and delete the old one.) Then:
+Download `ScraggyTools.exe` from the [latest release](../../releases/latest), put it in its own folder and run it. (Up to 3.0.2 the program was called PokeMMO Tools and the file `PokemmoTools.exe`. To update, close the old program first (right-click its tray icon, **Exit**), put the new exe in the same folder, so it finds your settings, and delete the old one.) Then:
 
 1. **Egg Timer:** press **Hatched now** the moment an egg hatches. This sets your server's tick second.
 2. **Egg Timer:** press **Start hatching** once, after the first 8 eggs are in your incubator. After that, each cycle starts by itself.

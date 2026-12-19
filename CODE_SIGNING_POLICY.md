@@ -6,7 +6,7 @@ requirement of the [SignPath Foundation](https://signpath.org/) open-source code
 
 Once the project's SignPath application is approved, released Windows artifacts will carry:
 
-> Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+> Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
 The certificate is issued to SignPath Foundation, so Windows shows **SignPath Foundation** as the
 verified publisher.
@@ -31,11 +31,28 @@ Only this file, built by the release workflow, is signed:
 
 | Role | Who | What they may do |
 |---|---|---|
-| Author | anyone | Open a pull request. |
-| Reviewer | Yugi ([@AIPHA02](https://github.com/AIPHA02)) | Review and merge changes. |
+| Author | Yugi ([@AIPHA02](https://github.com/AIPHA02)) | Change the source code. |
+| Reviewer | Yugi ([@AIPHA02](https://github.com/AIPHA02)) | Review and merge every change proposed by someone else. |
 | Approver | Yugi ([@AIPHA02](https://github.com/AIPHA02)) | Approve each signing request in SignPath. |
 
+Anyone can open a pull request. It is only merged after a review, which also covers the build scripts
+and the workflow.
+
 Every signing request is reviewed and approved by the project owner before a signature is issued.
+
+## Privacy policy
+
+The program collects no personal data and has no telemetry, no account and no update check.
+
+It makes one kind of network connection by itself: to keep the timers exact, it asks internet time
+servers for the current time when it starts and every 10 minutes. It asks `time.cloudflare.com`,
+`time.google.com` and `pool.ntp.org`, and falls back to `https://www.cloudflare.com/cdn-cgi/trace`.
+The request holds no information about you, but the server sees your IP address, as with any internet
+connection. The operators' own policies apply: [Cloudflare](https://www.cloudflare.com/privacypolicy/),
+[Google](https://policies.google.com/privacy), [NTP Pool](https://www.ntppool.org/).
+
+To turn this off, set `Enabled=0` in the `[Clock]` section of `Settings.ini`. The timers then use your
+PC's clock.
 
 ## Third-party components
 

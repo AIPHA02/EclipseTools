@@ -5,6 +5,8 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 ## [Unreleased]
 ### Changed
 - Launcher picture: the grid lines behind the ring are a little easier to see.
+- Licence: `LICENSE` and the exe's file properties now say that everything in the program is MIT. They still named pictures and a video that were removed in 2.0.4 and 3.0.1.
+- README: how to uninstall, and the code signing policy with a privacy policy.
 
 ## [3.0.2] - 2026-12-19
 ### Fixed

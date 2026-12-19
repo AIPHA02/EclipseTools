@@ -1,6 +1,6 @@
 # Assets and their licences
 
-The source code is under the [MIT licence](LICENSE). Not everything in `assets/` is code, so the files are listed here with their terms.
+The source code and everything in `assets/` are under the [MIT licence](LICENSE). Only the README screenshots, which are not part of the program, can show other people's work.
 
 | File | What it is | Terms |
 |---|---|---|

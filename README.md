@@ -124,6 +124,17 @@ Windows 10 or 11 (64-bit). The exe is not code-signed yet, so SmartScreen or you
 
 More in [SIGNING.md](SIGNING.md) and [SECURITY.md](SECURITY.md).
 
+## Uninstall
+
+1. If **Start with Windows** is ticked in the tray menu, click it to untick it.
+2. Right-click the tray icon and choose **Exit**.
+3. Delete `PokemmoTools.exe` and the `Settings.ini` next to it.
+4. Delete the folders `%LocalAppData%\PokeMMO Tools` and `%AppData%\PokeMMO Tools`, if they exist.
+
+## Code signing policy
+
+The exe is not signed yet. The project is preparing to apply to the SignPath Foundation, which signs open-source programs for free. Who may change, review and approve a release, and the privacy policy, are in the [code signing policy](CODE_SIGNING_POLICY.md).
+
 ## Run or build from source
 
 1. Install [AutoHotkey v2](https://www.autohotkey.com) (64-bit).
@@ -133,4 +144,4 @@ To build the exe yourself, compile `PokemmoTools.ahk` with Ahk2Exe, AutoHotkey's
 
 ## Licence and assets
 
-The code and the pictures, sounds and launcher art in `assets/` are all MIT, see [LICENSE](LICENSE) and [ASSETS.md](ASSETS.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md). Code signing is covered in [SIGNING.md](SIGNING.md) and [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md). Issues and pull requests are welcome.
+The code and the pictures, sounds and launcher art in `assets/` are all MIT, see [LICENSE](LICENSE) and [ASSETS.md](ASSETS.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md). Issues and pull requests are welcome.

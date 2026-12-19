@@ -19,7 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-This licence covers the source code and the sounds in assets/sounds/. It does
-not cover the files marked "Not MIT" in ASSETS.md (the launcher pictures, the
-icon and the gameplay clip) or their base64 copies in src/embedded/ and dist/.

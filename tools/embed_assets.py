@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regenerate src/embedded/*.ahk from the files in assets/.
 
-AutoHotkey scripts can't carry binary data, so the images, sounds and video are
+AutoHotkey scripts can't carry binary data, so the images and sounds are
 stored as base64 text. Every string is split into short lines because very long
 lines can stop AutoHotkey from loading the script.
 

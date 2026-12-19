@@ -40,8 +40,8 @@ Then, only the owner can do these:
 1. Turn on two-factor authentication on **GitHub**.
 2. Fill in the form at <https://signpath.org/apply>. SignPath creates the account from it.
 3. After approval, turn on two-factor authentication on **SignPath**.
-4. In SignPath, add the trusted build system **GitHub.com** and link it to the project. Restrict the file
-   metadata to the product name `PokeMMO Tools`.
+4. In SignPath, add the trusted build system **GitHub.com** and link it to the project. Name the
+   project `PokeMMO Tools` and restrict the file metadata to that product name: the two must match.
 5. Note the **organization id**, **project slug** and **signing policy slug**, and create an **API token**
    for a user who may submit signing requests.
 6. In the repository, **Settings → Secrets and variables → Actions**, add the token as `SIGNPATH_API_TOKEN`.

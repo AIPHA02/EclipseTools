@@ -2,7 +2,7 @@
 ;  Shared code: settings file, look & feel, window helpers, sound playback
 ; ============================================================================
 CONFIG_FILE := PickConfigFile()                 ; one file; every tool only touches its own keys
-TEMP_PREFIX := DataDir() "pokemmo_tools_"       ; files the program unpacks (sounds, picture, video)
+TEMP_PREFIX := DataDir() "pokemmo_tools_"       ; files the program unpacks (sounds, picture)
 MS_PER_MIN  := 60000
 
 ; ---- look: iOS-style dark "inset grouped" design. Rounded cards (UI_BG) sit on a black ground

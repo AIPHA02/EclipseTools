@@ -96,7 +96,7 @@ Everything is saved in `Settings.ini` next to the exe (or in `%AppData%\PokeMMO 
 | `[Audio]` | `Volume` 0–100, `HeadsUpSound`, `TickSound`, `HatchSound`, `HoneySound`, `TickSoundOn` |
 | `[Honey]` | `End` (the running timer), `WarnMinutes` 0–30, `StartKey` (hotkey, empty = none), `Compact` |
 | `[Media]` | The six media hotkeys (see [Music buttons](#music-buttons)) |
-| `[Clock]` | `Enabled=0` turns all network access off |
+| `[Clock]` | `Enabled=0` turns all network access off (after a restart of the program) |
 | `[Windows]` | Window positions |
 
 Bad values fall back to the default.
@@ -126,8 +126,8 @@ More in [SIGNING.md](SIGNING.md) and [SECURITY.md](SECURITY.md).
 
 ## Uninstall
 
-1. If **Start with Windows** is ticked in the tray menu, click it to untick it.
-2. Right-click the tray icon and choose **Exit**.
+1. Right-click the tray icon and choose **Exit**.
+2. If you ever used **Start with Windows**: press `Win+R`, type `shell:startup`, press `Enter` and delete `PokeMMO Tools` there.
 3. Delete `PokemmoTools.exe` and the `Settings.ini` next to it.
 4. Delete the folders `%LocalAppData%\PokeMMO Tools` and `%AppData%\PokeMMO Tools`, if they exist.
 

@@ -2,6 +2,10 @@
 
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+### Fixed
+- Timer alerts: the title bar flash can be seen now. On Windows 11 the title bar switches between blue and black for the 3 seconds, also while the window has the focus (before: only the title text dimmed a little).
+
 ## [3.0.1] - 2026-12-18
 ### Changed
 - Timer alerts now flash the window's title bar and the taskbar button for 3 seconds, then stop on their own (before: the taskbar button flashed until you opened the window).

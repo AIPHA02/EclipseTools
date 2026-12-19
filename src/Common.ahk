@@ -237,7 +237,7 @@ DarkTitleBar(g) {
             DllCall("dwmapi\DwmSetWindowAttribute", "Ptr", g.Hwnd, "Int", 19, "Int*", 1, "Int", 4)
     }
     ; Windows 11: the title bar takes the ground colour, a quiet border, round corners (ignored elsewhere)
-    try DllCall("dwmapi\DwmSetWindowAttribute", "Ptr", g.Hwnd, "Int", 35, "UInt*", ColorRef(UI_GROUND), "Int", 4)
+    SetTitleBarColor(g.Hwnd, UI_GROUND)
     try DllCall("dwmapi\DwmSetWindowAttribute", "Ptr", g.Hwnd, "Int", 34, "UInt*", ColorRef(UI_LINE), "Int", 4)
     try DllCall("dwmapi\DwmSetWindowAttribute", "Ptr", g.Hwnd, "Int", 33, "Int*", 2, "Int", 4)   ; DWMWCP_ROUND
 }
@@ -358,22 +358,39 @@ WindowDrawn(g) {
 }
 
 ; An alert flashes the window's title bar and taskbar button for 3 seconds, so it is noticed while a
-; game covers the screen. Windows does the flashing itself; a one-shot timer stops it.
+; game covers the screen. Windows flashes the taskbar button. Its title bar flash can't be seen on our
+; fixed black title bar, so on Windows 11 the title bar switches between blue and black here instead.
 FlashAlert(g) {
-    static stops := Map()
+    static steps := Map()
     try {
         if !IsObject(g)
             return
         hwnd := g.Hwnd
         if (!hwnd || !DllCall("IsWindow", "Ptr", hwnd))
             return
-        if stops.Has(hwnd)                          ; a new alert starts the three seconds again
-            SetTimer(stops[hwnd], 0)
-        else
-            stops[hwnd] := () => FlashTaskbarButton(hwnd, 0)   ; FLASHW_STOP
-        FlashTaskbarButton(hwnd, 7)                 ; FLASHW_ALL | FLASHW_TIMER: caption and taskbar button
-        SetTimer(stops[hwnd], -3000)
+        if steps.Has(hwnd)                          ; a new alert starts the three seconds again
+            SetTimer(steps[hwnd], 0)
+        colored := SetTitleBarColor(hwnd, ACCENT)   ; false on Windows 10: Windows flashes the title bar there
+        FlashTaskbarButton(hwnd, colored ? 6 : 7)   ; FLASHW_TIMER | FLASHW_TRAY, and FLASHW_CAPTION on Windows 10
+        steps[hwnd] := FlashStep.Bind(hwnd, A_TickCount)
+        SetTimer(steps[hwnd], 500)
     }
+}
+
+; Every half second of a flash: the other title bar colour; after 3 seconds black again and all off.
+FlashStep(hwnd, startTick) {
+    n := Round((A_TickCount - startTick) / 500)     ; from the clock, so a late timer can't make it longer
+    if (n >= 6) {
+        SetTimer(, 0)
+        FlashTaskbarButton(hwnd, 0)                 ; FLASHW_STOP
+    }
+    SetTitleBarColor(hwnd, (n >= 6 || Mod(n, 2)) ? UI_GROUND : ACCENT)
+}
+
+; True if Windows took the colour (Windows 11; older versions can't colour a title bar).
+SetTitleBarColor(hwnd, hex) {
+    try return DllCall("dwmapi\DwmSetWindowAttribute", "Ptr", hwnd, "Int", 35, "UInt*", ColorRef(hex), "Int", 4) = 0
+    return false
 }
 
 FlashTaskbarButton(hwnd, flags) {

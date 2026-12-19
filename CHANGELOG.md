@@ -3,6 +3,8 @@
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+
+## [3.1.0] - 2026-12-19
 ### Changed
 - **New name: ScraggyTools** (before: PokeMMO Tools). The file is now `ScraggyTools.exe`. Close the old program (tray icon, **Exit**), put the new exe in the same folder as the old `PokemmoTools.exe` and your settings, egg count and **Start with Windows** carry over; then delete the old exe.
 - Launcher picture: the grid lines behind the ring are a little easier to see.

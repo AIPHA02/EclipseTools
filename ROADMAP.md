@@ -11,7 +11,7 @@ Size: **S** = an evening, **M** = a few evenings, **L** = a project.
 
 - [x] Publish release **1.0.1** from branch `release-1.0` (the "Missed tick" rename).
 - [x] Test the nightly (tested by Yugi, released as 1.3.0).
-- [ ] Test the current nightly (alerts play once; **Start hatching** button name) and release it.
+- [x] Test the nightly (alerts play once; **Start hatching** button name) and release it.
 - [ ] Ask PokeMMO staff whether the tool is OK to share (support ticket or forum help section).
 - [x] Delete the old tags `v1.0.0` and `v1.0.2` (their commits contain old metadata).
 - [ ] GitHub settings: "Keep my email addresses private" and "Block command line pushes that expose my email".
@@ -64,7 +64,8 @@ The program can't be run where it's written, so every check that catches mistake
 - [ ] **P1 S: Fresh screenshots** after each release with visible changes (`docs/images/`).
       `egg-timer.png` and `honey-timer.png` are from 2026-12-15 (before the polish round, so a few
       pixels differ). Missing: a launcher screenshot (the old one was removed with the old picture), and the **Fit on screen** setup.
-- [ ] **P3 M: Code signing**, so Windows SmartScreen stops warning (see `SIGNING.md`; costs money).
+- [ ] **P3 M: Code signing**, so Windows SmartScreen stops warning (see `SIGNING.md`; free for open source
+      through SignPath Foundation, waiting for Yugi's application).
 - [ ] **P3 S: German translation** of the windows and the README.
 
 ## Ideas (not planned yet)

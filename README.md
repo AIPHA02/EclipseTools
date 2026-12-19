@@ -5,6 +5,8 @@
 
 **Breeding and honey helpers for [PokeMMO](https://pokemmo.com).** A grid for the PC box, an egg timer on the server tick, a honey tree timer and music buttons, all in one small Windows exe. Free, open source, nothing to install, and it never touches the game.
 
+<p align="center"><img src="docs/images/launcher.png" alt="The ScraggyTools launcher with its three tools" width="342"></p>
+
 ## What it does
 
 | Tool | In one line |

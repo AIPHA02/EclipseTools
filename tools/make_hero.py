@@ -32,6 +32,8 @@ BLUE      = (0x0A/255, 0x84/255, 0xFF/255)    # #0A84FF
 BLUE_LT   = (0x4F/255, 0xA8/255, 0xFF/255)    # #4FA8FF
 TEAL      = (0x30/255, 0xD1/255, 0x58/255)    # #30D158 teal-green hint
 
+GRID_ALPHA = 0.22           # strength of the grid lines at the center; they fade toward the edges
+
 
 def lerp(a, b, t):
     return a + (b - a) * t
@@ -121,7 +123,7 @@ def main():
     x = grid_step / 2
     while x < W:
         d = abs(x - cx) / (W * 0.5)
-        a = max(0.0, 0.10 * (1.0 - d * 0.9))
+        a = max(0.0, GRID_ALPHA * (1.0 - d * 0.9))
         ctx.set_source_rgba(BLUE_LT[0], BLUE_LT[1], BLUE_LT[2], a)
         ctx.move_to(x, 0)
         ctx.line_to(x, H)
@@ -131,7 +133,7 @@ def main():
     y = grid_step / 2
     while y < H:
         d = abs(y - cy) / (H * 0.5)
-        a = max(0.0, 0.10 * (1.0 - d * 0.9))
+        a = max(0.0, GRID_ALPHA * (1.0 - d * 0.9))
         ctx.set_source_rgba(BLUE_LT[0], BLUE_LT[1], BLUE_LT[2], a)
         ctx.move_to(0, y)
         ctx.line_to(W, y)

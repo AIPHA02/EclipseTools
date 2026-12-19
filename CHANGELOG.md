@@ -2,6 +2,10 @@
 
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+### Changed
+- Launcher picture: the grid lines behind the ring are a little easier to see.
+
 ## [3.0.2] - 2026-12-19
 ### Fixed
 - Timer alerts: the title bar flash can be seen now. On Windows 11 the title bar switches between blue and black for the 3 seconds, also while the window has the focus (before: only the title text dimmed a little).

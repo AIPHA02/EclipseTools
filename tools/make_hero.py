@@ -32,7 +32,7 @@ BLUE      = (0x0A/255, 0x84/255, 0xFF/255)    # #0A84FF
 BLUE_LT   = (0x4F/255, 0xA8/255, 0xFF/255)    # #4FA8FF
 TEAL      = (0x30/255, 0xD1/255, 0x58/255)    # #30D158 teal-green hint
 
-GRID_ALPHA = 0.22           # strength of the grid lines at the center; they fade toward the edges
+GRID_ALPHA = 0.16           # strength of the grid lines at the center; they fade toward the edges
 
 
 def lerp(a, b, t):

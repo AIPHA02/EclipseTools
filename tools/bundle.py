@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Flatten PokemmoTools.ahk and its #Include files into one script: dist/PokemmoTools.ahk.
+"""Flatten ScraggyTools.ahk and its #Include files into one script: dist/ScraggyTools.ahk.
 
-Ahk2Exe follows #Include by itself, so compiling the root PokemmoTools.ahk works as is.
+Ahk2Exe follows #Include by itself, so compiling the root ScraggyTools.ahk works as is.
 This single file is for people who just want one file to run or compile.
 
 Usage:  python tools/bundle.py
@@ -35,7 +35,7 @@ def bundle(name: str) -> None:
 
 
 def main() -> None:
-    for name in ("PokemmoTools.ahk",):
+    for name in ("ScraggyTools.ahk",):
         bundle(name)
 
 

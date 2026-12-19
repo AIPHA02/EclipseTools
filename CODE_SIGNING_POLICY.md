@@ -15,7 +15,7 @@ verified publisher.
 
 Only this file, built by the release workflow, is signed:
 
-- `PokemmoTools.exe`
+- `ScraggyTools.exe`
 
 `SHA256SUMS.txt`, the build attestation and the source archives are not code and are not signed.
 
@@ -53,7 +53,7 @@ any internet connection. The operators' own policies apply: [Cloudflare](https:/
 [Google](https://policies.google.com/privacy), [NTP Pool](https://www.ntppool.org/).
 
 To turn this off, put `Enabled=0` under `[Clock]` in `Settings.ini` (add the section if it is missing)
-and restart the program. The file is next to the exe, or in `%AppData%\PokeMMO Tools` if that folder is
+and restart the program. The file is next to the exe, or in `%AppData%\ScraggyTools` if that folder is
 read-only. The timers then use your PC's clock.
 
 ## Third-party components

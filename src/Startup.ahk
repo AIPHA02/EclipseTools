@@ -12,6 +12,8 @@ Persistent                            ; the launcher's X only hides it: the prog
 ; hotkeys). The copy that is already running is never closed: a second start asks it to show its launcher
 ; (the launcher's X only hides it to the tray) and ends silently. A reload of this program starts a new copy
 ; while the old one is still ending: that one is waited for, up to 3 s.
+; Both "PokeMMOTools_" names below must never change: they are how a copy from before the rename (up to 3.0.2)
+; and a newer one see each other.
 SHOW_LAUNCHER_MSG := DllCall("RegisterWindowMessage", "Str", "PokeMMOTools_ShowLauncher", "UInt")
 asked := false
 Loop 30 {
@@ -58,7 +60,9 @@ CleanUpOnExit(*) {
 }
 
 trayTitle := APP_TITLE " " VersionText()
-STARTUP_LINK := A_Startup "\PokeMMO Tools.lnk"   ; "Start with Windows": opt-in, never created by itself
+STARTUP_LINK := A_Startup "\" APP_TITLE ".lnk"   ; "Start with Windows": opt-in, never created by itself
+OLD_STARTUP_LINK := A_Startup "\" OLD_APP_TITLE ".lnk"
+try TakeOverOldStartupLink()
 TRAY_GRID := "Show grid"
 TRAY_HONEY_START := "Start honey timer", TRAY_HONEY_CLEAR := "Clear honey timer"
 TRAY_STARTUP := "Start with Windows"
@@ -133,7 +137,25 @@ TrayHoneyStartClear(*) {
     UpdateTrayTip()
 }
 
-; Adds or removes the shortcut in the user's Startup folder. Only this menu item ever touches it.
+; "Start with Windows" was ticked in a version with the old name, in this same folder: keep it ticked, but for
+; this exe. A copy in another folder keeps its shortcut, like with any moved exe.
+TakeOverOldStartupLink() {
+    if !FileExist(OLD_STARTUP_LINK)
+        return
+    FileGetShortcut(OLD_STARTUP_LINK, &target)
+    SplitPath(target, , &dir)
+    if (dir != A_ScriptDir)
+        return
+    CreateStartupLink()
+    FileDelete(OLD_STARTUP_LINK)
+}
+
+CreateStartupLink() {
+    FileCreateShortcut(A_ScriptFullPath, STARTUP_LINK, A_ScriptDir, "/tray", "Start " APP_TITLE)
+}
+
+; Adds or removes the shortcut in the user's Startup folder. Only this menu item touches it, apart from the
+; one-time takeover above.
 ; True when the shortcut exists and starts THIS exe (a moved or renamed exe leaves it pointing elsewhere).
 StartupLinkIsOurs() {
     if !FileExist(STARTUP_LINK)
@@ -149,7 +171,9 @@ ToggleStartWithWindows(*) {
         if StartupLinkIsOurs()
             FileDelete(STARTUP_LINK)
         else        ; also re-points a shortcut that a moved exe left behind
-            FileCreateShortcut A_ScriptFullPath, STARTUP_LINK, A_ScriptDir, "/tray", "Start " APP_TITLE
+            CreateStartupLink()
+        if FileExist(OLD_STARTUP_LINK)    ; it would start the old version next to, or instead of, this one
+            FileDelete(OLD_STARTUP_LINK)
     } catch {
         ShowTip("Couldn't change the shortcut in the Startup folder.", 4000)
     }
@@ -164,7 +188,7 @@ TrayReloadSettings(*) {
     }
 }
 
-; The tray tooltip: "PokeMMO Tools · Egg 3:12 · Honey 41:05" while a timer runs, else name and version.
+; The tray tooltip: "ScraggyTools · Egg 3:12 · Honey 41:05" while a timer runs, else name and version.
 ; Its 1 s timer runs only while a timer counts; hovering the icon starts it again.
 UpdateTrayTip() {
     status := ""

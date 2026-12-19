@@ -3,7 +3,6 @@
 ;  The main window: one button per tool. Each tool opens in its own window,
 ;  which can be minimized and has its own "Pin on top" toggle.
 ; ============================================================================
-APP_TITLE   := "PokeMMO Tools"
 LAUNCHER_BG := TEMP_PREFIX "background.jpg"
 
 ; The picture (assets/background.jpg, 960x1120, 6:7) draws one row per tool, three rows.

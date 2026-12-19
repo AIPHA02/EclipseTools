@@ -12,7 +12,7 @@ Size: **S** = an evening, **M** = a few evenings, **L** = a project.
 - [x] Publish release **1.0.1** from branch `release-1.0` (the "Missed tick" rename).
 - [x] Test the nightly (tested by Yugi, released as 1.3.0).
 - [x] Test the nightly (alerts play once; **Start hatching** button name) and release it.
-- [ ] Ask PokeMMO staff whether the tool is OK to share (support ticket or forum help section).
+- [x] Check that the tool is OK to share. *(confirmed by Yugi, 2026-12-19)*
 - [x] Delete the old tags `v1.0.0` and `v1.0.2` (their commits contain old metadata).
 - [ ] GitHub settings: "Keep my email addresses private" and "Block command line pushes that expose my email".
 - [ ] Forum post: download link to `releases/latest`, add the breeding screenshot.
@@ -21,11 +21,11 @@ Size: **S** = an evening, **M** = a few evenings, **L** = a project.
 
 The program can't be run where it's written, so every check that catches mistakes earlier is worth a lot.
 
-- [x] **P1 S: Syntax check in the build.** *(done, tested with a deliberately broken script)* CI runs `AutoHotkey64.exe /Validate dist\PokemmoTools.ahk`
+- [x] **P1 S: Syntax check in the build.** *(done, tested with a deliberately broken script)* CI runs `AutoHotkey64.exe /Validate dist\ScraggyTools.ahk`
       (or the source) before compiling, so a typo fails the build instead of the user's start.
 - [x] **P1 S: Static checks in CI.** Run `tools/check_static.py` on every push. *(done)*
 - [x] **P1 S: Release Media Controls** as 1.1.0. *(1.1.0 and 1.2.0 published; since 1.3.0 they are music buttons inside the two timers)*
-- [ ] **P2 S: Error log.** Unexpected errors go to `%LocalAppData%\PokeMMO Tools\error.log`
+- [ ] **P2 S: Error log.** Unexpected errors go to `%LocalAppData%\ScraggyTools\error.log`
       (time, version, message, line) instead of only a dialog, so bug reports can include it.
 - [ ] **P2 S: About window.** Version, links to GitHub, the README and "Report a bug"
       (opens a pre-filled GitHub issue with version and Windows version).

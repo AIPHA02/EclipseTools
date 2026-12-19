@@ -7,7 +7,7 @@
 - AutoHotkey and the Ahk2Exe compiler are pinned to exact versions and verified against a SHA-256 in `.github/workflows/release.yml`. Third-party actions are pinned to commits.
 - Every release carries `SHA256SUMS.txt` and a **build attestation** (provenance signed by GitHub). Verify it with the GitHub CLI:
   ```
-  gh attestation verify PokemmoTools.exe --repo AIPHA02/ScraggyTools
+  gh attestation verify ScraggyTools.exe --repo AIPHA02/ScraggyTools
   ```
 - The exe has a version number, a company name and a product name in its file properties.
 
@@ -41,7 +41,7 @@ Then, only the owner can do these:
 2. Fill in the form at <https://signpath.org/apply>. SignPath creates the account from it.
 3. After approval, turn on two-factor authentication on **SignPath**.
 4. In SignPath, add the trusted build system **GitHub.com** and link it to the project. Name the
-   project `PokeMMO Tools` and restrict the file metadata to that product name: the two must match.
+   project `ScraggyTools` and restrict the file metadata to that product name: the two must match.
 5. Note the **organization id**, **project slug** and **signing policy slug**, and create an **API token**
    for a user who may submit signing requests.
 6. In the repository, **Settings → Secrets and variables → Actions**, add the token as `SIGNPATH_API_TOKEN`.
@@ -57,7 +57,7 @@ step, so that the checksum and the attestation describe the signed exe. This is 
         uses: actions/upload-artifact@<pinned-commit>
         with:
           name: unsigned-exe
-          path: dist/PokemmoTools.exe
+          path: dist/ScraggyTools.exe
 
       - name: Sign with SignPath
         if: startsWith(github.ref, 'refs/tags/')

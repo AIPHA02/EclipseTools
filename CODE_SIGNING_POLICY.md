@@ -1,7 +1,7 @@
 # Code signing policy
 
 This policy covers the Windows release artifacts built from the public
-[`AIPHA02/ScraggyTools`](https://github.com/AIPHA02/ScraggyTools) repository. It is published as a
+[`AIPHA02/EclipseTools`](https://github.com/AIPHA02/EclipseTools) repository. It is published as a
 requirement of the [SignPath Foundation](https://signpath.org/) open-source code signing program.
 
 Once the project's SignPath application is approved, released Windows artifacts will carry:
@@ -15,14 +15,14 @@ verified publisher.
 
 Only this file, built by the release workflow, is signed:
 
-- `ScraggyTools.exe`
+- `EclipseTools.exe`
 
 `SHA256SUMS.txt`, the build attestation and the source archives are not code and are not signed.
 
 ## Source and build
 
 - Signed artifacts are built only by GitHub Actions (`.github/workflows/release.yml`) on
-  GitHub-hosted runners, from the public `AIPHA02/ScraggyTools` repository.
+  GitHub-hosted runners, from the public `AIPHA02/EclipseTools` repository.
 - Releases are built from a version tag (`vX.Y.Z` or `X.Y.Z`). AutoHotkey and the Ahk2Exe compiler are pinned to exact
   versions and verified against a SHA-256; every third-party action is pinned to a commit.
 - Each release also carries `SHA256SUMS.txt` and a GitHub build attestation (provenance).
@@ -53,7 +53,7 @@ any internet connection. The operators' own policies apply: [Cloudflare](https:/
 [Google](https://policies.google.com/privacy), [NTP Pool](https://www.ntppool.org/).
 
 To turn this off, put `Enabled=0` under `[Clock]` in `Settings.ini` (add the section if it is missing)
-and restart the program. The file is next to the exe, or in `%AppData%\ScraggyTools` if that folder is
+and restart the program. The file is next to the exe, or in `%AppData%\EclipseTools` if that folder is
 read-only. The timers then use your PC's clock.
 
 ## Third-party components
@@ -65,4 +65,4 @@ see [ASSETS.md](ASSETS.md). The program contains no proprietary components. Some
 
 ## Contact
 
-Open an issue on [the repository](https://github.com/AIPHA02/ScraggyTools/issues).
+Open an issue on [the repository](https://github.com/AIPHA02/EclipseTools/issues).

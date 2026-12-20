@@ -1,10 +1,11 @@
 ﻿; ============================================================================
 ;  Shared code: settings file, look & feel, window helpers, sound playback
 ; ============================================================================
-APP_TITLE     := "ScraggyTools"                 ; also the name of its folders and its Startup shortcut
-OLD_APP_TITLE := "PokeMMO Tools"                ; the name up to 3.0.2: settings and shortcut are taken over from it
+APP_TITLE      := "EclipseTools"                ; also the name of its folders and its Startup shortcut
+OLD_APP_TITLES := ["ScraggyTools", "PokeMMO Tools"]   ; earlier names, newest first (PokeMMO Tools up to 3.0.2,
+                                                      ; ScraggyTools up to 3.1.x): settings and shortcut are taken over
 CONFIG_FILE := PickConfigFile()                 ; one file; every tool only touches its own keys
-TEMP_PREFIX := DataDir() "scraggytools_"        ; files the program unpacks (sounds, picture)
+TEMP_PREFIX := DataDir() "eclipsetools_"        ; files the program unpacks (sounds, picture)
 MS_PER_MIN  := 60000
 
 ; ---- look: iOS-style dark "inset grouped" design. Rounded cards (UI_BG) sit on a black ground
@@ -39,7 +40,7 @@ SM_CXVIRTUALSCREEN := 78, SM_CYVIRTUALSCREEN := 79
 ;  Small helpers
 ; ============================================================================
 ; Settings.ini lives next to the program. If that folder is read-only (Program Files, a
-; protected Documents folder), use %AppData%\ScraggyTools instead so settings still save.
+; protected Documents folder), use %AppData%\EclipseTools instead so settings still save.
 PickConfigFile() {
     path := A_ScriptDir "\Settings.ini"
     try {
@@ -52,7 +53,8 @@ PickConfigFile() {
     dir := A_AppData "\" APP_TITLE
     try DirCreate(dir)
     path := dir "\Settings.ini"
-    try FileCopy(A_AppData "\" OLD_APP_TITLE "\Settings.ini", path)    ; first start after the rename; never overwrites
+    for old in OLD_APP_TITLES                    ; first start after a rename: the newest old copy wins (never overwrites)
+        try FileCopy(A_AppData "\" old "\Settings.ini", path)
     try CreateConfigFile(path)
     return path
 }
@@ -60,7 +62,7 @@ PickConfigFile() {
 ; Creates an empty settings file as Unicode (so any file path survives). The file is written under
 ; another name and then moved into place, and an existing file is never replaced, so a second
 ; instance starting at the same moment can't leave a half-written or emptied Settings.ini.
-; (Only one instance runs at a time anyway: ScraggyTools.ahk has #SingleInstance Force.)
+; (Only one instance runs at a time anyway: EclipseTools.ahk has #SingleInstance Force.)
 CreateConfigFile(path) {
     if FileExist(path)
         return
@@ -75,7 +77,7 @@ CreateConfigFile(path) {
     }
 }
 
-; Folder for the files the program unpacks: %LocalAppData%\ScraggyTools\ (private to this Windows user,
+; Folder for the files the program unpacks: %LocalAppData%\EclipseTools\ (private to this Windows user,
 ; unlike the shared temp folder). Falls back to the temp folder if that can't be created.
 DataDir() {
     base := EnvGet("LOCALAPPDATA")

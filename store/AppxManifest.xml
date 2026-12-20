@@ -8,9 +8,9 @@
   <!-- Test values. tools/make_store_folder.py fills in the version and, from the repository variables
        STORE_IDENTITY_NAME, STORE_PUBLISHER, STORE_PUBLISHER_DISPLAY_NAME and STORE_DISPLAY_NAME, the
        identity and app name that Partner Center gives once the name is reserved (see STORE.md). -->
-  <Identity Name="ScraggyTools.StoreTest" Publisher="CN=ScraggyToolsTest" Version="0.0.0.0" ProcessorArchitecture="x64" />
+  <Identity Name="EclipseTools.StoreTest" Publisher="CN=EclipseToolsTest" Version="0.0.0.0" ProcessorArchitecture="x64" />
   <Properties>
-    <DisplayName>ScraggyTools (Store test)</DisplayName>
+    <DisplayName>EclipseTools (Store test)</DisplayName>
     <PublisherDisplayName>Yugi</PublisherDisplayName>
     <Description>Tray tool with a grid overlay, timers and hotkeys.</Description>
     <Logo>Images\StoreLogo.png</Logo>
@@ -20,10 +20,10 @@
   </Dependencies>
   <Resources><Resource Language="en-us" /></Resources>
   <Applications>
-    <Application Id="App" Executable="ScraggyTools.exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="ScraggyTools (Store test)" Description="Tray tool with a grid overlay, timers and hotkeys."
+    <Application Id="App" Executable="EclipseTools.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="EclipseTools (Store test)" Description="Tray tool with a grid overlay, timers and hotkeys."
         BackgroundColor="transparent" Square150x150Logo="Images\Square150.png" Square44x44Logo="Images\Square44.png">
-        <uap:DefaultTile Wide310x150Logo="Images\Wide310x150.png" ShortName="ScraggyTools">
+        <uap:DefaultTile Wide310x150Logo="Images\Wide310x150.png" ShortName="EclipseTools">
           <uap:ShowNameOnTiles>
             <uap:ShowOn Tile="square150x150Logo" />
             <uap:ShowOn Tile="wide310x150Logo" />
@@ -32,9 +32,9 @@
       </uap:VisualElements>
       <Extensions>
         <!-- Off until the user turns it on in Settings > Apps > Startup. -->
-        <desktop:Extension Category="windows.startupTask" Executable="ScraggyTools.exe"
+        <desktop:Extension Category="windows.startupTask" Executable="EclipseTools.exe"
           EntryPoint="Windows.FullTrustApplication" uap10:Parameters="/tray">
-          <desktop:StartupTask TaskId="ScraggyToolsStartup" Enabled="false" DisplayName="ScraggyTools" />
+          <desktop:StartupTask TaskId="EclipseToolsStartup" Enabled="false" DisplayName="EclipseTools" />
         </desktop:Extension>
       </Extensions>
     </Application>

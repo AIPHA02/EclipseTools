@@ -1,17 +1,17 @@
 # Contributing
 
-Thanks for helping. ScraggyTools is a small AutoHotkey v2 program that builds into one exe, `ScraggyTools.exe`, so most changes are quick to try.
+Thanks for helping. EclipseTools is a small AutoHotkey v2 program that builds into one exe, `EclipseTools.exe`, so most changes are quick to try.
 
 ## Run it from source
 1. Install [AutoHotkey v2](https://www.autohotkey.com/) (64-bit).
-2. Clone the repo and double-click `ScraggyTools.ahk`.
+2. Clone the repo and double-click `EclipseTools.ahk`.
 
 Your `Settings.ini` is ignored by git.
 
 ## Project layout
 | Path | What it is |
 |---|---|
-| `ScraggyTools.ahk` | Entry point. It only `#Include`s the files in `src/` and holds the exe metadata. |
+| `EclipseTools.ahk` | Entry point. It only `#Include`s the files in `src/` and holds the exe metadata. |
 | `src/Common.ahk` | Shared look (palette, fonts), window helpers, hotkeys, sounds, settings helpers. |
 | `src/Clock.ahk` | Atomic clock (NTP over UDP, HTTPS fallback). |
 | `src/GridOverlay.ahk`, `EggTimer.ahk`, `HoneyTimer.ahk` | One file per tool. |

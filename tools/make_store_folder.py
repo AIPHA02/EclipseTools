@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Put the files of the Microsoft Store version together in dist/store, and optionally pack them into an .msix.
 
-Usage:  python tools/make_store_folder.py <ScraggyTools.exe> [version] [--pack]
+Usage:  python tools/make_store_folder.py <EclipseTools.exe> [version] [--pack]
 
 version  x.y.z (a leading "v" is fine); the package gets x.y.z.0 (the Store keeps the last number for itself).
          Left out on GitHub Actions: a tag build v1.2.3 gives 1.2.3.0, any other build 0.0.<run number>.0 (0.1.x.0 after run 65535),
          which is always lower than a real release, so a release installs over a test build.
---pack   also pack dist/store into dist/ScraggyTools-<version>.msix with makeappx.exe from the Windows SDK
+--pack   also pack dist/store into dist/EclipseTools-<version>.msix with makeappx.exe from the Windows SDK
          (set MAKEAPPX to its path to choose one).
 
 Identity: the environment variables STORE_IDENTITY_NAME, STORE_PUBLISHER, STORE_PUBLISHER_DISPLAY_NAME
@@ -16,7 +16,7 @@ with none set, the test identity stays.
 
 To try the folder on a PC with Developer Mode on (PowerShell):
     Add-AppxPackage -Register dist\\store\\AppxManifest.xml
-    Get-AppxPackage ScraggyTools.StoreTest | Remove-AppxPackage
+    Get-AppxPackage EclipseTools.StoreTest | Remove-AppxPackage
 """
 import argparse
 import hashlib
@@ -134,12 +134,12 @@ def main():
     (OUT / "Images").mkdir(parents=True)
     for image in (ROOT / "store" / "Images").glob("*.png"):
         shutil.copy(image, OUT / "Images")
-    shutil.copy(exe, OUT / "ScraggyTools.exe")
+    shutil.copy(exe, OUT / "EclipseTools.exe")
     (OUT / "AppxManifest.xml").write_text(manifest, encoding="utf-8")
     print(f"{OUT}  ({ident[0] if ident else 'test identity'}, version {version})")
 
     if args.pack:
-        msix = OUT.parent / f"ScraggyTools-{version}.msix"
+        msix = OUT.parent / f"EclipseTools-{version}.msix"
         makeappx = find_makeappx()
         print(f"Packing with {makeappx}")
         try:
@@ -158,7 +158,7 @@ def check_package(msix, exe):
         wanted = {p.relative_to(OUT).as_posix() for p in OUT.rglob("*") if p.is_file()}
         if packed != wanted:
             sys.exit(f"{msix.name}: files differ from dist/store: {sorted(packed ^ wanted)}")
-        if hashlib.sha256(z.read("ScraggyTools.exe")).digest() != hashlib.sha256(exe.read_bytes()).digest():
+        if hashlib.sha256(z.read("EclipseTools.exe")).digest() != hashlib.sha256(exe.read_bytes()).digest():
             sys.exit(f"{msix.name}: the packed exe differs from {exe}")
 
 

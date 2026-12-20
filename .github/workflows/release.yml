@@ -1,11 +1,11 @@
-# Builds ScraggyTools.exe on GitHub's servers, so nobody has to install AutoHotkey or compile it.
+# Builds EclipseTools.exe on GitHub's servers, so nobody has to install AutoHotkey or compile it.
 #
 #   Release:    create a release with a new tag on GitHub (v1.2.3 or 1.2.3), or push such a tag.
 #               The exe, their SHA-256 checksums and a build attestation are attached.
 #   Test build: every push to main publishes the exe to the "Test build" pre-release
 #               (releases/tag/nightly). It is replaced on each push and never counts as the latest release.
 #   Manual run: Actions tab -> "Build exe" -> Run workflow. The exe is attached to the run (Artifacts).
-#   Store:      every run also attaches the Microsoft Store package as the artifact "ScraggyTools-Store"
+#   Store:      every run also attaches the Microsoft Store package as the artifact "EclipseTools-Store"
 #               (tools/make_store_folder.py). It is for uploading in Partner Center, never part of a release.
 #   Checks:     before compiling, tools/check_static.py, tools/check_embedded.py (the base64 in src/embedded
 #               matches assets/) and AutoHotkey's own syntax check run on it.
@@ -66,7 +66,7 @@ jobs:
           }
           if ($display -match '^\d+\.\d+\.\d+$') { $numeric = "$display.0" } else { $numeric = "0.0.0.$env:RUN_NUMBER" }
           Write-Host "Version: $display ($numeric)"
-          # the placeholders live in src/Version.ahk and ScraggyTools.ahk
+          # the placeholders live in src/Version.ahk and EclipseTools.ahk
           function Set-Placeholder($file, $pattern, $value) {
             $text = Get-Content $file -Raw
             if ($text -notmatch $pattern) { throw "Placeholder $pattern not found in $file" }
@@ -74,7 +74,7 @@ jobs:
             [IO.File]::WriteAllText((Resolve-Path $file), $text, (New-Object Text.UTF8Encoding($true)))
           }
           Set-Placeholder "src\Version.ahk"     '(?m)^(APP_VERSION\s*:=\s*")[^"]*'                       $display
-          foreach ($edition in @("ScraggyTools.ahk")) {
+          foreach ($edition in @("EclipseTools.ahk")) {
             Set-Placeholder $edition '(?m)^(;@Ahk2Exe-SetVersion\s+)\S+'           $numeric
             Set-Placeholder $edition '(?m)^(;@Ahk2Exe-SetProductVersion\s+)\S+'    $display
           }
@@ -103,7 +103,7 @@ jobs:
           python tools/check_embedded.py
           if ($LASTEXITCODE -ne 0) { throw "src/embedded doesn't match assets/ (run python tools/embed_assets.py)" }
           $ahk = (Get-ChildItem build-tools -Recurse -Filter AutoHotkey64.exe | Select-Object -First 1).FullName
-          foreach ($edition in @("ScraggyTools.ahk")) {
+          foreach ($edition in @("EclipseTools.ahk")) {
             # /Validate loads the script with all its includes and exits without running it;
             # /ErrorStdOut sends any error to stderr instead of a dialog (nobody could click it here)
             $p = Start-Process -FilePath $ahk -ArgumentList '/ErrorStdOut', '/Validate', $edition `
@@ -129,7 +129,7 @@ jobs:
           if (-not $base) { throw "AutoHotkey64.exe was not found in the download" }
           Write-Host "Compiler: $compiler"
           Write-Host "Base file: $base"
-          foreach ($name in @("ScraggyTools")) {
+          foreach ($name in @("EclipseTools")) {
             $ahkArgs = @(
               "/in",   "`"$PWD\$name.ahk`"",
               "/out",  "`"$PWD\dist\$name.exe`"",
@@ -161,8 +161,8 @@ jobs:
           $pfx = Join-Path $env:RUNNER_TEMP "signing.pfx"
           [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SIGN_PFX_BASE64))
           try {
-            foreach ($exe in @("dist\ScraggyTools.exe")) {
-              & $signtool.FullName sign /fd SHA256 /f $pfx /p $env:SIGN_PFX_PASSWORD /tr http://timestamp.digicert.com /td SHA256 /d "ScraggyTools" $exe
+            foreach ($exe in @("dist\EclipseTools.exe")) {
+              & $signtool.FullName sign /fd SHA256 /f $pfx /p $env:SIGN_PFX_PASSWORD /tr http://timestamp.digicert.com /td SHA256 /d "EclipseTools" $exe
               if ($LASTEXITCODE -ne 0) { throw "signtool failed for $exe ($LASTEXITCODE)" }
               & $signtool.FullName verify /pa $exe
               if ($LASTEXITCODE -ne 0) { throw "the signature of $exe did not verify" }
@@ -174,7 +174,7 @@ jobs:
       - name: Checksum
         shell: pwsh
         run: |
-          $lines = foreach ($name in @("ScraggyTools.exe")) {
+          $lines = foreach ($name in @("EclipseTools.exe")) {
             "$((Get-FileHash "dist\$name" -Algorithm SHA256).Hash.ToLower())  $name"
           }
           $lines | Out-File -Encoding ascii dist\SHA256SUMS.txt
@@ -184,13 +184,13 @@ jobs:
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be   # v2
         with:
           subject-path: |
-            dist/ScraggyTools.exe
+            dist/EclipseTools.exe
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         with:
-          name: ScraggyTools
+          name: EclipseTools
           path: |
-            dist/ScraggyTools.exe
+            dist/EclipseTools.exe
             dist/SHA256SUMS.txt
           retention-days: 30
 
@@ -205,13 +205,13 @@ jobs:
           STORE_PUBLISHER_DISPLAY_NAME: ${{ vars.STORE_PUBLISHER_DISPLAY_NAME }}
           STORE_DISPLAY_NAME: ${{ vars.STORE_DISPLAY_NAME }}
         run: |
-          python tools/make_store_folder.py dist/ScraggyTools.exe --pack
+          python tools/make_store_folder.py dist/EclipseTools.exe --pack
           if ($LASTEXITCODE -ne 0) { throw "Packing the Store version failed (see above)" }
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         with:
-          name: ScraggyTools-Store
-          path: dist/ScraggyTools-*.msix
+          name: EclipseTools-Store
+          path: dist/EclipseTools-*.msix
           retention-days: 30
 
   publish:
@@ -224,7 +224,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093   # v4
         with:
-          name: ScraggyTools
+          name: EclipseTools
           path: dist
 
       - name: Attach to the release
@@ -232,7 +232,7 @@ jobs:
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65   # v2
         with:
           files: |
-            dist/ScraggyTools.exe
+            dist/EclipseTools.exe
             dist/SHA256SUMS.txt
           generate_release_notes: true
 
@@ -245,5 +245,5 @@ jobs:
         run: |
           notes="Automatic test build of the latest code on main (commit $SHA). It is replaced on every push. For a stable download use the newest numbered release."
           gh release delete nightly --cleanup-tag --yes --repo "$REPO" || true
-          gh release create nightly dist/ScraggyTools.exe dist/SHA256SUMS.txt --prerelease --target "$SHA" \
+          gh release create nightly dist/EclipseTools.exe dist/SHA256SUMS.txt --prerelease --target "$SHA" \
             --title "Test build (latest main)" --notes "$notes" --repo "$REPO"

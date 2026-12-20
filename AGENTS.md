@@ -1,4 +1,4 @@
-# Guide for agents working on ScraggyTools
+# Guide for agents working on EclipseTools
 
 Read this before changing anything. It applies to every agent: AI assistants and people.
 
@@ -6,7 +6,7 @@ Read this before changing anything. It applies to every agent: AI assistants and
 
 A Windows program (AutoHotkey v2, compiled with Ahk2Exe) with a launcher and four tools:
 Grid Overlay, Egg Timer, Honey Tree Timer, plus media buttons inside the two timers.
-One exe, built from `ScraggyTools.ahk`. Owner: Yugi
+One exe, built from `EclipseTools.ahk`. Owner: Yugi
 (GitHub `AIPHA02`). The plan lives in `ROADMAP.md`; the history in `CHANGELOG.md`.
 
 ## Hard rules

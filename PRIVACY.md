@@ -2,29 +2,29 @@
 
 Effective date: 2026-12-20
 
-This policy covers ScraggyTools, a free, open source Windows tray program, in both its normal download
+This policy covers EclipseTools, a free, open source Windows tray program, in both its normal download
 (the exe from GitHub) and its Microsoft Store version.
 
 ## The short version
 
-- ScraggyTools collects no personal data.
+- EclipseTools collects no personal data.
 - It has no telemetry, no analytics, no account and no sign-in.
 - It does not send your settings, timers, keystrokes or files anywhere.
 - Its only network use is asking internet time servers for the current time (see below).
 
 ## What is stored on your PC
 
-ScraggyTools keeps one settings file, `Settings.ini`. It holds what you set in the program: hotkeys, grid
+EclipseTools keeps one settings file, `Settings.ini`. It holds what you set in the program: hotkeys, grid
 profiles, timer choices and end times, the egg counter, sound choices and volume, window positions, and
 the paths of any sound files you pick. It stays on your PC.
 
 - **Normal exe:** `Settings.ini` is next to the exe. If that folder is read-only, it is in
-  `%AppData%\ScraggyTools` instead.
+  `%AppData%\EclipseTools` instead.
 - **Microsoft Store version:** the app folder is read-only, so `Settings.ini` is in the app's own storage
-  that Windows sets up for it (the `%AppData%\ScraggyTools` location, redirected by Windows into the
+  that Windows sets up for it (the `%AppData%\EclipseTools` location, redirected by Windows into the
   app's package folder).
 
-The program also unpacks its own sound files and launcher picture into `%LocalAppData%\ScraggyTools`
+The program also unpacks its own sound files and launcher picture into `%LocalAppData%\EclipseTools`
 (or the Windows temp folder if that can't be used) so it can play and show them. They contain no personal
 data. In the Store version Windows keeps this folder in the app's own storage too. If you turn on "Start with Windows" in the normal exe, it adds a shortcut in your
 Startup folder. In the Store version, Windows manages that setting in Settings > Apps > Startup.
@@ -34,7 +34,7 @@ it, only when you click them.
 
 ## Network use
 
-To keep the timers exact, ScraggyTools asks internet time servers for the current time. It does this
+To keep the timers exact, EclipseTools asks internet time servers for the current time. It does this
 when it starts, every 10 minutes, after the PC wakes up or its clock changes, after a failed try, and
 when you sync by hand. It contacts `time.cloudflare.com`, `time.google.com` and `pool.ntp.org`, and if
 those are blocked it makes two requests to `https://www.cloudflare.com/cdn-cgi/trace`.
@@ -51,13 +51,13 @@ and restart the program. The timers then use your PC's clock.
 
 If you install from the Microsoft Store, Microsoft may collect information about the download and your use
 of the Store, such as install counts, ratings and crash reports. That is handled by Microsoft under the
-[Microsoft Privacy Statement](https://privacy.microsoft.com/privacystatement). ScraggyTools itself does
+[Microsoft Privacy Statement](https://privacy.microsoft.com/privacystatement). EclipseTools itself does
 not receive that information.
 
 ## Deleting your data
 
-- **Normal exe:** delete `Settings.ini` (next to the exe, or in `%AppData%\ScraggyTools`) and the folder
-  `%LocalAppData%\ScraggyTools`. Delete the shortcut in your Startup folder if you added it.
+- **Normal exe:** delete `Settings.ini` (next to the exe, or in `%AppData%\EclipseTools`) and the folder
+  `%LocalAppData%\EclipseTools`. Delete the shortcut in your Startup folder if you added it.
 - **Microsoft Store version:** uninstall the app from Settings > Apps. Windows removes the app's own
   storage with it.
 
@@ -65,7 +65,7 @@ Nothing is stored anywhere else, and nothing is sent to us, so there is nothing 
 
 ## Children
 
-ScraggyTools does not collect data from anyone, including children.
+EclipseTools does not collect data from anyone, including children.
 
 ## Changes
 
@@ -73,4 +73,4 @@ If this policy changes, the new version is published here with a new effective d
 
 ## Contact
 
-Questions or concerns: open an issue at <https://github.com/AIPHA02/ScraggyTools/issues>.
+Questions or concerns: open an issue at <https://github.com/AIPHA02/EclipseTools/issues>.

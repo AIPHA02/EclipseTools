@@ -1,11 +1,11 @@
-# ScraggyTools
+# EclipseTools
 
-[![Latest release](https://img.shields.io/github/v/release/AIPHA02/ScraggyTools?label=release)](../../releases/latest)
-[![Licence: MIT](https://img.shields.io/github/license/AIPHA02/ScraggyTools)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/AIPHA02/EclipseTools?label=release)](../../releases/latest)
+[![Licence: MIT](https://img.shields.io/github/license/AIPHA02/EclipseTools)](LICENSE)
 
 **Breeding and honey helpers for [PokeMMO](https://pokemmo.com).** A grid for the PC box, an egg timer on the server tick, a honey tree timer and music buttons, all in one small Windows exe. Free, open source, nothing to install, and it never touches the game.
 
-<p align="center"><img src="docs/images/launcher.png" alt="The ScraggyTools launcher with its three tools" width="342"></p>
+<p align="center"><img src="docs/images/launcher.png" alt="The EclipseTools launcher with its three tools" width="342"></p>
 
 ## What it does
 
@@ -19,7 +19,7 @@ Both timers also have **music buttons** (play / pause, skip, app volume) for Spo
 
 ## Quick start
 
-Download `ScraggyTools.exe` from the [latest release](../../releases/latest), put it in its own folder and run it. (Up to 3.0.2 the program was called PokeMMO Tools and the file `PokemmoTools.exe`. To update, close the old program first (right-click its tray icon, **Exit**), put the new exe in the same folder, so it finds your settings, and delete the old one.) Then:
+Download `EclipseTools.exe` from the [latest release](../../releases/latest), put it in its own folder and run it. (Up to 3.1.x the program was called ScraggyTools (`ScraggyTools.exe`), up to 3.0.2 PokeMMO Tools (`PokemmoTools.exe`). To update, close the old program first (right-click its tray icon, **Exit**), put the new exe in the same folder, so it finds your settings, and delete the old one.) Then:
 
 1. **Egg Timer:** press **Hatched now** the moment an egg hatches. This sets your server's tick second.
 2. **Egg Timer:** press **Start hatching** once, after the first 8 eggs are in your incubator. After that, each cycle starts by itself.
@@ -87,7 +87,7 @@ Both timers have a row of music buttons, also in compact view: **previous**, **p
 
 ## Settings
 
-Everything is saved in `Settings.ini` next to the exe (or in `%AppData%\ScraggyTools` if that folder is read-only). You rarely need to edit it by hand.
+Everything is saved in `Settings.ini` next to the exe (or in `%AppData%\EclipseTools` if that folder is read-only). You rarely need to edit it by hand.
 
 | Section | Keys |
 | --- | --- |
@@ -121,17 +121,17 @@ The tools never interact with the game:
 
 Windows 10 or 11 (64-bit). The exe is not code-signed yet, so SmartScreen or your antivirus may warn about it; this is common for compiled AutoHotkey programs. To check the file:
 
-- Compare `certutil -hashfile ScraggyTools.exe SHA256` with the release's `SHA256SUMS.txt`.
-- Check that GitHub built it from this repository: `gh attestation verify ScraggyTools.exe --repo AIPHA02/ScraggyTools`.
+- Compare `certutil -hashfile EclipseTools.exe SHA256` with the release's `SHA256SUMS.txt`.
+- Check that GitHub built it from this repository: `gh attestation verify EclipseTools.exe --repo AIPHA02/EclipseTools`.
 
 More in [SIGNING.md](SIGNING.md) and [SECURITY.md](SECURITY.md).
 
 ## Uninstall
 
 1. Right-click the tray icon and choose **Exit**.
-2. If you ever used **Start with Windows**: press `Win+R`, type `shell:startup`, press `Enter` and delete `ScraggyTools` there (`PokeMMO Tools` in versions up to 3.0.2).
-3. Delete `ScraggyTools.exe` and the `Settings.ini` next to it.
-4. Delete the folders `%LocalAppData%\ScraggyTools` and `%AppData%\ScraggyTools`, if they exist. If you used a version up to 3.0.2, also delete the folders named `PokeMMO Tools` in the same two places.
+2. If you ever used **Start with Windows**: press `Win+R`, type `shell:startup`, press `Enter` and delete `EclipseTools` there (`ScraggyTools` or `PokeMMO Tools` in older versions).
+3. Delete `EclipseTools.exe` and the `Settings.ini` next to it.
+4. Delete the folders `%LocalAppData%\EclipseTools` and `%AppData%\EclipseTools`, if they exist. If you used an older version, also delete the folders named `ScraggyTools` or `PokeMMO Tools` in the same two places.
 
 ## Code signing policy
 
@@ -140,9 +140,9 @@ The exe is not signed yet. The project is preparing to apply to the SignPath Fou
 ## Run or build from source
 
 1. Install [AutoHotkey v2](https://www.autohotkey.com) (64-bit).
-2. Download this repository and double-click `ScraggyTools.ahk`.
+2. Download this repository and double-click `EclipseTools.ahk`.
 
-To build the exe yourself, compile `ScraggyTools.ahk` with Ahk2Exe, AutoHotkey's compiler. `python tools/bundle.py` makes a single flat script in `dist/` if you prefer one file. [CONTRIBUTING.md](CONTRIBUTING.md) explains the project layout and the checks.
+To build the exe yourself, compile `EclipseTools.ahk` with Ahk2Exe, AutoHotkey's compiler. `python tools/bundle.py` makes a single flat script in `dist/` if you prefer one file. [CONTRIBUTING.md](CONTRIBUTING.md) explains the project layout and the checks.
 
 ## Licence and assets
 

@@ -27,8 +27,8 @@ and must match the DisplayName in the package's AppxManifest.xml.
 
 It contains no Pokémon name and no "PokeMMO". Whether it is still free can only be checked in Partner Center.
 
-Note: the program's own name, **ScraggyTools**, contains the Pokémon name *Scraggy*. That is why the Store name
-must be different. The app itself still shows "ScraggyTools" in its window titles, tray tooltip and file name.
+The program itself has the same name: it was renamed from ScraggyTools (which contains the Pokémon name
+*Scraggy*) so that the Store version and the GitHub version are one and the same.
 
 ## Short description
 
@@ -164,7 +164,7 @@ Copyright (c) 2026 Yugi. MIT License. Pokémon is a trademark of Nintendo, Game 
 Characters: 46
 
 ```text
-https://github.com/AIPHA02/ScraggyTools/issues
+https://github.com/AIPHA02/EclipseTools/issues
 ```
 
 ## Privacy policy URL
@@ -172,7 +172,7 @@ https://github.com/AIPHA02/ScraggyTools/issues
 Characters: 60
 
 ```text
-https://github.com/AIPHA02/ScraggyTools/blob/main/PRIVACY.md
+https://github.com/AIPHA02/EclipseTools/blob/main/PRIVACY.md
 ```
 
 ## Developed by
@@ -189,7 +189,7 @@ Characters: 1200 (limit 10,000). The full MIT text, as in LICENSE, so the copyri
 travel with the app as the licence asks.
 
 ```text
-This app is free and open source under the MIT License. Source code and licence: https://github.com/AIPHA02/ScraggyTools/blob/main/LICENSE
+This app is free and open source under the MIT License. Source code and licence: https://github.com/AIPHA02/EclipseTools/blob/main/LICENSE
 
 MIT License
 

@@ -61,7 +61,6 @@ CleanUpOnExit(*) {
 
 trayTitle := APP_TITLE " " VersionText()
 STARTUP_LINK := A_Startup "\" APP_TITLE ".lnk"   ; "Start with Windows": opt-in, never created by itself
-OLD_STARTUP_LINK := A_Startup "\" OLD_APP_TITLE ".lnk"
 try TakeOverOldStartupLink()
 TRAY_GRID := "Show grid"
 TRAY_HONEY_START := "Start honey timer", TRAY_HONEY_CLEAR := "Clear honey timer"
@@ -140,17 +139,22 @@ TrayHoneyStartClear(*) {
     UpdateTrayTip()
 }
 
-; "Start with Windows" was ticked in a version with the old name, in this same folder: keep it ticked, but for
+OldStartupLink(old) => A_Startup "\" old ".lnk"
+
+; "Start with Windows" was ticked in a version with an old name, in this same folder: keep it ticked, but for
 ; this exe. A copy in another folder keeps its shortcut, like with any moved exe.
 TakeOverOldStartupLink() {
-    if !FileExist(OLD_STARTUP_LINK)
-        return
-    FileGetShortcut(OLD_STARTUP_LINK, &target)
-    SplitPath(target, , &dir)
-    if (dir != A_ScriptDir)
-        return
-    CreateStartupLink()
-    FileDelete(OLD_STARTUP_LINK)
+    for old in OLD_APP_TITLES {
+        link := OldStartupLink(old)
+        if !FileExist(link)
+            continue
+        FileGetShortcut(link, &target)
+        SplitPath(target, , &dir)
+        if (dir != A_ScriptDir)
+            continue
+        CreateStartupLink()
+        FileDelete(link)
+    }
 }
 
 ; True when this exe itself is inside an installed Store package. Having a package identity isn't enough: a normal
@@ -213,8 +217,9 @@ ToggleStartWithWindows(*) {
             FileDelete(STARTUP_LINK)
         else        ; also re-points a shortcut that a moved exe left behind
             CreateStartupLink()
-        if FileExist(OLD_STARTUP_LINK)    ; it would start the old version next to, or instead of, this one
-            FileDelete(OLD_STARTUP_LINK)
+        for old in OLD_APP_TITLES         ; it would start the old version next to, or instead of, this one
+            if FileExist(OldStartupLink(old))
+                FileDelete(OldStartupLink(old))
     } catch {
         ShowTip("Couldn't change the shortcut in the Startup folder.", 4000)
     }
@@ -229,7 +234,7 @@ TrayReloadSettings(*) {
     }
 }
 
-; The tray tooltip: "ScraggyTools · Egg 3:12 · Honey 41:05" while a timer runs, else name and version.
+; The tray tooltip: "EclipseTools · Egg 3:12 · Honey 41:05" while a timer runs, else name and version.
 ; Its 1 s timer runs only while a timer counts; hovering the icon starts it again.
 UpdateTrayTip() {
     status := ""

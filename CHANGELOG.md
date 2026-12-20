@@ -3,9 +3,11 @@
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Changed
+- **New name: EclipseTools** (before: ScraggyTools, which contains a Pokémon name). The file is now `EclipseTools.exe`, and the GitHub version and the Microsoft Store version have the same name. Close the old program (tray icon, **Exit**), put the new exe in the same folder as the old `ScraggyTools.exe` and your settings, egg count and **Start with Windows** carry over; then delete the old exe.
 ### Added
 - Groundwork for a Microsoft Store version (`store/`, `tools/make_store_folder.py`); it isn't published. In it, **Start with Windows...** opens Windows' own Startup apps page, **Show settings file** opens the folder where Windows keeps its Settings.ini, and the sound picker starts in Documents. Nothing changes in the normal exe.
-- The build on GitHub also makes the Store package (artifact *ScraggyTools-Store*, not part of any release). `STORE.md` explains the submission step by step; the listing text, age-rating answers and screenshots are in `store/`, the privacy policy in `PRIVACY.md`.
+- The build on GitHub also makes the Store package (artifact *EclipseTools-Store*, not part of any release). `STORE.md` explains the submission step by step; the listing text, age-rating answers and screenshots are in `store/`, the privacy policy in `PRIVACY.md`.
 
 ## [3.1.0] - 2026-12-19
 ### Changed
@@ -160,10 +162,10 @@ Also covers 2.0.0 to 2.0.2.
 - Several timing edge cases in the egg timer after sleep or clock corrections.
 - Hand-edited or invalid settings can no longer break the grid.
 
-[Unreleased]: https://github.com/AIPHA02/ScraggyTools/compare/1.4.0...HEAD
-[1.4.0]: https://github.com/AIPHA02/ScraggyTools/compare/1.3.0...1.4.0
-[1.3.0]: https://github.com/AIPHA02/ScraggyTools/compare/1.2.0...1.3.0
-[1.2.0]: https://github.com/AIPHA02/ScraggyTools/compare/1.1.0...1.2.0
-[1.1.0]: https://github.com/AIPHA02/ScraggyTools/compare/1.0.1...1.1.0
-[1.0.1]: https://github.com/AIPHA02/ScraggyTools/compare/1.0.0...1.0.1
-[1.0.0]: https://github.com/AIPHA02/ScraggyTools/releases/tag/1.0.0
+[Unreleased]: https://github.com/AIPHA02/EclipseTools/compare/1.4.0...HEAD
+[1.4.0]: https://github.com/AIPHA02/EclipseTools/compare/1.3.0...1.4.0
+[1.3.0]: https://github.com/AIPHA02/EclipseTools/compare/1.2.0...1.3.0
+[1.2.0]: https://github.com/AIPHA02/EclipseTools/compare/1.1.0...1.2.0
+[1.1.0]: https://github.com/AIPHA02/EclipseTools/compare/1.0.1...1.1.0
+[1.0.1]: https://github.com/AIPHA02/EclipseTools/compare/1.0.0...1.0.1
+[1.0.0]: https://github.com/AIPHA02/EclipseTools/releases/tag/1.0.0

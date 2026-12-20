@@ -2,23 +2,23 @@
 
 ## What the program does
 - **Network:** it asks time servers for the current time (UDP port 123 on `time.cloudflare.com`, `time.google.com` and `pool.ntp.org`). If that is blocked it asks `https://www.cloudflare.com/cdn-cgi/trace` for the time instead (less precise). Nothing else is sent. There is no telemetry, no account and no update check. You can turn the sync off with `Enabled=0` in the `[Clock]` section of `Settings.ini` and a restart of the program; the timers then use your PC clock, which may be a few seconds off.
-- **Files:** it writes `Settings.ini` next to the program (or into `%AppData%\ScraggyTools` if that folder is read-only) and unpacks its sounds and pictures into `%LocalAppData%\ScraggyTools`. **Start with Windows** (tray menu, off by default) adds a shortcut named `ScraggyTools.lnk` to your Startup folder; ticking it again removes it.
+- **Files:** it writes `Settings.ini` next to the program (or into `%AppData%\EclipseTools` if that folder is read-only) and unpacks its sounds and pictures into `%LocalAppData%\EclipseTools`. **Start with Windows** (tray menu, off by default) adds a shortcut named `EclipseTools.lnk` to your Startup folder; ticking it again removes it.
 - **The game:** it does not read, change or inject anything into PokeMMO, and it does not send keys or clicks. The grid is a transparent, click-through window drawn on top of the screen. The music volume buttons skip the game's audio.
 - **Hotkeys:** the egg timer keys and the media hotkeys (if you set any in `[Media]`) work from the start, the Honey start key (if you set one) too, and the grid toggle key once the grid has been launched. They stay active until you exit. All of them are global and also reach the program in focus, including the game: the program does not swallow them, so a plain letter still types. While you pick grid corners, `Space` and `Esc` don't reach the game either.
 
 ## Checking a download
-Every release has one exe, `ScraggyTools.exe`, plus a `SHA256SUMS.txt` and a GitHub build attestation.
+Every release has one exe, `EclipseTools.exe`, plus a `SHA256SUMS.txt` and a GitHub build attestation.
 
 Compare the checksum with the one in `SHA256SUMS.txt`:
 
 ```
-certutil -hashfile ScraggyTools.exe SHA256
+certutil -hashfile EclipseTools.exe SHA256
 ```
 
 Check that this repository's workflow built the exe from a given commit:
 
 ```
-gh attestation verify ScraggyTools.exe --repo AIPHA02/ScraggyTools
+gh attestation verify EclipseTools.exe --repo AIPHA02/EclipseTools
 ```
 
 The exe is not yet signed with a code-signing certificate, so Windows SmartScreen may warn about an unknown publisher and some antivirus programs flag compiled AutoHotkey scripts by mistake. See [SIGNING.md](SIGNING.md).

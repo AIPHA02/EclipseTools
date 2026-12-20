@@ -1,4 +1,4 @@
-# Putting ScraggyTools in the Microsoft Store
+# Putting EclipseTools in the Microsoft Store
 
 This is the owner's guide, from no account at all to "submitted". It is for someone who is not a developer.
 Do the parts in order. Each part says where the button is and what to type.
@@ -60,7 +60,7 @@ Source: <https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app
 
 Rules for the name:
 
-- No Pokémon names in it (this rules out "Scraggy" and "ScraggyTools"), and no "PokeMMO". Those are other
+- No Pokémon names in it (this rules out the old name "ScraggyTools"), and no "PokeMMO". Those are other
   people's trademarks. Microsoft says a trademarked name can get the app removed.
 - No emoji or unusual symbols. No version numbers or dates at the end.
 - Short is better: long names get cut off.
@@ -107,7 +107,7 @@ These values are not secret: anyone who installs the app can see them.
 
 **Put them in GitHub:**
 
-1. Open <https://github.com/AIPHA02/ScraggyTools> and sign in.
+1. Open <https://github.com/AIPHA02/EclipseTools> and sign in.
 2. Click **Settings** (the tab with the gear icon, at the top right of the tab row, after **Insights**).
    If you don't see it, click the **...** menu at the end of the tab row.
 3. In the left sidebar, click **Secrets and variables**, then **Actions**.
@@ -132,7 +132,7 @@ Sources: the repo's `.github/workflows/release.yml` (workflow "Build exe"), and
 for the version rule.
 
 The .msix is the file you upload to the Store. GitHub builds it for you. It is attached to the build run as a
-download called **ScraggyTools-Store**. It is not attached to the public release.
+download called **EclipseTools-Store**. It is not attached to the public release.
 
 Use a build made from a release tag. The Store needs a real version number like `3.2.0.0`, and Microsoft
 says the first number can't be 0. **Not confirmed:** a manual run (without a tag) may give the package a
@@ -146,7 +146,7 @@ Do part 3 first. A build made before the four variables existed has the test ide
 2. Click the **Actions** tab at the top of the repo.
 3. Click the newest run of **Build exe** (it shows your tag name). Wait for the green check mark.
 4. On the run's **Summary** page, scroll down to the **Artifacts** section at the bottom.
-5. Click **ScraggyTools-Store**. Your browser downloads a .zip file.
+5. Click **EclipseTools-Store**. Your browser downloads a .zip file.
 6. Right-click the .zip, choose **Extract All**, then **Extract**.
 7. Inside is the .msix file. Keep it somewhere you can find it.
 8. Download it soon: GitHub deletes run downloads after a set number of days (the exe download is kept
@@ -184,17 +184,17 @@ Sources: <https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-ap
 (updated 2026-04-21), <https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/categories-and-subcategories>.
 
 1. **Category:** choose **Utilities + tools**. Leave subcategory and secondary category empty.
-   Why not **Games**: once an app is in Games, it can never leave it. ScraggyTools doesn't run or control the
+   Why not **Games**: once an app is in Games, it can never leave it. EclipseTools doesn't run or control the
    game; it is a timer and overlay helper. (This is our judgment, not a Microsoft ruling.)
 2. **Privacy policy:** the page asks whether the app accesses, collects or transmits personal information.
-   ScraggyTools doesn't (see `PRIVACY.md`). Answer **No**, and still paste the URL:
-   `https://github.com/AIPHA02/ScraggyTools/blob/main/PRIVACY.md`.
+   EclipseTools doesn't (see `PRIVACY.md`). Answer **No**, and still paste the URL:
+   `https://github.com/AIPHA02/EclipseTools/blob/main/PRIVACY.md`.
    This link only works once the Store work is merged into `main` on GitHub. Open it in your browser
    first; if it shows "404", ask your helper to merge before you submit.
    If Partner Center has already set the answer to **Yes** (it does this when it sees certain package
    capabilities), keep it and paste the same URL.
-3. **Website:** `https://github.com/AIPHA02/ScraggyTools`
-4. **Support contact info:** `https://github.com/AIPHA02/ScraggyTools/issues`. Don't use a personal email.
+3. **Website:** `https://github.com/AIPHA02/EclipseTools`
+4. **Support contact info:** `https://github.com/AIPHA02/EclipseTools/issues`. Don't use a personal email.
 5. **Phone number and address:** optional for individual accounts. Leave it empty.
 6. **Display mode, Product declarations, System requirements:** leave them unchecked. In particular, don't
    tick the accessibility box: Microsoft lists that as a common reason to fail.
@@ -266,7 +266,7 @@ Sources: <https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-ap
    passes).
 2. **Notes for certification:** a real person reads this. Paste:
 
-   > ScraggyTools is a small tray program with a grid overlay, two timers and music buttons. No account or
+   > EclipseTools is a small tray program with a grid overlay, two timers and music buttons. No account or
    > sign-in is needed. After start it shows a launcher window; the tray icon (bottom right) reopens it.
    > The grid shows with F9. The timers play a sound when they end. It never reads or controls any game;
    > the only keys it sends are the standard media keys (play/pause, next, previous) when the user clicks
@@ -275,7 +275,7 @@ Sources: <https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-ap
 
 3. **Restricted capabilities:** a box asks why the app needs **runFullTrust**. Paste:
 
-   > ScraggyTools is a classic Win32 desktop program (built with AutoHotkey v2) packaged as MSIX. A Win32
+   > EclipseTools is a classic Win32 desktop program (built with AutoHotkey v2) packaged as MSIX. A Win32
    > exe can only run from an MSIX package as a full-trust app, so the package must declare runFullTrust.
    > The app uses normal desktop features: a tray icon, global hotkeys that the user chooses, a
    > click-through always-on-top grid window, timer sounds, the media play/pause/next keys, and per-app
@@ -327,7 +327,7 @@ Sources: <https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-ap
 
 1. Make a new release on GitHub with a higher version tag, for example `v3.2.1` after `v3.2.0`.
    The Store always gives people the highest version, so the number must go up every time. Never reuse a tag.
-2. Download the new **ScraggyTools-Store** file from that run (part 4).
+2. Download the new **EclipseTools-Store** file from that run (part 4).
 3. Open the app in Partner Center and click **Start update** in the **Product release** section. This copies
    your last submission.
 4. In **Packages**, remove the old .msix and upload the new one. If Partner Center offers to remove

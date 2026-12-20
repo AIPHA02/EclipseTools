@@ -16,12 +16,15 @@ if len(sys.argv) != 3 or not re.fullmatch(r"\d+\.\d+\.\d+", sys.argv[2]):
     sys.exit(__doc__)
 root = pathlib.Path(__file__).resolve().parent.parent
 out = root / "dist" / "store"
+exe = pathlib.Path(sys.argv[1]).resolve()
+if not exe.is_file() or out in exe.parents:      # checked before the old folder is deleted
+    sys.exit(f"Not a usable exe (it must exist, outside {out}): {exe}")
 if out.exists():
     shutil.rmtree(out)          # a test run leaves its Settings.ini here; it must never be packaged
 (out / "Images").mkdir(parents=True)
 for image in (root / "store" / "Images").glob("*.png"):
     shutil.copy(image, out / "Images")
-shutil.copy(sys.argv[1], out / "ScraggyTools.exe")
+shutil.copy(exe, out / "ScraggyTools.exe")
 manifest = (root / "store" / "AppxManifest.xml").read_text(encoding="utf-8")
 manifest, n = re.subn(r'(<Identity [^>]*Version=")[^"]*', rf"\g<1>{sys.argv[2]}.0", manifest)   # the Store wants x.y.z.0
 if n != 1:

@@ -5,12 +5,14 @@
          xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
          xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
          IgnorableNamespaces="uap uap10 desktop rescap">
-  <!-- Test values: Partner Center gives the real Name, Publisher and PublisherDisplayName once the app's name is
-       reserved. tools/make_store_folder.py fills in the version. -->
+  <!-- Test values. tools/make_store_folder.py fills in the version and, from the repository variables
+       STORE_IDENTITY_NAME, STORE_PUBLISHER, STORE_PUBLISHER_DISPLAY_NAME and STORE_DISPLAY_NAME, the
+       identity and app name that Partner Center gives once the name is reserved (see STORE.md). -->
   <Identity Name="ScraggyTools.StoreTest" Publisher="CN=ScraggyToolsTest" Version="0.0.0.0" ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>ScraggyTools (Store test)</DisplayName>
     <PublisherDisplayName>Yugi</PublisherDisplayName>
+    <Description>Tray tool with a grid overlay, timers and hotkeys.</Description>
     <Logo>Images\StoreLogo.png</Logo>
   </Properties>
   <Dependencies>
@@ -19,8 +21,15 @@
   <Resources><Resource Language="en-us" /></Resources>
   <Applications>
     <Application Id="App" Executable="ScraggyTools.exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="ScraggyTools (Store test)" Description="Grid overlay and timers for PokeMMO"
-        BackgroundColor="transparent" Square150x150Logo="Images\Square150.png" Square44x44Logo="Images\Square44.png" />
+      <uap:VisualElements DisplayName="ScraggyTools (Store test)" Description="Tray tool with a grid overlay, timers and hotkeys."
+        BackgroundColor="transparent" Square150x150Logo="Images\Square150.png" Square44x44Logo="Images\Square44.png">
+        <uap:DefaultTile Wide310x150Logo="Images\Wide310x150.png" ShortName="ScraggyTools">
+          <uap:ShowNameOnTiles>
+            <uap:ShowOn Tile="square150x150Logo" />
+            <uap:ShowOn Tile="wide310x150Logo" />
+          </uap:ShowNameOnTiles>
+        </uap:DefaultTile>
+      </uap:VisualElements>
       <Extensions>
         <!-- Off until the user turns it on in Settings > Apps > Startup. -->
         <desktop:Extension Category="windows.startupTask" Executable="ScraggyTools.exe"

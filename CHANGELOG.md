@@ -4,7 +4,8 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 ## [Unreleased]
 ### Added
-- Groundwork for a Microsoft Store version (`store/`, `tools/make_store_folder.py`); it isn't published. In it, **Start with Windows...** opens Windows' own Startup apps page. Nothing changes in the normal exe.
+- Groundwork for a Microsoft Store version (`store/`, `tools/make_store_folder.py`); it isn't published. In it, **Start with Windows...** opens Windows' own Startup apps page, **Show settings file** opens the folder where Windows keeps its Settings.ini, and the sound picker starts in Documents. Nothing changes in the normal exe.
+- The build on GitHub also makes the Store package (artifact *ScraggyTools-Store*, not part of any release). `STORE.md` explains the submission step by step; the listing text, age-rating answers and screenshots are in `store/`, the privacy policy in `PRIVACY.md`.
 
 ## [3.1.0] - 2026-12-19
 ### Changed

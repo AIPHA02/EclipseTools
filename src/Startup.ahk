@@ -84,6 +84,8 @@ A_TrayMenu.Add(TRAY_GRID, TrayToggleGrid)       ; same as the grid's toggle key
 A_TrayMenu.Add(trayHoneyItem, TrayHoneyStartClear)
 A_TrayMenu.Add()
 A_TrayMenu.Add(TRAY_STARTUP, ToggleStartWithWindows)
+if IS_STORE_APP                                 ; Windows keeps its Settings.ini in a hidden package folder
+    A_TrayMenu.Add("Show settings file", ShowSettingsFile)
 A_TrayMenu.Add("Reload settings", TrayReloadSettings)
 A_TrayMenu.Add()
 A_TrayMenu.Add("Exit", QuitApp)                 ; asks first while a timer is running
@@ -158,6 +160,23 @@ RunsAsStoreApp() {
     if DllCall("GetCurrentPackagePath", "UInt*", &len, "Ptr", path)      ; not 0: no package
         return false
     return StrGet(path) = A_ScriptDir
+}
+
+; The Store version's Settings.ini is redirected into the package's own storage: show the real file in
+; Explorer (which runs outside the package and would not find it under the redirected path).
+ShowSettingsFile(*) {
+    try {
+        f := FileOpen(CONFIG_FILE, "r")
+        buf := Buffer(65536, 0)
+        n := DllCall("GetFinalPathNameByHandleW", "Ptr", f.Handle, "Ptr", buf, "UInt", 32768, "UInt", 0, "UInt")
+        f.Close()
+        if (!n || n >= 32768)
+            throw Error("no path")
+        path := RegExReplace(StrGet(buf), "^\\\\\?\\")      ; drop the \\?\ prefix
+        Run('explorer.exe /select,"' path '"')
+    } catch {
+        ShowTip("Couldn't open the folder of Settings.ini.", 4000)
+    }
 }
 
 CreateStartupLink() {

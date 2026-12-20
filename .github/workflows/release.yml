@@ -5,6 +5,8 @@
 #   Test build: every push to main publishes the exe to the "Test build" pre-release
 #               (releases/tag/nightly). It is replaced on each push and never counts as the latest release.
 #   Manual run: Actions tab -> "Build exe" -> Run workflow. The exe is attached to the run (Artifacts).
+#   Store:      every run also attaches the Microsoft Store package as the artifact "ScraggyTools-Store"
+#               (tools/make_store_folder.py). It is for uploading in Partner Center, never part of a release.
 #   Checks:     before compiling, tools/check_static.py, tools/check_embedded.py (the base64 in src/embedded
 #               matches assets/) and AutoHotkey's own syntax check run on it.
 #
@@ -190,6 +192,26 @@ jobs:
           path: |
             dist/ScraggyTools.exe
             dist/SHA256SUMS.txt
+          retention-days: 30
+
+      # Microsoft Store package: the exe above (signed if the secrets exist) + store/AppxManifest.xml + store/Images.
+      # Left unsigned on purpose: the Store signs it. Never attached to a release; a failure here doesn't stop one.
+      - name: Pack the Microsoft Store version (.msix)
+        continue-on-error: true
+        shell: pwsh
+        env:                    # repository Variables (Settings > Secrets and variables > Actions); unset = test identity
+          STORE_IDENTITY_NAME: ${{ vars.STORE_IDENTITY_NAME }}
+          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          STORE_PUBLISHER_DISPLAY_NAME: ${{ vars.STORE_PUBLISHER_DISPLAY_NAME }}
+          STORE_DISPLAY_NAME: ${{ vars.STORE_DISPLAY_NAME }}
+        run: |
+          python tools/make_store_folder.py dist/ScraggyTools.exe --pack
+          if ($LASTEXITCODE -ne 0) { throw "Packing the Store version failed (see above)" }
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
+        with:
+          name: ScraggyTools-Store
+          path: dist/ScraggyTools-*.msix
           retention-days: 30
 
   publish:

@@ -974,7 +974,8 @@ AddSoundRow(g, kind, label, y, toggle := "") {
 PickSoundFile(kind, ctrl := "", *) {
     if IsObject(ctrl)
         ctrl.Gui.Opt("+OwnDialogs")               ; the dialog stays above an always-on-top (PiP) window
-    file := FileSelect(3, A_ScriptDir, "Select a sound", "Audio files (*.wav; *.mp3)")
+    file := FileSelect(3, IS_STORE_APP ? A_MyDocuments : A_ScriptDir,    ; a Store install folder is read-only
+                       "Select a sound", "Audio files (*.wav; *.mp3)")
     if (file = "")
         return
     SetSoundFile(kind, file)

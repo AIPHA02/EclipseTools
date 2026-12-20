@@ -65,7 +65,8 @@ OLD_STARTUP_LINK := A_Startup "\" OLD_APP_TITLE ".lnk"
 try TakeOverOldStartupLink()
 TRAY_GRID := "Show grid"
 TRAY_HONEY_START := "Start honey timer", TRAY_HONEY_CLEAR := "Clear honey timer"
-TRAY_STARTUP := "Start with Windows"
+IS_STORE_APP := RunsAsStoreApp()
+TRAY_STARTUP := IS_STORE_APP ? "Start with Windows..." : "Start with Windows"     ; the Store version opens a page
 trayHoneyItem := TRAY_HONEY_START     ; the honey item's current name (it changes with the timer)
 UpdateTrayTip()                       ; name and version, or a honey timer saved from last time
 if (!A_IsCompiled && FileExist(A_ScriptDir "\assets\icon.ico"))    ; the exe carries its icon already
@@ -117,7 +118,7 @@ RefreshTrayMenu() {
     gridOn := false
     try gridOn := IsObject(gridOverlay) && gridVisible
     try gridOn ? A_TrayMenu.Check(TRAY_GRID) : A_TrayMenu.Uncheck(TRAY_GRID)
-    try StartupLinkIsOurs() ? A_TrayMenu.Check(TRAY_STARTUP) : A_TrayMenu.Uncheck(TRAY_STARTUP)
+    try (!IS_STORE_APP && StartupLinkIsOurs()) ? A_TrayMenu.Check(TRAY_STARTUP) : A_TrayMenu.Uncheck(TRAY_STARTUP)
 }
 
 TrayToggleGrid(*) {
@@ -150,6 +151,15 @@ TakeOverOldStartupLink() {
     FileDelete(OLD_STARTUP_LINK)
 }
 
+; True when this exe itself is inside an installed Store package. Having a package identity isn't enough: a normal
+; exe inherits one when a Store app (a terminal, for example) starts it.
+RunsAsStoreApp() {
+    len := 1024, path := Buffer(len * 2, 0)
+    if DllCall("GetCurrentPackagePath", "UInt*", &len, "Ptr", path)      ; not 0: no package
+        return false
+    return StrGet(path) = A_ScriptDir
+}
+
 CreateStartupLink() {
     FileCreateShortcut(A_ScriptFullPath, STARTUP_LINK, A_ScriptDir, "/tray", "Start " APP_TITLE)
 }
@@ -166,7 +176,18 @@ StartupLinkIsOurs() {
     return target = A_ScriptFullPath
 }
 
+; The Store version (store/AppxManifest.xml) has a startup entry that Windows manages: a shortcut would point into a
+; folder that is renamed with every update, and a switch the user turned off there can't be turned on from here.
 ToggleStartWithWindows(*) {
+    if IS_STORE_APP {
+        try {
+            Run("ms-settings:startupapps")
+            ShowTip("Turn " APP_TITLE " on or off in this list.", 5000)
+        } catch {
+            ShowTip("Open Settings > Apps > Startup to turn " APP_TITLE " on or off.", 5000)
+        }
+        return
+    }
     try {
         if StartupLinkIsOurs()
             FileDelete(STARTUP_LINK)

@@ -66,6 +66,8 @@ The program can't be run where it's written, so every check that catches mistake
       pixels differ). Missing: the **Fit on screen** setup.
 - [ ] **P3 M: Code signing**, so Windows SmartScreen stops warning (see `SIGNING.md`; free for open source
       through SignPath Foundation; they ask for proof that the project is known, so the forum post comes first).
+- [ ] **P2 M: Microsoft Store version.** Free, and Microsoft signs it. The program runs as a Store app (tested 2026-12-20).
+      Open: a Store name without a Pokémon in it, Yugi's Store account, the package build, the listing.
 - [ ] **P3 S: German translation** of the windows and the README.
 
 ## Ideas (not planned yet)

@@ -3,6 +3,8 @@
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Added
+- Groundwork for a Microsoft Store version (`store/`, `tools/make_store_folder.py`); it isn't published. In it, **Start with Windows...** opens Windows' own Startup apps page. Nothing changes in the normal exe.
 
 ## [3.1.0] - 2026-12-19
 ### Changed

@@ -3,6 +3,8 @@
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+
+## [3.2.0] - 2026-12-21
 ### Changed
 - **New name: EclipseTools** (before: ScraggyTools, which contains a Pokémon name). The file is now `EclipseTools.exe`, and the GitHub version and the Microsoft Store version have the same name. Close the old program (tray icon, **Exit**), put the new exe in the same folder as the old `ScraggyTools.exe` and your settings, egg count and **Start with Windows** carry over; then delete the old exe.
 ### Added

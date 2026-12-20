@@ -142,8 +142,12 @@ def main():
         msix = OUT.parent / f"ScraggyTools-{version}.msix"
         makeappx = find_makeappx()
         print(f"Packing with {makeappx}")
-        subprocess.run([makeappx, "pack", "/d", str(OUT), "/p", str(msix), "/o"], check=True)
-        check_package(msix, exe)
+        try:
+            subprocess.run([makeappx, "pack", "/d", str(OUT), "/p", str(msix), "/o"], check=True)
+            check_package(msix, exe)
+        except BaseException:
+            msix.unlink(missing_ok=True)      # a refused package must never be uploaded
+            raise
         print(msix)
 
 

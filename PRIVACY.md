@@ -24,8 +24,9 @@ the paths of any sound files you pick. It stays on your PC.
   that Windows sets up for it (the `%AppData%\ScraggyTools` location, redirected by Windows into the
   app's package folder).
 
-The program also writes short sound files to your Windows temp folder so it can play them. They contain
-no personal data. If you turn on "Start with Windows" in the normal exe, it adds a shortcut in your
+The program also unpacks its own sound files and launcher picture into `%LocalAppData%\ScraggyTools`
+(or the Windows temp folder if that can't be used) so it can play and show them. They contain no personal
+data. In the Store version Windows keeps this folder in the app's own storage too. If you turn on "Start with Windows" in the normal exe, it adds a shortcut in your
 Startup folder. In the Store version, Windows manages that setting in Settings > Apps > Startup.
 
 If you use the grid "share code" buttons, the program copies a code to your clipboard or reads one from
@@ -55,12 +56,12 @@ not receive that information.
 
 ## Deleting your data
 
-- **Normal exe:** delete `Settings.ini` (next to the exe, or in `%AppData%\ScraggyTools`). Delete the
-  shortcut in your Startup folder if you added it.
+- **Normal exe:** delete `Settings.ini` (next to the exe, or in `%AppData%\ScraggyTools`) and the folder
+  `%LocalAppData%\ScraggyTools`. Delete the shortcut in your Startup folder if you added it.
 - **Microsoft Store version:** uninstall the app from Settings > Apps. Windows removes the app's own
   storage with it.
 
-Nothing is stored anywhere else, so there is nothing to request from us.
+Nothing is stored anywhere else, and nothing is sent to us, so there is nothing to request from us.
 
 ## Children
 

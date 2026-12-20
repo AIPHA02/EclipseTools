@@ -172,7 +172,8 @@ ShowSettingsFile(*) {
         f.Close()
         if (!n || n >= 32768)
             throw Error("no path")
-        path := RegExReplace(StrGet(buf), "^\\\\\?\\")      ; drop the \\?\ prefix
+        path := RegExReplace(StrGet(buf), "^\\\\\?\\UNC\\", "\\")     ; \\?\UNC\server\x -> \\server\x
+        path := RegExReplace(path, "^\\\\\?\\")                        ; \\?\C:\x -> C:\x
         Run('explorer.exe /select,"' path '"')
     } catch {
         ShowTip("Couldn't open the folder of Settings.ini.", 4000)

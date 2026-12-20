@@ -40,12 +40,12 @@ Unofficial helpers for PokeMMO breeders: a click-through grid for the PC box, an
 
 ## Description
 
-Characters: 2346
+Characters: 2402
 
 ```text
 This app is an unofficial companion tool for PokeMMO, a separate free game, and is not affiliated with PokeMMO, Nintendo, Game Freak or The Pokémon Company; it never reads, changes or controls the game.
 
-It puts four small helpers for breeding and honey routes into one tray app: a grid overlay, an egg timer, a honey tree timer and music buttons. It sends no keys or clicks to the game and does not read its memory, screen or network traffic.
+It puts four small helpers for breeding and honey routes into one tray app: a grid overlay, an egg timer, a honey tree timer and music buttons. It does not read the game's memory, screen or network traffic, and sends it no clicks; the only keys it sends are the standard media keys when you use its music buttons.
 
 Grid Overlay
 A click-through 10 by 6 grid over the PC box, plus a frame on the Breed button. Use Fit on screen to drag and resize it into place, or pick the corners with the mouse. Keep one layout per screen resolution or UI scale as a profile, share a layout as one line of text, and set the line width and opacity. A hotkey (F9 by default) shows and hides the grid. The game needs to run in windowed or borderless mode.

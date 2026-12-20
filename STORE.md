@@ -189,6 +189,8 @@ Sources: <https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-ap
 2. **Privacy policy:** the page asks whether the app accesses, collects or transmits personal information.
    ScraggyTools doesn't (see `PRIVACY.md`). Answer **No**, and still paste the URL:
    `https://github.com/AIPHA02/ScraggyTools/blob/main/PRIVACY.md`.
+   This link only works once the Store work is merged into `main` on GitHub. Open it in your browser
+   first; if it shows "404", ask your helper to merge before you submit.
    If Partner Center has already set the answer to **Yes** (it does this when it sees certain package
    capabilities), keep it and paste the same URL.
 3. **Website:** `https://github.com/AIPHA02/ScraggyTools`
@@ -266,8 +268,9 @@ Sources: <https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-ap
 
    > ScraggyTools is a small tray program with a grid overlay, two timers and music buttons. No account or
    > sign-in is needed. After start it shows a launcher window; the tray icon (bottom right) reopens it.
-   > The grid shows with F9. The timers play a sound when they end. It never reads, controls or sends
-   > input to any game. Its only network use is asking public time servers for the current time.
+   > The grid shows with F9. The timers play a sound when they end. It never reads or controls any game;
+   > the only keys it sends are the standard media keys (play/pause, next, previous) when the user clicks
+   > its music buttons. Its only network use is asking public time servers for the current time.
    > Date of these notes: (type today's date).
 
 3. **Restricted capabilities:** a box asks why the app needs **runFullTrust**. Paste:
@@ -277,7 +280,7 @@ Sources: <https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-ap
    > The app uses normal desktop features: a tray icon, global hotkeys that the user chooses, a
    > click-through always-on-top grid window, timer sounds, the media play/pause/next keys, and per-app
    > volume through the Windows audio API. It installs no driver or service, writes only to its own
-   > package storage and the temp folder, and collects no personal data.
+   > package storage (settings, and its unpacked sounds and picture), and collects no personal data.
 
    Microsoft says approval of a restricted capability can add time to certification, and is usually not
    asked again for updates.
